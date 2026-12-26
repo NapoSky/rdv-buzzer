@@ -7,8 +7,8 @@
         "start": "node dist/server.js",
         "typecheck": "tsc --noEmit",
         "build": "tsc",
-        "prestart": "npm run build",
-        "test": "jest"
+        "test": "jest",
+        "dev": "pnpm run build && node dist/server.js"
     },
     "dependencies": {
         "cors": "^2.8.6",

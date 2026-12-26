@@ -8,6 +8,19 @@ Ce dépôt contient deux applications principales qui forment un système comple
 
 ---
 
+## Développement local
+
+Depuis la racine du dépôt, avec Node.js 22.18+ et Corepack, exécuter `corepack enable`. La version de pnpm est définie dans `package.json`.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+Démarrer Redis avant le backend et renseigner `REDIS_URL` si nécessaire.
+
 ## 1. RDV-Buzzer Frontend
 - **Type :** Application React
 - **Fonctionnalités clés :**  
@@ -20,12 +33,12 @@ Ce dépôt contient deux applications principales qui forment un système comple
 ### Installation & Lancement
 1. Installer les dépendances :  
    ```bash
-   npm install
+   pnpm install --frozen-lockfile
    ```
 2. Copier le fichier \`.env.example\` vers \`.env\` et ajuster les variables.  
 3. Démarrer en mode développement :  
    ```bash
-   npm run dev
+   pnpm --filter buzzer-frontend dev
    ```
 
 ---
@@ -42,12 +55,12 @@ Ce dépôt contient deux applications principales qui forment un système comple
 
 1. Installer les dépendances :  
    ```bash
-   npm install
+   pnpm install --frozen-lockfile
    ```
 2. Copier le fichier \`.env.example\` vers \`.env\` et ajuster les variables.  
 3. Démarrer en mode développement :  
    ```bash
-   npm run dev
+   pnpm --filter buzzer-backend dev
    ```
 
 ---
