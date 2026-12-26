@@ -225,3 +225,125 @@ test('restores a player score and current pause state on a new transport', async
     await admin.timeout(3_000).emitWithAck('close_room', { roomCode });
   }
 });
+
+async function openScoredRoom(pseudo: string, score: number) {
+  const admin = openClient();
+  const player = openClient();
+  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', { saveRoom: true });
+  await admin.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Admin', isAdmin: true });
+  await player.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo });
+  const updated = event<Record<string, Player>>(player, 'update_players');
+  admin.emit('adjust_score', { roomCode, playerId: player.id, adjustment: score });
+  expect((await updated)[player.id].score).toBe(score);
+  return { admin, player, roomCode };
+}
+
+function closeWithRest(roomCode: string) {
+  return fetch(`${url}/api/rooms/close`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ roomCode }),
+  });
+}
+
+test('shares the result of overlapping REST and Socket.IO closes of the same room', async () => {
+  const { admin, player, roomCode } = await openScoredRoom('Aline', 13);
+  const ranking = jest.requireActual<typeof import('../src/models/Ranking')>('../src/models/Ranking');
+  const roomService = jest.requireActual<typeof import('../src/services/roomService')>('../src/services/roomService');
+  const closeRoom = roomService.closeRoom;
+  let notifyBothCloses: () => void;
+  const bothClosesStarted = new Promise<void>(resolve => { notifyBothCloses = resolve; });
+  let finishSave: (saved: boolean) => void;
+  const save = new Promise<boolean>(resolve => { finishSave = resolve; });
+  const append = jest.spyOn(ranking, 'append').mockReturnValue(save);
+  const close = jest.spyOn(roomService, 'closeRoom').mockImplementation((...args) => {
+    const result = closeRoom(...args);
+    if (close.mock.calls.length === 2) notifyBothCloses();
+    return result;
+  });
+
+  try {
+    const notification = event<{ dataSaved: boolean }>(player, 'room_closed');
+    const socketClose = admin.timeout(3_000).emitWithAck('close_room', { roomCode });
+    const restClose = closeWithRest(roomCode);
+    await bothClosesStarted;
+    finishSave(true);
+    const [socketResult, restResult, notified] = await Promise.all([socketClose, restClose, notification]);
+    expect(socketResult).toEqual({ success: true, dataSaved: true });
+    expect(await restResult.json()).toEqual(socketResult);
+    expect(notified).toEqual({ dataSaved: true });
+    expect(append).toHaveBeenCalledTimes(1);
+    expect(append).toHaveBeenCalledWith([expect.objectContaining({ pseudo: 'Aline', score: 13 })]);
+  } finally {
+    finishSave(false);
+    close.mockRestore();
+    append.mockRestore();
+  }
+});
+
+// Run with REDIS_URL pointing at an empty test database and RDV_RANKING_TEST_REDIS=1.
+const rankingIntegration = process.env.RDV_RANKING_TEST_REDIS === '1' ? test : test.skip;
+rankingIntegration('preserves all scores when rooms close concurrently on Redis', async () => {
+  if (!process.env.REDIS_URL) throw new Error('Ranking integration requires a dedicated REDIS_URL');
+  const { client: redis } = jest.requireActual<typeof import('../src/config/db')>('../src/config/db');
+  await redis.connect();
+  try {
+    expect(await redis.exists('globalRanking')).toBe(0);
+    const previous = { pseudo: 'Historique', score: 1.2345678901234567, isAdmin: false, timestamp: '03-02-25' };
+    await redis.set('globalRanking', JSON.stringify([previous]));
+    const rooms = await Promise.all([
+      openScoredRoom('Camille', 10),
+      openScoredRoom('Dominique', 4),
+      openScoredRoom('Camille', 7),
+    ]);
+    const results = await Promise.all(rooms.map(({ admin, roomCode }, index) => index % 2 === 0
+      ? admin.timeout(3_000).emitWithAck('close_room', { roomCode })
+      : closeWithRest(roomCode).then(response => response.json())));
+    expect(results).toEqual(rooms.map(() => ({ success: true, dataSaved: true })));
+
+    const response = await fetch(`${url}/api/ranking?raw=1`);
+    const entries = await response.json();
+    expect(entries).toHaveLength(4);
+    expect(entries).toEqual(expect.arrayContaining([
+      previous,
+      expect.objectContaining({ pseudo: 'Camille', score: 10 }),
+      expect.objectContaining({ pseudo: 'Dominique', score: 4 }),
+      expect.objectContaining({ pseudo: 'Camille', score: 7 }),
+    ]));
+    expect(await redis.exists(rooms.map(({ roomCode }) => `room:${roomCode}`))).toBe(0);
+
+    // Let an admin edit read the old array, then append a score before the edit can commit.
+    const concurrent = await openScoredRoom('Morgan', 21);
+    let notifyEdit: () => void;
+    const editReachedRedis = new Promise<void>(resolve => { notifyEdit = resolve; });
+    let resumeEdit: () => void;
+    const appendFinished = new Promise<void>(resolve => { resumeEdit = resolve; });
+    const evaluate = redis.eval.bind(redis);
+    const holdEdit = jest.spyOn(redis, 'eval').mockImplementationOnce(async (...args) => {
+      notifyEdit();
+      await appendFinished;
+      return evaluate(...args);
+    });
+    const edit = fetch(`${url}/api/ranking/modifyEntry`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pseudo: previous.pseudo, entryIndex: 0, score: 9 }),
+    });
+    try {
+      await Promise.race([editReachedRedis, edit.then(() => { throw Error('Expected a conditional ranking write'); })]);
+      expect(await (await closeWithRest(concurrent.roomCode)).json()).toEqual({ success: true, dataSaved: true });
+    } finally {
+      resumeEdit();
+      holdEdit.mockRestore();
+    }
+    expect(await (await edit).json()).toEqual({ success: true });
+    expect(await (await fetch(`${url}/api/ranking`)).json()).toEqual([
+      { pseudo: 'Morgan', score: 21 },
+      { pseudo: 'Camille', score: 17 },
+      { pseudo: 'Historique', score: 9 },
+      { pseudo: 'Dominique', score: 4 },
+    ]);
+  } finally {
+    await redis.quit();
+  }
+}, 15_000);

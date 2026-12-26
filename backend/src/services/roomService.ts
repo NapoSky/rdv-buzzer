@@ -15,7 +15,19 @@ import analyticsService = require('./analyticsService');
  * @param {boolean} saveScores Indique si les scores doivent être sauvegardés
  * @returns {Promise<Object>} Résultat de l'opération { success, playerCount, dataSaved, error }
  */
-async function closeRoom(roomCode, io, saveScores = true) { // Ajout du paramètre saveScores
+function closeRoom(roomCode, io, saveScores = true) {
+  const key = String(roomCode);
+  const existing = pendingClosures.get(key);
+  if (existing) return existing;
+
+  const closing = finalizeRoom(roomCode, io, saveScores).finally(() => pendingClosures.delete(key));
+  pendingClosures.set(key, closing);
+  return closing;
+}
+
+const pendingClosures = new Map<string, ReturnType<typeof finalizeRoom>>();
+
+async function finalizeRoom(roomCode, io, saveScores: boolean) {
   let dataSaved = false;
   try {
     const room = Room.get(roomCode);
@@ -29,22 +41,12 @@ async function closeRoom(roomCode, io, saveScores = true) { // Ajout du paramèt
     
     // Sauvegarder les scores uniquement si saveScores est true
     if (saveScores) {
-      // Charger le classement global actuel depuis Redis
-      let currentRanking = await Ranking.load();
-      
-      // Ajouter les scores des joueurs au classement global
-      for (const player of players) {
-        // Ne sauvegarder que si le score est > 0 ? Ou toujours ? Pour l'instant, toujours.
-        currentRanking.push({
-          pseudo: player.pseudo,
-          score: player.score,
-          isAdmin: false,
-          timestamp: getFormattedTimestamp()
-        });
-      }
-      
-      // Sauvegarder le classement global mis à jour dans Redis
-      const saved = await Ranking.save(currentRanking);
+      const saved = await Ranking.append(players.map(player => ({
+        pseudo: player.pseudo,
+        score: player.score,
+        isAdmin: false,
+        timestamp: getFormattedTimestamp(),
+      })));
       if (saved) {
           dataSaved = true;
           logger.info('ROOMS', 'Scores des joueurs sauvegardés', { 

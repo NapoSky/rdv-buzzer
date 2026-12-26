@@ -63,9 +63,8 @@ async function deletePseudo(req, res) {
   }
   
   try {
-    let ranking = await Ranking.load();
-    const newRanking = ranking.filter(entry => entry.pseudo !== pseudo);
-    await Ranking.save(newRanking);
+    const saved = await Ranking.update(ranking => ranking.filter(entry => entry.pseudo !== pseudo));
+    if (!saved) return res.status(500).json({ error: 'Erreur interne du serveur' });
     res.json({ success: true });
   } catch (err) {
     logger.error('RANKING', 'Erreur lors de la suppression du pseudo', err);
@@ -80,40 +79,25 @@ async function modifyEntry(req, res) {
   }
   
   try {
-    let ranking = await Ranking.load();
-    // Récupérer la liste des entrées correspondant au pseudo
-    const entriesForPseudo = ranking.filter(entry => entry.pseudo === pseudo);
-    if (entriesForPseudo.length === 0 || entryIndex < 0 || entryIndex >= entriesForPseudo.length) {
-      return res.status(404).json({ error: 'Entrée non trouvée' });
-    }
-    
-    // Déterminer l'index réel dans le tableau global
-    let count = 0;
-    let targetIndex = -1;
-    for (let i = 0; i < ranking.length; i++) {
-      if (ranking[i].pseudo === pseudo) {
-        if (count === entryIndex) {
-          targetIndex = i;
-          break;
-        }
-        count++;
+    const saved = await Ranking.update(ranking => {
+      let matchIndex = 0;
+      const targetIndex = ranking.findIndex(entry => {
+        if (entry.pseudo !== pseudo) return false;
+        return matchIndex++ === entryIndex;
+      });
+      if (targetIndex === -1) return null;
+
+      // Si le score envoyé est vide ou invalide, on supprime l'entrée
+      if (score === '' || isNaN(score)) {
+        ranking.splice(targetIndex, 1);
+      } else {
+        ranking[targetIndex].score = Number(score);
+        ranking[targetIndex].timestamp = getFormattedTimestamp();
       }
-    }
-    
-    if (targetIndex === -1) {
-      return res.status(404).json({ error: 'Entrée non trouvée' });
-    }
-    
-    // Si le score envoyé est vide ou invalide, on supprime l'entrée
-    if (score === '' || isNaN(score)) {
-      ranking.splice(targetIndex, 1);
-    } else {
-      ranking[targetIndex].score = Number(score);
-      // Mettre à jour le timestamp si nécessaire
-      ranking[targetIndex].timestamp = getFormattedTimestamp();
-    }
-    
-    await Ranking.save(ranking);
+      return ranking;
+    });
+    if (saved === null) return res.status(404).json({ error: 'Entrée non trouvée' });
+    if (!saved) return res.status(500).json({ error: 'Erreur interne du serveur' });
     res.json({ success: true });
   } catch (err) {
     logger.error('RANKING', 'Erreur lors de la modification de l\'entrée', err);
@@ -144,21 +128,13 @@ async function closeRoom(req, res) {
   // Extraire les joueurs non-admin de la salle
   const players = Object.values(room.players).filter(player => !player.isAdmin);
 
-  // Charger le classement global actuel depuis Redis
-  let currentRanking = await Ranking.load();
-
-  // Mettre à jour le classement global en ajoutant les scores des joueurs de la salle fermée
-  for (const player of players) {
-    currentRanking.push({
-      pseudo: player.pseudo,
-      score: player.score,
-      isAdmin: false,
-      timestamp: getFormattedTimestamp() // timestamp propre à cet ajout
-    });
-  }
-
-  // Sauvegarder le classement global mis à jour dans Redis
-  await Ranking.save(currentRanking);
+  const saved = await Ranking.append(players.map(player => ({
+    pseudo: player.pseudo,
+    score: player.score,
+    isAdmin: false,
+    timestamp: getFormattedTimestamp(),
+  })));
+  if (!saved) return res.status(500).json({ error: 'Erreur interne du serveur' });
 
   // Fermer la salle
   const io = require('../socket').getIO();
