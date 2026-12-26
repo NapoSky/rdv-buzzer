@@ -347,3 +347,36 @@ rankingIntegration('preserves all scores when rooms close concurrently on Redis'
     await redis.quit();
   }
 }, 15_000);
+
+test('allows an admin to rejoin after disconnect without taking over an active admin', async () => {
+  const admin = openClient();
+  const player = openClient();
+  const reconnecting = openClient();
+  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', { saveRoom: false });
+  const identity = { roomCode, pseudo: 'Admin', isAdmin: true };
+  await admin.timeout(3_000).emitWithAck('join_room', identity);
+  await player.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Aline' });
+
+  const refused = await reconnecting.timeout(3_000).emitWithAck('join_room', identity);
+  expect(refused.error).toMatch(/administrateur est déjà actif/);
+
+  const oldId = admin.id;
+  const disconnected = event<Record<string, Player>>(player, 'update_players');
+  admin.io.engine.close();
+  expect((await disconnected)[oldId].disconnected).toBe(true);
+
+  try {
+    const snapshot = await reconnecting.timeout(3_000).emitWithAck('join_room', identity);
+    expect(snapshot).toMatchObject({ adminPresent: true, paused: false });
+    expect(snapshot.players).not.toHaveProperty(oldId);
+    expect(snapshot.players[reconnecting.id]).toMatchObject({ pseudo: 'Admin', isAdmin: true, disconnected: false });
+
+    // The timer for the disconnected socket must not clear the new admin.
+    await new Promise(resolve => setTimeout(resolve, 1550));
+    expect(await reconnecting.timeout(3_000).emitWithAck('join_room', identity)).toMatchObject({
+      adminPresent: true, paused: false,
+    });
+  } finally {
+    await reconnecting.timeout(3_000).emitWithAck('close_room', { roomCode });
+  }
+});

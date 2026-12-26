@@ -26,8 +26,7 @@ import {
   on, 
   off, 
   buzz, 
-  initializeSocket, 
-  ensureSocketConnection 
+  initializeSocket,
 } from '../../../services/socket/socketService';
 import { useSocketError } from '../../../hooks/useSocketError';
 import { useSocketStatus } from '../../../hooks/useSocketStatus';
@@ -72,7 +71,7 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
   
   // Effect Event pour la connexion/reconnexion à la salle (toujours les dernières valeurs)
   const connectToRoomAndUpdateState = useEffectEvent(() => {
-    if (!roomCode || !pseudo || roomClosedRef.current) return;
+    if (!roomCode || !pseudo || roomClosedRef.current || !socket.connected) return;
 
     // Vérifier d'abord si l'utilisateur a été expulsé
     if (localStorage.getItem('kicked_from_' + roomCode) === 'true') {
@@ -81,7 +80,13 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
       return;
     }
   
+    const socketId = socket.id;
+    const attempt = `${socketId}:${roomCode}:${pseudo}`;
+    if (joiningRoomRef.current === attempt) return;
+    joiningRoomRef.current = attempt;
+
     joinRoom(roomCode, pseudo).then(response => {
+      if (socket.id !== socketId || joiningRoomRef.current !== attempt) return;
       if (response && response.error) {
         setRoomError(response.error);
         onError(response.error);
@@ -131,6 +136,7 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
         // Mettre à jour qui avait buzzé si l'info est là
         const firstBuzzData = response.firstBuzzPlayer || response.buzzedBy; // Utiliser la donnée la plus récente
         setBuzzedBy(firstBuzzData || '');
+        setShowBuzzedDialog(!!firstBuzzData);
         setFirstBuzzer(firstBuzzData || null); // Garder une trace du premier buzzer
 
         // ✅ CORRECTION : Si un délai de changement de track est encore actif, l'appliquer EN PREMIER
@@ -147,6 +153,11 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
         }
         // --- Fin Initialisation Spotify ---
                  
+        if (response.players) {
+          setPlayers(response.players);
+          playersRef.current = response.players;
+        }
+
         // --- Marquer comme "joined" SEULEMENT MAINTENANT (tout à la fin) ---
         setJoined(true); // Déclenche le rendu de la vue principale
         setActiveRoomCode(roomCode);
@@ -154,9 +165,12 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
         onSuccess(`Vous avez rejoint la salle ${roomCode}`);
         // -------------------------------------------------------------------
       }
-    }).catch(err => {
+    }).catch(() => {
+      if (socket.id !== socketId || joiningRoomRef.current !== attempt) return;
       setRoomError("Erreur de connexion au serveur");
       onError('Impossible de se connecter au serveur');
+    }).finally(() => {
+      if (joiningRoomRef.current === attempt) joiningRoomRef.current = null;
     });
   });
   
@@ -197,11 +211,10 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
   
   // Références
   const roomClosedRef = useRef(false);
-  const reconnectAttemptRef = useRef(false);
+  const joiningRoomRef = useRef<string | null>(null);
   const adminWasAbsentRef = useRef(false);
   const lastAdminDisconnectRef = useRef<number | false>(false);
   const lastPauseEventRef = useRef(false);
-  const lastSocketIdRef = useRef(null);
   const buzzerDelayActiveRef = useRef(false); // ✅ Track si un délai de buzzer est en cours
   
   // Socket
@@ -237,7 +250,7 @@ const handleBuzz = (e) => {
   }
 
   // ✅ ANTISPAM : Bloquer si un buzz est déjà en cours
-  if (isBuzzing) {
+  if (!socket.connected || joiningRoomRef.current || isBuzzing) {
     console.log('🚫 Buzz ignoré: déjà en cours d\'envoi');
     return;
   }
@@ -494,7 +507,9 @@ const handleBuzz = (e) => {
       }
     };
   
-    const onDisconnect = (reason) => {
+    const onDisconnect = () => {
+      setIsDisabled(true);
+      setIsBuzzing(false);
       onWarning('Connexion au serveur perdue. Tentative de reconnexion...');
     };
   
@@ -724,7 +739,7 @@ const handleBuzz = (e) => {
       off('reset_buzzer');
       off('update_players');
       off('room_closed');
-      off('disconnect');
+      off('disconnect', onDisconnect);
       off('kicked');
       off('game_paused');
       off('buzzer_disabled');
@@ -735,127 +750,15 @@ const handleBuzz = (e) => {
     };
   }, [socket, roomCode, pseudo, setActiveRoomCode, navigate, joined, gamePaused, buzzedBy, roomOptions, firstBuzzer, foundArtist, foundTitle]);
 
-  // Gestion de la reconnexion après mise en veille
   useEffect(() => {
-  if (!socket || !joined || !roomCode || !pseudo) return;
-  
-  const handleSocketIdChange = () => {
-    const currentSocketId = socket.id;
-    
-    // ✅ Détecter un changement d'ID socket
-    if (currentSocketId && lastSocketIdRef.current && currentSocketId !== lastSocketIdRef.current) {
-      console.log(`🔄 Changement d'ID socket détecté: ${lastSocketIdRef.current} → ${currentSocketId}`);
-      
-      // ✅ Forcer une reconnexion immédiate AVEC DÉLAI
-      if (!reconnectAttemptRef.current) {
-        reconnectAttemptRef.current = true;
-        onInfo('Nouvelle connexion détectée, reconnexion à la salle...');
-        
-        // ✅ SOLUTION : Attendre que la socket soit complètement prête
-        setTimeout(() => {
-          // Vérifier que la socket est toujours connectée avant d'envoyer
-          if (socket && socket.connected && socket.id === currentSocketId) {
-            socket.emit('join_room', { roomCode, pseudo }, (response) => {
-              reconnectAttemptRef.current = false;
-              
-              if (response && response.success) {
-                onSuccess('Reconnexion automatique réussie');
-                
-                // ✅ Mettre à jour tous les états
-                if (response.paused !== undefined) {
-                  setGamePaused(response.paused);
-                }
-                if (response.players) {
-                  setPlayers(response.players);
-                }
-                if (response.firstBuzzPlayer) {
-                  setBuzzedBy(response.firstBuzzPlayer);
-                  setShowBuzzedDialog(true);
-                }
-                
-                // ✅ Mettre à jour les états Spotify si nécessaire
-                if (response.artistFound !== undefined) {
-                  setFoundArtist(response.artistFound);
-                }
-                if (response.titleFound !== undefined) {
-                  setFoundTitle(response.titleFound);
-                }
-              } else {
-                // ✅ SOLUTION RADICALE : Ignorer complètement les erreurs de reconnexion automatique
-                console.log('Erreur de reconnexion automatique ignorée:', response?.error);
-                // Ne plus afficher d'erreur du tout pour les reconnexions automatiques
-              }
-            });
-          } else {
-            // Socket pas prête, reset le flag
-            reconnectAttemptRef.current = false;
-            console.log('Socket pas prête pour la reconnexion, abandon');
-          }
-        }, 1000); // ✅ Délai de 1 seconde pour laisser la socket se stabiliser
-      }
-    }
-    
-    // ✅ Mettre à jour la référence
-    lastSocketIdRef.current = currentSocketId;
-  };
-  
-  // ✅ Initialiser la référence au premier rendu
-  if (socket && socket.id && !lastSocketIdRef.current) {
-    lastSocketIdRef.current = socket.id;
-  }
-  
-  // ✅ Écouter les événements de connexion
-  on('connect', handleSocketIdChange);
-  
-  // ✅ Vérifier périodiquement (au cas où l'événement serait manqué)
-  const checkInterval = setInterval(() => {
-    if (socket && socket.id) {
-      handleSocketIdChange();
-    }
-  }, 2000);
-  
-  return () => {
-    off('connect', handleSocketIdChange);
-    clearInterval(checkInterval);
-  };
-}, [socket, joined, roomCode, pseudo]);
+    if (!roomCode || !pseudo) return;
 
-  // Gestion de l'événement global de reconnexion
-  useEffect(() => {
-  const handleGlobalReconnect = (event) => {
-    const { downtime } = event.detail;
-    
-    if (downtime > 5) {
-      onInfo(`Reconnexion après ${downtime.toFixed(1)} secondes`);
-      
-      // ✅ CORRECTION : Utiliser la même logique que les autres reconnexions
-      if (socket && socket.connected && !reconnectAttemptRef.current) {
-        reconnectAttemptRef.current = true;
-        
-        socket.emit('join_room', { 
-          roomCode, 
-          pseudo 
-        }, (response) => {
-          reconnectAttemptRef.current = false;
-          
-          if (response && response.success) {
-            setGamePaused(response.paused);
-            // Mettre à jour les autres états si nécessaire
-            if (response.players) {
-              setPlayers(response.players);
-            }
-          } else {
-            onError(response?.error || 'Erreur lors de la reconnexion globale');
-          }
-        });
-      }
-    }
-  };
-    
-    document.addEventListener('socket:reconnected', handleGlobalReconnect);
-    
+    const join = () => connectToRoomAndUpdateState();
+    socket.on('connect', join);
+    if (socket.connected) join();
     return () => {
-      document.removeEventListener('socket:reconnected', handleGlobalReconnect);
+      joiningRoomRef.current = null;
+      socket.off('connect', join);
     };
   }, [socket, roomCode, pseudo]);
 
@@ -866,7 +769,7 @@ const handleBuzz = (e) => {
     }
     
     // ✅ Ne pas réactiver le buzzer si un délai est en cours (changement de piste)
-    if (isConnected && joined && !buzzerDelayActiveRef.current) {
+    if (isConnected && joined && !joiningRoomRef.current && !buzzerDelayActiveRef.current) {
       const currentPlayer = Object.values(players).find(player => player.pseudo === pseudo);
       if (currentPlayer && !currentPlayer.buzzed) {
         setIsDisabled(false);
@@ -892,31 +795,6 @@ const handleBuzz = (e) => {
     }
     // NE PAS réactiver automatiquement ici - laisser les autres mécanismes le faire
   }, [foundArtist, foundTitle, roomOptions, joined, isDisabled]);
-
-  // Tentative de connexion initiale
-  useEffect(() => {
-    if (!roomClosedRef.current && !joined && roomCode && pseudo && !reconnectAttemptRef.current) {
-      reconnectAttemptRef.current = true;
-      
-      ensureSocketConnection()
-        .then((currentSocket) => {
-          reconnectAttemptRef.current = false;
-          if (currentSocket && currentSocket.connected) {
-            connectToRoomAndUpdateState();
-          }
-        })
-        .catch(() => {
-          reconnectAttemptRef.current = false;
-          // Correction
-          onError('Impossible d\'établir une connexion avec le serveur');
-        })
-        .finally(() => {
-        reconnectAttemptRef.current = false; // ✅ Toujours reset le flag
-        });
-    }
-  }, [roomCode, pseudo, joined]);
-
-  // Ajouter ce bloc de code après vos autres useEffect
 
   // Effet simple pour le Wake Lock - empêche l'écran de s'éteindre
   useEffect(() => {

@@ -1,12 +1,6 @@
 // src/contexts/SocketContext.js
 import React, { createContext, useContext, useEffect, useState, useCallback, useEffectEvent } from 'react';
-import { 
-  getSocket, 
-  initializeSocket, 
-  on, 
-  off, 
-  disconnect 
-} from '../services/socket/socketService';
+import { initializeSocket, type getSocket } from '../services/socket/socketService';
 
 const SocketContext = createContext<{
   socket: ReturnType<typeof getSocket>;
@@ -20,14 +14,14 @@ export const SocketProvider = ({ children }: React.PropsWithChildren) => {
   const [isConnected, setIsConnected] = useState(false);
   const [socketError, setSocketError] = useState(null);
   const [disconnectionTime, setDisconnectionTime] = useState(null);
-  const [failedReconnectAttempts, setFailedReconnectAttempts] = useState(0);
   const [lastPongTime, setLastPongTime] = useState(Date.now());
 
   // ===== EFFECT EVENTS - Handlers qui lisent les states sans créer de dépendances =====
   const onConnect = useEffectEvent(() => {
     //console.log('SocketContext: connecté', socket?.id);
     setIsConnected(true);
-    
+    setSocketError(null);
+
     try {
       localStorage.setItem('socket_connected', 'true');
     } catch (error) {
@@ -76,7 +70,6 @@ export const SocketProvider = ({ children }: React.PropsWithChildren) => {
 
   const onReconnectFailed = useEffectEvent(() => {
     console.error('SocketContext: échec des tentatives de reconnexion');
-    setFailedReconnectAttempts(prev => prev + 1);
     setSocketError('Impossible de se reconnecter au serveur après plusieurs tentatives.');
   });
 
@@ -107,37 +100,32 @@ export const SocketProvider = ({ children }: React.PropsWithChildren) => {
   });
 
   useEffect(() => {
-    // Utiliser l'instance existante au lieu d'en créer une nouvelle
-    const socket = getSocket();  // Utilisez getSocket() au lieu de initializeSocket()
+    const socket = initializeSocket();
     setSocket(socket);
-    
-    // Mettre à jour l'état de connexion initial
-    if (socket.connected) {
-      setIsConnected(true);
-    }
+    setIsConnected(socket.connected);
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    socket.on('connect_error', onConnectError);
+    socket.io.on('reconnect', onReconnect);
+    socket.io.on('reconnect_attempt', onReconnectAttempt);
+    socket.io.on('reconnect_failed', onReconnectFailed);
 
-    // Enregistrer les handlers (qui sont maintenant des Effect Events stables)
-    on('connect', onConnect);
-    on('disconnect', onDisconnect);
-    on('reconnect', onReconnect);
-    on('reconnect_attempt', onReconnectAttempt);
-    on('connect_error', onConnectError);
-    on('reconnect_failed', onReconnectFailed);
-
-    // Intervalle de ping avec Effect Event
+    const recoverWhenVisible = () => {
+      if (document.visibilityState === 'visible' && !socket.connected) socket.connect();
+    };
+    window.addEventListener('online', recoverWhenVisible);
+    document.addEventListener('visibilitychange', recoverWhenVisible);
     const pingInterval = setInterval(onPingCheck, 10000);
-
     return () => {
       clearInterval(pingInterval);
-      off('connect', onConnect);
-      off('disconnect', onDisconnect);
-      off('reconnect', onReconnect);
-      off('reconnect_attempt', onReconnectAttempt);
-      off('connect_error', onConnectError);
-      off('reconnect_failed', onReconnectFailed);
-      
-      // Ne pas fermer la socket ici, car elle est gérée par le service
-      console.log('SocketContext: nettoyage des écouteurs');
+      window.removeEventListener('online', recoverWhenVisible);
+      document.removeEventListener('visibilitychange', recoverWhenVisible);
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
+      socket.off('connect_error', onConnectError);
+      socket.io.off('reconnect', onReconnect);
+      socket.io.off('reconnect_attempt', onReconnectAttempt);
+      socket.io.off('reconnect_failed', onReconnectFailed);
     };
   }, []);
 

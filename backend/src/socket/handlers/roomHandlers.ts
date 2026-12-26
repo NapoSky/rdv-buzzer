@@ -147,7 +147,7 @@ function handleJoinRoom(socket, io, data, callback) {
         // --- FIN CORRECTION ---
       }
       // CAS 2: Pas d'admin actuel OU prise de contrôle forcée
-      else if (!room.adminId || forceOwnership) {
+      else if (!room.adminId || forceOwnership || room.players[room.adminId]?.disconnected) {
         const oldAdminId = room.adminId; // Sauvegarder l'ancien ID s'il existe
         logger.info('ROOM', `Prise de contrôle admin par ${pseudo} (${socket.id}) pour ${roomCode}. Ancien admin: ${oldAdminId || 'aucun'}`);
 

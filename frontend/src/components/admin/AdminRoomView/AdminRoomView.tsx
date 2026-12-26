@@ -68,6 +68,8 @@ function AdminRoomView() {
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [isConnectedToRoom, setIsConnectedToRoom] = useState(false);
   const initializationAttempted = useRef(false);
+  const joinedSocketId = useRef<string | undefined>(undefined);
+  const joiningRoom = useRef(false);
   const [foundArtist, setFoundArtist] = useState(false);
   const [foundTitle, setFoundTitle] = useState(false);
   const [currentTrackInfo, setCurrentTrackInfo] = useState<Track | null>(null);
@@ -99,6 +101,8 @@ function AdminRoomView() {
         } else {
           // Mettre à jour l'URL sans recharger le composant
           window.history.replaceState(null, '', `/admin-room?roomCode=${createdRoom}`);
+          joinedSocketId.current = getSocket().id;
+          setIsConnectedToRoom(true);
           setRoomCode(createdRoom);
         }
       } else {
@@ -111,20 +115,34 @@ function AdminRoomView() {
   };
 
   // Fonction pour rejoindre une salle existante
-  const handleJoinExistingRoom = async () => {
-    if (!roomCode || isConnectedToRoom) return;
+  const handleJoinExistingRoom = async (reconnecting = false) => {
+    if (!roomCode || joiningRoom.current) return;
+    joiningRoom.current = true;
 
     try {
       setIsConnectedToRoom(true); // Marquer comme tentative en cours
       // ---> MODIFICATION ICI <---
       // Toujours forcer la prise de contrôle lors de la jointure en tant qu'admin.
-      const joinResponse = await joinRoom(roomCode, 'Admin', true, true); // forceOwnership = true
+      const joinResponse = await joinRoom(roomCode, 'Admin', true, !reconnecting);
       // --------------------------
       if (joinResponse.error) {
         alert(joinResponse.error);
         setIsConnectedToRoom(false); // Réinitialiser en cas d'erreur
       } else {
+        joinedSocketId.current = getSocket().id;
         setPaused(joinResponse.paused);
+        if (joinResponse.players) setPlayers(joinResponse.players);
+        if (reconnecting) {
+          clearTimeout(clearBuzzTimeoutRef.current);
+          forceModalRef.current = null;
+          isModalForcedRef.current = false;
+          lastProcessedBuzzRef.current = null;
+          setIsProcessingJudgment(false);
+          setBuzzedPlayer(null);
+          setFoundArtist(!!joinResponse.artistFound);
+          setFoundTitle(!!joinResponse.titleFound);
+          setCurrentTrackInfo(joinResponse.currentTrack || null);
+        }
 // !! IMPORTANT !! : Le backend devrait renvoyer les options de la salle
         // lors du join pour les récupérer en cas de reconnexion ou accès direct.
         if (joinResponse.options) {
@@ -179,6 +197,8 @@ function AdminRoomView() {
     } catch (error) {
       console.error("Erreur lors de la jointure de salle:", error);
       setIsConnectedToRoom(false); // Réinitialiser en cas d'erreur
+    } finally {
+      joiningRoom.current = false;
     }
   };
 
@@ -291,24 +311,8 @@ function AdminRoomView() {
   });
   
   const onConnect = useEffectEvent(() => {
-    console.log('Reconnexion admin détectée');
-    if (roomCode && !isConnectedToRoom) {
-      setIsConnectedToRoom(true);
-      joinRoom(roomCode, 'Admin', true, true).then((response) => {
-        console.log('Réponse complète de joinRoom:', response);
-        if (response && response.paused !== undefined) {
-          setPaused(response.paused);
-          console.log(`État de pause synchronisé: ${response.paused}`);
-        }
-        if (response && response.options) {
-          setCurrentRoomOptions(response.options);
-          console.log("Options de salle synchronisées lors de la reconnexion:", response.options);
-        } else {
-          console.warn("Les options de la salle n'ont pas été récupérées lors de la reconnexion.");
-        }
-      }).catch(error => {
-        console.error("Erreur lors de la reconnexion admin:", error);
-      });
+    if (!closeStatus.roomClosed && joinedSocketId.current && joinedSocketId.current !== getSocket().id) {
+      void handleJoinExistingRoom(true);
     }
   });
 
@@ -1211,14 +1215,6 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
           show={showPostCloseModal}
           closeStatus={closeStatus}
           onClose={() => {
-            // Nettoyer les listeners
-            off('update_players');
-            off('game_paused');
-            off('room_closed');
-            off('buzzed');
-            off('connect');
-            off('player_kicked');
-            
             // Nettoyer le localStorage
             localStorage.removeItem('roomCode');
             

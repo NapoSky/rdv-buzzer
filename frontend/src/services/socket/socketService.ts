@@ -5,138 +5,53 @@ import { getServerTime } from './serverTimeManager';
 
 const SOCKET_SERVER_URL = import.meta.env.VITE_BACKEND_URL;
 let socket: Socket | null = null;
-let reconnectTimer = null;
-let isInitializing = false;  // Verrou d'initialisation
-let lastSpamLogTime = 0; // Pour throttler les logs de spam
-const SPAM_LOG_THROTTLE = 2000; // Logger max toutes les 2 secondes
+let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 
-// Initialiser ou récupérer la socket
-export const initializeSocket = (forceNew = false) => {
-  if (!forceNew && socket && socket.connected) {
-    console.log('Socket déjà connectée avec ID:', socket.id);
+export const initializeSocket = () => {
+  if (socket) {
+    if (!socket.active) socket.connect();
     return socket;
   }
 
-  // Si une initialisation est déjà en cours, retourner la socket actuelle (peut être null ou en cours de connexion)
-  if (isInitializing) {
-    // ✅ Logger seulement si plus de 2 secondes depuis le dernier log
-    const now = Date.now();
-    if (now - lastSpamLogTime > SPAM_LOG_THROTTLE) {
-      console.log('Initialisation de socket déjà en cours, attente...');
-      lastSpamLogTime = now;
-    }
-    return socket; // Retourner la socket actuelle (même si null temporairement)
-  }
-
-  isInitializing = true; // Activer le verrou
-
-  // Nettoyer l'ancienne socket si elle existe
-  if (socket) {
-    console.log('Nettoyage de l\'ancienne socket:', socket.id);
-    try {
-      socket.disconnect();
-    } catch (error) {
-      console.error('Erreur lors du nettoyage de la socket:', error);
-    }
-    socket = null;
-  }
-
-  // Créer une nouvelle socket
-  socket = io(SOCKET_SERVER_URL, {
+  const client = io(SOCKET_SERVER_URL, {
     transports: ['websocket'],
     reconnection: true,
     reconnectionAttempts: 5,
     reconnectionDelay: 1000,
     reconnectionDelayMax: 5000,
-    timeout: 10000
+    timeout: 10000,
   });
+  socket = client;
 
-  console.log('Nouvelle socket initialisée');
-
-  socket.on('connect', () => {
-    console.log('Socket connectée avec ID:', socket.id);
-    clearTimeout(reconnectTimer);
-    isInitializing = false; // Désactiver le verrou une fois connecté
-  });
-
-  socket.on('disconnect', (reason) => {
-    console.log('Socket déconnectée, raison:', reason);
-    isInitializing = false; // Désactiver le verrou en cas de déconnexion
-    
-    if (reason === 'io server disconnect' || reason === 'transport close') {
-      if (!reconnectTimer) {
-        reconnectTimer = setTimeout(() => {
-          console.log('Tentative de reconnexion manuelle');
-          initializeSocket(true);
-          reconnectTimer = null;
-        }, 2000);
-      }
+  client.on('connect', () => clearTimeout(reconnectTimer));
+  client.on('disconnect', reason => {
+    // The manager already reconnects transport failures on this same instance.
+    if (reason === 'io server disconnect') {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(() => client.connect(), 2000);
     }
   });
-
-  socket.on('connect_error', (error) => {
-    console.error('Erreur de connexion socket:', error);
-    isInitializing = false; // Désactiver le verrou en cas d'erreur
-  });
-
-  // Timeout de sécurité pour désactiver le verrou
-  setTimeout(() => {
-    isInitializing = false;
-  }, 5000);
-
-  return socket;
+  return client;
 };
 
-// Garantir une socket connectée et attendre qu'elle soit réellement prête
 export const ensureSocketConnection = () => {
-  return new Promise<Socket>((resolve) => {
-    if (socket && socket.connected) {
-      //console.log('Socket déjà connectée et prête avec ID:', socket.id);
-      return resolve(socket);
-    }
-    
-    console.log('Socket non connectée, initialisation forcée');
-    const newSocket = initializeSocket(true);
-    
-    // Si la socket est déjà connectée après initialisation
-    if (newSocket.connected) {
-      console.log('Socket immédiatement connectée après initialisation:', newSocket.id);
-      return resolve(newSocket);
-    }
-    
-    // Attendre que la socket se connecte
-    console.log('En attente de la connexion socket...');
+  const client = initializeSocket();
+  if (client.connected) return Promise.resolve(client);
+
+  return new Promise<Socket>((resolve, reject) => {
     const onConnect = () => {
-      console.log('Socket connectée avec succès:', newSocket.id);
-      newSocket.off('connect', onConnect);
-      resolve(newSocket);
+      clearTimeout(timeout);
+      resolve(client);
     };
-    
-    newSocket.on('connect', onConnect);
-    
-    // Timeout de sécurité (3 secondes)
-    setTimeout(() => {
-      if (!newSocket.connected) {
-        console.warn('Délai d\'attente de connexion dépassé, tentative d\'utilisation de socket non connectée');
-      }
-      resolve(newSocket);
+    const timeout = setTimeout(() => {
+      client.off('connect', onConnect);
+      reject(new Error('Impossible de se connecter au serveur'));
     }, 3000);
+    client.once('connect', onConnect);
   });
 };
 
-export const getSocket = () => {
-  if (socket && socket.connected) {
-    return socket;
-  }
-  
-  // Si pas de socket du tout, l'initialiser
-  if (!socket) {
-    return initializeSocket();
-  }
-  
-  // Socket existe mais n'est pas connectée, la retourner quand même
-  return socket;
-};
+export const getSocket = () => socket ?? initializeSocket();
 
 // Création de salle avec logs détaillés et gestion d'erreur
 export const createRoom = async (options: Partial<RoomOptions>) => { // Accepter les options en argument

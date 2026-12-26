@@ -294,31 +294,22 @@ function SpectatorView() {
   useEffect(() => {
     if (!socket || !roomCode) return;
 
-    // Timer pour détecter si aucune réponse n'arrive du serveur
-    const connectionTimeout = setTimeout(() => {
-      if (!roomData && !roomError) {
-        setRoomError('La salle demandée n\'existe pas ou n\'est plus disponible.');
-      }
-    }, 3000); // 3 secondes de timeout
-
-    // Rejoindre en tant que spectateur AVEC CALLBACK (comme ClientView)
-    socket.emit('join_as_spectator', { roomCode }, (response) => {
-      clearTimeout(connectionTimeout); // Annuler le timeout si on reçoit une réponse
-      
-      if (response && response.error) {
-        // Erreur immédiate du serveur (salle n'existe pas, etc.)
-        setRoomError(response.error);
-        return;
-      }
-      
-      // Si pas d'erreur, traiter la réponse via le handler
-      if (response) {
-        handleSpectatorRoomData(response);
-      }
-    });
+    let connectionTimeout: ReturnType<typeof setTimeout>;
+    const receiveRoom = (data) => {
+      clearTimeout(connectionTimeout);
+      handleSpectatorRoomData(data);
+    };
+    const join = () => {
+      clearTimeout(connectionTimeout);
+      connectionTimeout = setTimeout(() => {
+        setRoomError("La salle demandée n'existe pas ou n'est plus disponible.");
+      }, 3000);
+      socket.emit('join_as_spectator', { roomCode });
+    };
 
     // === ÉCOUTER TOUS LES ÉVÉNEMENTS avec Effect Events stables ===
-    socket.on('spectator_room_data', handleSpectatorRoomData);
+    socket.on('spectator_room_data', receiveRoom);
+    socket.on('connect', join);
     socket.on('update_players', handleUpdatePlayers);
     socket.on('buzzed', handleBuzzed);
     socket.on('buzz_cleared', handleBuzzCleared);
@@ -331,10 +322,13 @@ function SpectatorView() {
     socket.on('player_connected', handlePlayerConnected);
     socket.on('reset_buzzer', handleBuzzerReset);
     socket.on('spectator_error', handleSpectatorError);
+    if (socket.connected) join();
 
     // === NETTOYAGE ===
     return () => {
-      socket.off('spectator_room_data', handleSpectatorRoomData);
+      clearTimeout(connectionTimeout);
+      socket.off('connect', join);
+      socket.off('spectator_room_data', receiveRoom);
       socket.off('update_players', handleUpdatePlayers);
       socket.off('buzzed', handleBuzzed);
       socket.off('buzz_cleared', handleBuzzCleared);
