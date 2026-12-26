@@ -5,7 +5,7 @@
     "main": "dist/server.js",
     "scripts": {
         "start": "node dist/server.js",
-        "typecheck": "tsc --noEmit",
+        "typecheck": "tsc -p tsconfig.test.json",
         "build": "tsc",
         "test": "jest",
         "dev": "pnpm run build && node dist/server.js"
@@ -27,6 +27,7 @@
         "@types/node": "22.20.8",
         "@types/spotify-web-api-node": "5.0.11",
         "jest": "30.5.2",
+        "socket.io-client": "4.8.3",
         "typescript": "7.1.2"
     }
 }
