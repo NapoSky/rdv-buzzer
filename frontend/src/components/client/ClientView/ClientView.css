@@ -1,3 +1,4 @@
+@reference "tailwindcss";
 /* CSS corrigé pour ClientView 2025 */
 
 
@@ -49,9 +50,7 @@
   width: 100%;
   overflow: hidden;
   /* Empêcher le scroll de page */
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  @apply flex flex-col items-center;
   transition: color 0.3s ease;
   padding-bottom: 10px;
   /* Créer l'espace en bas */
@@ -66,8 +65,7 @@
 .client-container {
   max-width: 800px;
   width: 100%;
-  display: flex;
-  flex-direction: column;
+  @apply flex flex-col;
   height: 100%;
   /* Hauteur fixe avec marge en bas */
   max-height: 100%;
@@ -84,9 +82,7 @@
 .buzz-zone {
   flex: 0.5;
   /* Réduire de 50% l'importance dans la disposition flex */
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  @apply flex justify-center items-center;
   padding: 0;
   /* Supprimer complètement le padding */
   min-height: auto;
@@ -97,9 +93,7 @@
 
 /* Header Zone */
 .header-zone {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+  @apply flex justify-between items-center;
   padding: 1rem 0;
   width: 100%;
   padding-bottom: 0.5rem;
@@ -108,16 +102,13 @@
 }
 
 .room-info {
-  display: flex;
-  flex-direction: column;
+  @apply flex flex-col;
   gap: 0.75rem;
   width: 100%;
 }
 
 .room-code {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  @apply flex items-center justify-between;
 }
 
 .room-code h2 {
@@ -137,9 +128,7 @@
   border: none;
   color: var(--text-light);
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  @apply flex items-center justify-center;
   padding: 0.5rem;
   border-radius: 50%;
   transition: all 0.2s ease;
@@ -261,8 +250,7 @@
 
 
 .connection-status {
-  display: flex;
-  align-items: center;
+  @apply flex items-center;
   gap: 0.5rem;
   font-size: 0.85rem;
   /* Modifications Flexbox */
@@ -295,8 +283,7 @@
 
 /* Time Sync Status - Indicateur de synchronisation temporelle */
 .time-sync-status {
-  display: flex;
-  align-items: center;
+  @apply flex items-center;
   gap: 0.4rem;
   font-size: 0.8rem;
   flex-shrink: 0;
@@ -350,9 +337,7 @@
 .buzz-zone {
   flex: 0.5;
   /* Réduire de 50% l'importance dans la disposition flex */
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  @apply flex justify-center items-center;
   padding: 0;
   /* Supprimer complètement le padding */
   min-height: auto;
@@ -366,9 +351,7 @@
   position: relative;
   width: 220px;
   height: 220px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  @apply flex justify-center items-center;
 }
 
 /* Cercle de décompte SVG */
@@ -427,10 +410,7 @@
   z-index: 2;
   box-shadow: 0 8px 16px rgba(255, 58, 76, 0.3), 0 -2px 6px rgba(255, 255, 255, 0.2) inset;
   transition: all 0.3s ease;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
+  @apply flex flex-col justify-center items-center;
   overflow: hidden;
 }
 
@@ -470,10 +450,7 @@
 }
 
 .buzz-button-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  @apply flex flex-col items-center justify-center;
   gap: 0.75rem;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
 }
@@ -533,9 +510,7 @@
   color: #ff8c42;
   text-shadow: 0 0 20px rgba(255, 140, 66, 0.8),
                0 2px 4px rgba(0, 0, 0, 0.3);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  @apply flex items-center justify-center;
   height: 100%;
 }
 
@@ -571,9 +546,7 @@
 
 /* Header du classement (la barre cliquable) */
 .ranking-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+  @apply flex justify-between items-center;
   padding: 0.75rem 1rem; /* Ajuster le padding */
   cursor: pointer; /* Indiquer que c'est cliquable */
   user-select: none; /* Empêcher la sélection de texte */
@@ -595,14 +568,12 @@
 }
 
 .ranking-header-left {
-  display: flex;
-  align-items: center;
+  @apply flex items-center;
   gap: 0.75rem; /* Espace entre "Classement" et la position */
 }
 
 .ranking-header-right {
-  display: flex;
-  align-items: center;
+  @apply flex items-center;
   gap: 0.75rem; /* Espace entre statut et flèche */
 }
 
@@ -931,9 +902,7 @@
 }
 
 .position-medal {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  @apply inline-flex items-center justify-center;
   width: 30px;
   height: 30px;
   border-radius: 50%;
@@ -959,9 +928,7 @@
 }
 
 .position-number {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  @apply inline-flex items-center justify-center;
   width: 24px;
   height: 24px;
   border-radius: 50%;
@@ -998,9 +965,7 @@
 }
 
 .player-status {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  @apply inline-flex items-center justify-center;
   width: 24px;
   height: 24px;
   border-radius: 50%;
@@ -1121,8 +1086,7 @@ tr.buzzed-player {
   font-size: 1.5rem;
   font-weight: 600;
   margin-bottom: 1rem;
-  display: flex;
-  align-items: center;
+  @apply flex items-center;
   gap: 0.75rem;
 }
 
@@ -1149,8 +1113,7 @@ tr.buzzed-player {
 }
 
 .dialog-footer {
-  display: flex;
-  justify-content: flex-end;
+  @apply flex justify-end;
   margin-top: 1.5rem;
 }
 
@@ -1210,8 +1173,7 @@ tr.buzzed-player {
 }
 
 .final-title-container {
-  display: flex;
-  align-items: center;
+  @apply flex items-center;
   gap: 0.75rem;
 }
 
@@ -1317,10 +1279,7 @@ tr.buzzed-player {
 /* États d'erreur et de chargement */
 .client-error-container,
 .client-connecting-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  @apply flex flex-col items-center justify-center;
   min-height: 100vh;
   text-align: center;
   padding: 2rem;
@@ -1403,8 +1362,7 @@ tr.buzzed-player {
 }
 
 .connecting-status {
-  display: flex;
-  align-items: center;
+  @apply flex items-center;
   gap: 0.5rem;
   margin-top: 1rem;
   padding: 0.75rem 1.25rem;
@@ -1485,9 +1443,7 @@ tr.buzzed-player {
 }
 
 .client-view .btn-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  @apply flex items-center justify-center;
   background-color: transparent;
   border: none;
   padding: 0.5rem;
@@ -1586,8 +1542,7 @@ tr.buzzed-player {
   }
 
   .ranking-header {
-    flex-direction: column;
-    align-items: flex-start;
+    @apply flex-col items-start;
     gap: 0.75rem;
   }
 
@@ -1747,8 +1702,7 @@ tr.buzzed-player {
   }
 
   .player-info {
-    flex-direction: column;
-    align-items: flex-start;
+    @apply flex-col items-start;
     gap: 0.5rem;
   }
 
@@ -1762,8 +1716,7 @@ tr.buzzed-player {
   .room-code {
     display: flex;
     flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
+    @apply justify-between items-center;
     width: 100%;
     gap: 0.5rem;
   }
@@ -1786,8 +1739,7 @@ tr.buzzed-player {
   /* Player-info sur une seule ligne */
   .player-info {
     flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
+    @apply justify-between items-center;
     padding: 0.5rem 0.75rem;
   }
 
@@ -1961,9 +1913,7 @@ tr.buzzed-player {
     flex: 1;
     min-height: 35vh;
     /* Encore plus grand sur petit écran */
-    display: flex;
-    justify-content: center;
-    align-items: center;
+    @apply flex justify-center items-center;
     padding: 0;
     /* Supprimer le padding pour maximiser l'espace */
     flex: 0.3;
@@ -2211,8 +2161,7 @@ tr.buzzed-player {
 
 /* Améliorations pour le classement final */
 .final-ranking-content {
-  display: flex;
-  flex-direction: column;
+  @apply flex flex-col;
   gap: 1rem;
 }
 
@@ -2226,8 +2175,7 @@ tr.buzzed-player {
   font-weight: 500;
   margin-bottom: 1rem;
   color: var(--primary);
-  display: flex;
-  align-items: center;
+  @apply flex items-center;
   gap: 0.5rem;
 }
 
@@ -2299,9 +2247,7 @@ tr.buzzed-player {
 
 /* Badge pour les rangs supérieurs à 3 */
 .position-rank-badge {
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  @apply flex justify-center items-center;
   width: 28px;
   height: 28px;
   background: linear-gradient(135deg, #f0f0f0, #e0e0e0);
@@ -2397,8 +2343,7 @@ tr.buzzed-player {
 }
 
 .social-links a {
-  display: inline-flex;
-  align-items: center;
+  @apply inline-flex items-center;
   text-decoration: none;
   font-weight: 500;
   color: var(--primary);

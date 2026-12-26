@@ -1,7 +1,7 @@
+@reference "tailwindcss";
 /* Style 2025 pour AdminRoomView */
 .admin-container {
-  display: flex;
-  flex-direction: column;
+  @apply flex flex-col;
   color: var(--text-light);
   background: rgba(255, 255, 255, 0.8);
   
@@ -606,9 +606,7 @@ body.dark-mode .modal-body p.text-muted {
   min-height: 44px;
   border-radius: 50%;
   background-color: transparent;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  @apply flex items-center justify-center;
   padding: 0 !important;
   position: relative;
   touch-action: manipulation;
@@ -879,9 +877,7 @@ body.dark-mode .table th {
 
 /* Style pour les icônes de statut (emojis) */
 .status-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  @apply inline-flex items-center justify-center;
   width: 28px; /* Taille du cercle */
   height: 28px;
   border-radius: 50%;
@@ -1070,9 +1066,7 @@ body.dark-mode .table-hover tbody tr:hover {
 
   /* Actions - plus compactes */
   .table td:last-child {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
+    @apply flex justify-end items-center;
     gap: 0.3rem; /* Réduction (0.4rem -> 0.3rem) */
     padding: 0.25rem 0.65rem; /* Réduction verticale (0.35rem -> 0.25rem) */
   }
@@ -1144,8 +1138,7 @@ body.dark-mode .table-hover tbody tr:hover {
     min-width: 28px; /* Assurer une zone cliquable minimale */
     height: 26px; /* Hauteur fixe pour cohérence */
     display: inline-flex; /* Pour aligner le contenu */
-    align-items: center;
-    justify-content: center;
+    @apply items-center justify-center;
   }
 }
 

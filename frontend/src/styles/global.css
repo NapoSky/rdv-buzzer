@@ -1,5 +1,6 @@
 /* Imports fondamentaux */
 @import './variables.css';
+@reference "tailwindcss";
 /* Déclaration des variables CSS */
 .no-scroll {
     overflow: hidden;
@@ -30,9 +31,7 @@ span.theme-text {
 }
 
 .theme-text {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+    @apply flex justify-between items-center;
 }
 
 .theme-emoji {
@@ -143,8 +142,7 @@ body.dark-mode {
 /* Titres et zones de pied de modal */
 .modal-header,
 .modal-footer {
-  display: flex;
-  align-items: center;
+  @apply flex items-center;
   padding: 0.75rem 1rem;
 }
 
