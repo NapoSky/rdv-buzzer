@@ -184,3 +184,44 @@ test('publishes ordered pause, judgment, penalty and reset transitions to the th
     await admin.timeout(3_000).emitWithAck('close_room', { roomCode });
   }
 }, 20_000);
+
+test('restores a player score and current pause state on a new transport', async () => {
+  const admin = openClient();
+  const player = openClient();
+  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', {
+    roomType: 'Standard',
+    saveRoom: false,
+  });
+  await admin.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Admin', isAdmin: true });
+  const identity = { roomCode, pseudo: 'Aline' };
+  await player.timeout(3_000).emitWithAck('join_room', identity);
+  const oldId = player.id;
+
+  try {
+    const scored = event<Record<string, Player>>(player, 'update_players');
+    admin.emit('adjust_score', { roomCode, playerId: oldId, adjustment: 13 });
+    expect((await scored)[oldId].score).toBe(13);
+
+    const playerDisconnected = event<Record<string, Player>>(admin, 'update_players');
+    player.io.engine.close();
+    expect((await playerDisconnected)[oldId].disconnected).toBe(true);
+
+    const paused = event<{ paused: boolean }>(admin, 'game_paused');
+    admin.emit('pause_game', { roomCode, pause: true });
+    expect(await paused).toEqual({ paused: true });
+
+    player.connect();
+    const snapshot = await player.timeout(3_000).emitWithAck('join_room', identity);
+    expect(player.id).not.toBe(oldId);
+    expect(snapshot).toMatchObject({ paused: true, adminPresent: true, firstBuzzPlayer: null });
+    expect(snapshot.players).not.toHaveProperty(oldId);
+    expect(Object.values(snapshot.players).filter((entry: Player) => entry.pseudo === 'Aline')).toEqual([
+      expect.objectContaining({ score: 13, disconnected: false }),
+    ]);
+    expect(await player.timeout(3_000).emitWithAck('buzz', { roomCode })).toMatchObject({
+      error: expect.stringMatching(/pause/),
+    });
+  } finally {
+    await admin.timeout(3_000).emitWithAck('close_room', { roomCode });
+  }
+});
