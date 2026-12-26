@@ -11,10 +11,14 @@ const { getIO } = socketIndexModule; // Assurez-vous que c'est importé
 function getAuthUrl(req, res) {
   const { roomCode } = req.params;
   
-  if (!Room.get(roomCode)) {
+  const room = Room.get(roomCode);
+  if (!room) {
     return res.status(404).json({ error: 'Salle inexistante' });
   }
-  
+  if (room.options?.musicProvider && room.options.musicProvider !== 'spotify') {
+    return res.status(400).json({ error: 'Un autre service musical est sélectionné' });
+  }
+
   const authUrl = spotifyService.getAuthorizationUrl(roomCode);
   
   // Validation de sécurité : vérifier que l'URL générée est bien vers Spotify
@@ -31,7 +35,7 @@ async function handleCallback(req, res) {
   const roomCode = state; // Le roomCode est passé dans state
   
   const room = Room.get(roomCode); // Récupérer la salle
-  if (!code || !roomCode || !room) { // Vérifier aussi l'existence de la salle ici
+  if (!code || !roomCode || !room || (room.options?.musicProvider && room.options.musicProvider !== 'spotify')) { // Vérifier aussi l'existence de la salle ici
     return res.status(400).json({ error: 'Paramètres invalides ou salle inexistante' });
   }
   
@@ -57,6 +61,7 @@ async function handleCallback(req, res) {
     // Mettre à jour l'option de la salle pour indiquer que Spotify est activé
     if (room.options) { // Vérification de sécurité
         room.options.spotifyEnabled = true;
+        if (room.options.musicProvider !== undefined) room.options.musicProvider = 'spotify';
         logger.info('SPOTIFY', `Option spotifyEnabled mise à true pour ${roomCode} après callback.`);
         
         // *** AJOUTER : Notifier tous les clients de la mise à jour des options ***
@@ -81,7 +86,7 @@ async function handleCallback(req, res) {
         } : null;
 
         // Mettre à jour l'état initial dans la Room
-        Room.resetSpotifyState(roomCode, initialTrack);
+        Room.resetMusicTrack(roomCode, initialTrack);
 
         if (initialTrack) {
             logger.info('SPOTIFY_INIT', `État initial avec piste défini pour ${roomCode}`, {
@@ -139,6 +144,7 @@ function disconnectSpotify(req, res) {
   const room = Room.get(roomCode);
   if (room && room.options) {
     room.options.spotifyEnabled = false;
+    if (room.options.musicProvider === 'spotify') room.options.musicProvider = null;
     logger.info('SPOTIFY', `Option spotifyEnabled mise à false pour ${roomCode} après déconnexion.`);
   }
   

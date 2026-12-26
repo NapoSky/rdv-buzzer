@@ -1,3 +1,4 @@
+import { roomMusicProviderId } from '../../types/music';
 import modelsRoomModule = require('../../models/Room');
 const { Room } = modelsRoomModule;
 import logger = require('../../utils/logger');
@@ -29,7 +30,7 @@ function isSpotifyEnabledForRoom(roomCode) {
   if (!isSpotifyAvailable()) return false;
   
   const room = Room.get(roomCode);
-  if (!room || !room.options?.spotifyEnabled) return false;
+  if (!room || roomMusicProviderId(room.options) !== 'spotify') return false;
   
   // Vérifier si la salle est connectée à Spotify
   return spotifyService.isRoomConnected && spotifyService.isRoomConnected(roomCode);
@@ -187,7 +188,7 @@ async function handleSpotifyConnect(socket, io, data, callback) {
       return callback({ error: 'Seul l\'administrateur peut connecter Spotify' });
     }
 
-    if (!room.options?.spotifyEnabled) {
+    if (roomMusicProviderId(room.options) !== 'spotify') {
       return callback({ error: 'Spotify n\'est pas activé pour cette salle' });
     }
 

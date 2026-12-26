@@ -1,3 +1,4 @@
+import { roomMusicProviderId } from '../types/music';
 import type { Player, RoomOptions, RoomState, SavedRoom, Track } from '../types/game';
 
 // Structure en mémoire pour les salles
@@ -175,12 +176,12 @@ class Room {
   }
 
   /**
-   * Réinitialise l'état Spotify pour une nouvelle piste
+   * Réinitialise l'état musical pour une nouvelle piste
    * @param {string} roomCode 
-   * @param {object|null} newTrack - Nouvelle piste Spotify ou null
+   * @param {object|null} newTrack - Nouvelle piste ou null
    * @returns {boolean}
    */
-  static resetSpotifyState(roomCode, newTrack = null) {
+  static resetMusicTrack(roomCode, newTrack: Track | null = null) {
     const room = this.get(roomCode);
     if (!room) return false;
     
@@ -222,7 +223,7 @@ class Room {
     const TRACK_CHANGE_DELAY = 3000; // 3 secondes
     let trackChangeDelayRemaining = 0;
     
-    if (room.trackChangedAt && room.options?.spotifyEnabled) {
+    if (room.trackChangedAt && roomMusicProviderId(room.options)) {
       const timeSinceChange = Date.now() - room.trackChangedAt;
       trackChangeDelayRemaining = Math.max(0, TRACK_CHANGE_DELAY - timeSinceChange);
     }

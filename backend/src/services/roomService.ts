@@ -5,7 +5,7 @@ import Ranking = require('../models/Ranking');
 import utilsHelpersModule = require('../utils/helpers');
 const { getFormattedTimestamp } = utilsHelpersModule;
 import logger = require('../utils/logger');
-import spotifyService = require('./spotifyService'); // <-- AJOUTER L'IMPORT
+import { getRoomMusicProvider } from './musicProviders';
 import analyticsService = require('./analyticsService');
 
 /**
@@ -66,8 +66,7 @@ async function finalizeRoom(roomCode, io, saveScores: boolean) {
       io.to(roomCode).emit('room_closed', { dataSaved }); 
     }
 
-    // Arrêter le polling Spotify pour cette salle avant de la supprimer
-    spotifyService.stopSpotifyPolling(roomCode);
+    getRoomMusicProvider(room.options)?.stopMonitoring(roomCode);
 
     // Nettoyer les analytics de la salle
     analyticsService.cleanupRoomAnalytics(roomCode);

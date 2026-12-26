@@ -1,3 +1,5 @@
+import { roomMusicProviderId } from '../types/music';
+import { publishMusicTrack } from './musicTrack';
 import type { PlaylistInfo } from '../types/game';
 import SpotifyWebApi = require('spotify-web-api-node');
 import spotifyConfig = require('../config/spotify');
@@ -564,7 +566,7 @@ async function checkAndNotifyTrackChange(roomCode) {
 
         const connectedCheck = isRoomConnected(roomCode);
         // Vérifier les conditions après s'être assuré que room et io sont valides
-        if (!room.options?.spotifyEnabled || !connectedCheck) {
+        if (roomMusicProviderId(room.options) !== 'spotify' || !connectedCheck) {
             logger.warn('SPOTIFY_POLL_CHECK', `Conditions non remplies dans checkAndNotify pour ${roomCode}`, {
                 roomExists: true, // On sait que la room existe
                 spotifyEnabled: room.options?.spotifyEnabled,
@@ -600,20 +602,9 @@ async function checkAndNotifyTrackChange(roomCode) {
                 playlistPosition: newTrack?.playlistInfo ? `${newTrack.playlistInfo.position}/${newTrack.playlistInfo.total}` : 'N/A'
             });
             
-            Room.resetSpotifyState(roomCode, newTrack);
-            const updatedRoom = Room.get(roomCode);
-            
-            // ENRICHIR le payload avec les infos de playlist
-            const payload = { 
-                roomCode,
-                track: updatedRoom.currentTrack,
-                newTrack: updatedRoom.currentTrack // Compatibilité
-            };
-            
             try {
-                io.to(roomCode).emit('spotify_track_changed', payload);
-                io.to(roomCode).emit('update_players', updatedRoom.players);
-                
+                publishMusicTrack(io, roomCode, newTrack, 'spotify_track_changed');
+
                 // NOUVEAU: Marquer le succès de récupération si applicable
                 if (spotifyRecovery.isInFailureState(roomCode)) {
                     spotifyRecovery.markRecoverySuccess(roomCode);
@@ -649,7 +640,7 @@ const POLLING_INTERVAL_MS = 1500; // Vérifier toutes les 2,5 secondes (ajuster)
 function startSpotifyPolling(roomCode) {
     const room = Room.get(roomCode);
 
-    if (!room || !room.options?.spotifyEnabled || !isRoomConnected(roomCode)) {
+    if (!room || roomMusicProviderId(room.options) !== 'spotify' || !isRoomConnected(roomCode)) {
         logger.warn('SPOTIFY_POLL', `Ne démarre pas le polling pour ${roomCode} (conditions non remplies)`);
         return;
     }

@@ -1,3 +1,4 @@
+import { roomMusicProviderId } from '../../types/music';
 // src/socket/handlers/playerHandlers.js
 import modelsRoomModule = require('../../models/Room');
 const { Room, defaultRoomOptions } = modelsRoomModule;
@@ -191,13 +192,13 @@ console.log('Envoi judge_answer avec:', {
       
       // ✅ NOUVEAU : Déterminer si c'est une réponse partiellement correcte (correct_artist ou correct_title uniquement)
       const isPartiallyCorrect = ['correct_artist', 'good_artist', 'correct_title', 'good_title'].includes(judgment);
-      const spotifyEnabled = room.options?.spotifyEnabled || false;
+      const musicEnabled = !!roomMusicProviderId(room.options);
       
       // Appliquer le délai UNIQUEMENT si :
       // - Spotify actif
       // - Réponse partiellement correcte (artist OU title, pas les deux)
       // - Piste non complètement trouvée
-      if (spotifyEnabled && isPartiallyCorrect && !room.trackIsFullyFound) {
+      if (musicEnabled && isPartiallyCorrect && !room.trackIsFullyFound) {
         logger.info('PLAYERS', 'Réponse partiellement correcte avec Spotify actif, application du délai au joueur', { 
           roomCode, playerId, judgment, delay: options.correctAnswerDelay 
         });

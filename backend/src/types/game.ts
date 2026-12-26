@@ -6,6 +6,7 @@ export interface RoomOptions {
   correctAnswerDelay: number;
   saveRoom: boolean;
   spotifyEnabled: boolean;
+  musicProvider?: string | null;
   autoNextTrack?: boolean;
 }
 

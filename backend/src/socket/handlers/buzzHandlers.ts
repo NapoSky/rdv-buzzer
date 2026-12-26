@@ -1,3 +1,4 @@
+import { roomMusicProviderId } from '../../types/music';
 // src/socket/handlers/buzzHandlers.js
 import modelsRoomModule = require('../../models/Room');
 const { Room, defaultRoomOptions } = modelsRoomModule; // Importer defaultRoomOptions
@@ -308,7 +309,7 @@ function handleBuzz(socket, io, data, callback) {
 
     // ✅ VALIDATION SERVEUR : Vérifier le délai de 3 secondes après changement de track Spotify
     const TRACK_CHANGE_DELAY = 3000; // 3 secondes
-    if (room.trackChangedAt && room.options?.spotifyEnabled) {
+    if (room.trackChangedAt && roomMusicProviderId(room.options)) {
       const timeSinceChange = Date.now() - room.trackChangedAt;
       if (timeSinceChange < TRACK_CHANGE_DELAY) {
         const remainingMs = TRACK_CHANGE_DELAY - timeSinceChange;

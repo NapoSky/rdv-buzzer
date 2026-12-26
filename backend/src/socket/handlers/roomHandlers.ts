@@ -5,17 +5,9 @@ import utilsHelpersModule = require('../../utils/helpers');
 const { generateRoomCode } = utilsHelpersModule;
 import logger = require('../../utils/logger');
 import roomService = require('../../services/roomService'); // Assurez-vous que c'est importé
-import servicesSpotifyserviceModule = require('../../services/spotifyService');
-const { startSpotifyPolling, stopSpotifyPolling } = servicesSpotifyserviceModule; // Importer les fonctions de polling
+import type { RoomOptions } from '../../types/game';
+import { getRoomMusicProvider, musicProviders } from '../../services/musicProviders';
 import analyticsService = require('../../services/analyticsService');
-
-// Importer l'intégration Spotify seulement quand nécessaire
-let spotifyIntegrationHandler;
-try {
-  spotifyIntegrationHandler = require('./spotifyIntegrationHandler');
-} catch (error) {
-  logger.warn('ROOM', 'Intégration Spotify non disponible', { error: error.message });
-}
 
 /**
  * Attache les événements de salle au socket
@@ -41,10 +33,7 @@ function attachEvents(socket, io) {
   // Déconnexion
   socket.on('disconnect', (reason) => handleDisconnect(socket, io, reason));
 
-  // Attacher l'intégration Spotify uniquement si disponible
-  if (spotifyIntegrationHandler) {
-    spotifyIntegrationHandler.attachSpotifyIntegration(socket, io);
-  }
+  for (const provider of musicProviders.values()) provider.attachSocketHandlers?.(socket, io);
 }
 
 /**
@@ -56,7 +45,7 @@ function handleCreateRoom(socket, options, callback) {
     logger.info('ROOM', 'Tentative de création de salle', { socketId: socket.id, options });
 
     // Validation simple des options (peut être étendue)
-    const validatedOptions = {
+    const validatedOptions: RoomOptions = {
       roomType: ['Standard', 'Titre/Artiste'].includes(options?.roomType) ? options.roomType : defaultRoomOptions.roomType,
       pointsCorrect: typeof options?.pointsCorrect === 'number' && options.pointsCorrect >= 0 ? options.pointsCorrect : defaultRoomOptions.pointsCorrect,
       pointsWrong: typeof options?.pointsWrong === 'number' && options.pointsWrong >= 0 ? options.pointsWrong : defaultRoomOptions.pointsWrong,
@@ -66,6 +55,11 @@ function handleCreateRoom(socket, options, callback) {
       spotifyEnabled: typeof options?.spotifyEnabled === 'boolean' ? options.spotifyEnabled : defaultRoomOptions.spotifyEnabled,
     };
       
+    if (options?.musicProvider !== undefined) {
+      validatedOptions.musicProvider = musicProviders.has(options.musicProvider) ? options.musicProvider : null;
+      validatedOptions.spotifyEnabled = validatedOptions.musicProvider === 'spotify';
+    }
+
     // Générer un code unique pour la salle
     const roomCode = generateRoomCode();
     
@@ -83,14 +77,6 @@ function handleCreateRoom(socket, options, callback) {
       logger.error('ROOM', 'Erreur lors de la persistence Redis à la création', err);
     });
     
-    // Démarrer le polling si Spotify est activé (nécessite connexion Spotify séparée)
-    // Le polling ne démarrera vraiment que si isRoomConnected est true plus tard
-    if (validatedOptions.spotifyEnabled) {
-        // On pourrait appeler startSpotifyPolling ici, mais il ne fera rien tant que isRoomConnected est false.
-        // Il est préférable de l'appeler après une connexion Spotify réussie.
-        logger.info('ROOM', `Spotify activé pour ${roomCode}, polling démarrera après connexion.`);
-    }
-
     logger.info('ROOM', 'Salle créée', { roomCode, socketId: socket.id, options: validatedOptions });
     // Renvoyer le code et les options utilisées
     callback({ roomCode, roomOptions: validatedOptions });
@@ -255,10 +241,8 @@ function handleJoinRoom(socket, io, data, callback) {
     socket.join(roomCode);
     io.to(roomCode).emit('update_players', room.players);
 
-    // Démarrer le polling si Spotify est activé ET connecté pour cette salle
-    if (room.options?.spotifyEnabled && require('../../services/spotifyService').isRoomConnected(roomCode)) {
-        startSpotifyPolling(roomCode);
-    }
+    const musicProvider = getRoomMusicProvider(room.options);
+    if (musicProvider?.isConnected(roomCode)) musicProvider.startMonitoring(roomCode);
 
     logger.info('ROOM', 'Joueur a rejoint la salle', {
       socketId: socket.id,
@@ -328,8 +312,7 @@ function handleCloseRoom(socket, io, data, callback) {
     const room = verifyResult.room;
     const shouldSave = room.options?.saveRoom ?? true; // Utiliser l'option de la salle, défaut à true
 
-    // Arrêter le polling Spotify avant de fermer la salle
-    stopSpotifyPolling(roomCode);
+    getRoomMusicProvider(room.options)?.stopMonitoring(roomCode);
 
     // Utiliser le service commun en passant l'option de sauvegarde
     roomService.closeRoom(roomCode, io, shouldSave)

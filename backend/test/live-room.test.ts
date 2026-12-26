@@ -380,3 +380,41 @@ test('allows an admin to rejoin after disconnect without taking over an active a
     await reconnecting.timeout(3_000).emitWithAck('close_room', { roomCode });
   }
 });
+
+test('shares track changes and buzzer timing for a room using another music provider', async () => {
+  const { musicProviders } = jest.requireActual<typeof import('../src/services/musicProviders')>('../src/services/musicProviders');
+  const { publishMusicTrack } = jest.requireActual<typeof import('../src/services/musicTrack')>('../src/services/musicTrack');
+  const provider = { isConnected: () => true, startMonitoring: jest.fn(), stopMonitoring: jest.fn() };
+  musicProviders.set('fixture', provider);
+  const admin = openClient();
+  const player = openClient();
+  const spectator = openClient();
+  let roomCode: string;
+  try {
+    const created = await admin.timeout(3_000).emitWithAck('create_room', {
+      musicProvider: 'fixture', roomType: 'Titre/Artiste', saveRoom: false,
+    });
+    roomCode = created.roomCode;
+    expect(created.roomOptions).toMatchObject({ musicProvider: 'fixture', spotifyEnabled: false });
+    await admin.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Admin', isAdmin: true });
+    await player.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Aline' });
+    expect(provider.startMonitoring).toHaveBeenCalledWith(roomCode);
+
+    const joined = event(spectator, 'spectator_room_data');
+    spectator.emit('join_as_spectator', { roomCode });
+    await joined;
+    const track = { id: 'fixture-1', title: 'Piste fictive', artist: 'Artiste fictif' };
+    const changes = [admin, player, spectator].map(socket => event(socket, 'music_track_changed'));
+    publishMusicTrack(server, roomCode, track);
+    expect(await Promise.all(changes)).toEqual(changes.map(() => ({ roomCode, track, newTrack: track })));
+    const buzz = await player.timeout(3_000).emitWithAck('buzz', { roomCode });
+    expect(buzz.remainingMs).toBeGreaterThan(0);
+  } finally {
+    try {
+      if (roomCode) await admin.timeout(3_000).emitWithAck('close_room', { roomCode });
+    } finally {
+      musicProviders.delete('fixture');
+    }
+  }
+  expect(provider.stopMonitoring).toHaveBeenCalledWith(roomCode);
+});
