@@ -248,8 +248,8 @@ body.dark-mode {
 /* Système de carte moderne réutilisable */
 .modern-card {
   background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   border-radius: 24px;
   overflow: hidden;
   padding: clamp(1.5rem, 4vw, 2.5rem);
@@ -317,8 +317,8 @@ body.dark-mode {
 /* Style du header adapté au fond */
 .navbar {
   background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   border: none;
   transition: all 0.3s ease;
 }
