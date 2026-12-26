@@ -2,9 +2,13 @@
     "name": "buzzer-backend",
     "version": "1.0.0",
     "license": "CC-BY-NC-4.0",
-    "main": "server.js",
+    "main": "dist/server.js",
     "scripts": {
-        "start": "node server.js"
+        "start": "node dist/server.js",
+        "typecheck": "tsc --noEmit",
+        "build": "tsc",
+        "prestart": "npm run build",
+        "test": "jest"
     },
     "dependencies": {
         "cors": "^2.8.6",
@@ -13,5 +17,16 @@
         "redis": "^5.10.0",
         "socket.io": "^4.8.3",
         "spotify-web-api-node": "^5.0.2"
+    },
+    "devDependencies": {
+        "@swc/core": "1.16.32",
+        "@swc/jest": "0.2.39",
+        "@types/cors": "2.8.19",
+        "@types/express": "5.0.6",
+        "@types/jest": "30.0.0",
+        "@types/node": "22.20.8",
+        "@types/spotify-web-api-node": "5.0.11",
+        "jest": "30.5.2",
+        "typescript": "7.1.2"
     }
 }

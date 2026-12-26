@@ -1,0 +1,68 @@
+export interface RoomOptions {
+  roomType: 'Standard' | 'Titre/Artiste';
+  pointsCorrect: number;
+  pointsWrong: number;
+  penaltyDelay: number;
+  correctAnswerDelay: number;
+  saveRoom: boolean;
+  spotifyEnabled: boolean;
+  autoNextTrack?: boolean;
+}
+
+export interface Player {
+  pseudo: string;
+  score: number;
+  isAdmin: boolean;
+  buzzed: boolean;
+  disconnected: boolean;
+}
+
+export type SavedPlayer = Pick<Player, 'pseudo' | 'score' | 'isAdmin'>;
+
+export interface PlaylistInfo {
+  id: string;
+  name: string;
+  artworkUrl?: string | null;
+  position: number;
+  total: number;
+  remaining: number;
+}
+
+export interface Track {
+  id?: string;
+  artist?: string;
+  title?: string;
+  artworkUrl?: string;
+  playlistInfo?: PlaylistInfo | null;
+}
+
+export interface RoomState {
+  code: string;
+  adminId: string | null;
+  players: Record<string, Player>;
+  paused: boolean;
+  firstBuzz: string | null;
+  lastBuzz: object | null;
+  judgmentInProgress: boolean;
+  options: RoomOptions;
+  currentTrack: Track | null;
+  artistFound: boolean;
+  titleFound: boolean;
+  trackIsFullyFound: boolean;
+  spotifyConnected: boolean;
+  trackChangedAt?: number;
+  _persistedPlayers?: SavedPlayer[];
+}
+
+export interface SavedRoom {
+  code: string;
+  options?: RoomOptions;
+  players?: SavedPlayer[];
+  paused?: boolean;
+  lastUpdated?: number;
+}
+
+export interface RankingEntry extends SavedPlayer {
+  timestamp?: string;
+  roomCode?: string;
+}
