@@ -1,3 +1,4 @@
+import type { Players, RoomOptions, Track } from '../../types/game';
 import React, { useState, useEffect, useContext, useEffectEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { SocketContext } from '../../contexts/SocketContext';
@@ -14,12 +15,12 @@ function SpectatorView() {
   const socketContext = useContext(SocketContext);
   const { isDarkMode } = useContext(ThemeContext);
   const [roomData, setRoomData] = useState(null);
-  const [players, setPlayers] = useState({});
+  const [players, setPlayers] = useState<Players>({});
   const [buzzedBy, setBuzzedBy] = useState('');
-  const [spotifyTrackInfo, setSpotifyTrackInfo] = useState(null);
+  const [spotifyTrackInfo, setSpotifyTrackInfo] = useState<Track | null>(null);
   const [foundArtist, setFoundArtist] = useState(false);
   const [foundTitle, setFoundTitle] = useState(false);
-  const [roomOptions, setRoomOptions] = useState(null);
+  const [roomOptions, setRoomOptions] = useState<RoomOptions | null>(null);
   const [gameStatus, setGameStatus] = useState('waiting');
   const [scoreChanges, setScoreChanges] = useState({}); // Pour tracker les changements de score
   const [previousScores, setPreviousScores] = useState({}); // Pour comparer avec les scores précédents
@@ -522,7 +523,7 @@ useEffect(() => {
               className="spectator-icon" 
               onClick={toggleRoomCodeVisibility}
               style={{ cursor: 'pointer' }}
-              title={isRoomCodeHidden ? "Afficher le code de la salle" : "Masquer le code de la salle"}
+              {...{ title: isRoomCodeHidden ? "Afficher le code de la salle" : "Masquer le code de la salle" }}
             />
             <h2>Salle {isRoomCodeHidden ? brand.name : roomCode}</h2>
             <div 
@@ -564,7 +565,7 @@ useEffect(() => {
                       <img 
                         src={spotifyTrackInfo.playlistInfo.artworkUrl} 
                         alt="Jaquette de la playlist"
-                        onError={(e) => { e.target.src = '/default-album-art.png'; }}
+                        onError={(e) => { (e.target as HTMLImageElement).src = '/default-album-art.png'; }}
                       />
                     </div>
                   )}
@@ -678,7 +679,7 @@ useEffect(() => {
                 {/* Indication s'il y a plus de 10 joueurs */}
                 {sortedPlayers.length > 10 && (
                   <tr className="more-players-indicator">
-                    <td colSpan="4" className="more-players-text">
+                    <td colSpan={4} className="more-players-text">
                       <div className="more-players-content">
                         <span className="more-players-icon">⋯</span>
                         <span>et {sortedPlayers.length - 10} autre{sortedPlayers.length - 10 > 1 ? 's' : ''} joueur{sortedPlayers.length - 10 > 1 ? 's' : ''}</span>

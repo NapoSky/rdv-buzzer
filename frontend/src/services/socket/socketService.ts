@@ -1,9 +1,10 @@
+import type { BuzzResponse, CreateRoomResponse, JoinRoomResponse, RoomAcknowledgement, RoomOptions } from '../../types/game';
 // src/services/socket/socketService.js
-import { io } from 'socket.io-client';
+import { io, type Socket } from 'socket.io-client';
 import { getServerTime } from './serverTimeManager';
 
 const SOCKET_SERVER_URL = import.meta.env.VITE_BACKEND_URL;
-let socket = null;
+let socket: Socket | null = null;
 let reconnectTimer = null;
 let isInitializing = false;  // Verrou d'initialisation
 let lastSpamLogTime = 0; // Pour throttler les logs de spam
@@ -88,7 +89,7 @@ export const initializeSocket = (forceNew = false) => {
 
 // Garantir une socket connectée et attendre qu'elle soit réellement prête
 export const ensureSocketConnection = () => {
-  return new Promise((resolve) => {
+  return new Promise<Socket>((resolve) => {
     if (socket && socket.connected) {
       //console.log('Socket déjà connectée et prête avec ID:', socket.id);
       return resolve(socket);
@@ -138,13 +139,13 @@ export const getSocket = () => {
 };
 
 // Création de salle avec logs détaillés et gestion d'erreur
-export const createRoom = async (options) => { // Accepter les options en argument
+export const createRoom = async (options: Partial<RoomOptions>) => { // Accepter les options en argument
   try {
     const socket = await ensureSocketConnection();
 
     console.log('Émission de create_room avec options:', options, 'depuis socket ID:', socket.id);
 
-    return new Promise((resolve, reject) => {
+    return new Promise<CreateRoomResponse>((resolve, reject) => {
       const timeout = setTimeout(() => {
         console.error('Timeout lors de la création de salle');
         reject(new Error('Délai de création de salle dépassé'));
@@ -185,7 +186,7 @@ export const joinRoom = async (roomCode, pseudo, isAdmin = false, forceOwnership
     
     console.log(`Tentative de rejoindre la salle ${roomCode} avec ${pseudo} (Admin: ${isAdmin})`);
     
-    return new Promise((resolve, reject) => {
+    return new Promise<JoinRoomResponse>((resolve, reject) => {
       const timeout = setTimeout(() => {
         console.error('Timeout lors de la jointure de salle');
         reject(new Error('Délai de jointure de salle dépassé'));
@@ -222,9 +223,9 @@ export const leaveRoom = (roomCode, pseudo) => {
   socket.emit('leave_room', { roomCode, pseudo });
 };
 
-export const closeRoom = (roomCode, saveRoom) => { // Accepter saveRoom en argument
+export const closeRoom = (roomCode: string, saveRoom?: boolean) => { // Accepter saveRoom en argument
   const socket = getSocket();
-  return new Promise((resolve) => {
+  return new Promise<RoomAcknowledgement>((resolve) => {
     console.log(`Émission de close_room pour ${roomCode} avec saveRoom: ${saveRoom}`);
     // Envoyer roomCode et saveRoom au backend
     socket.emit('close_room', { roomCode, saveRoom }, (response) => {
@@ -234,7 +235,7 @@ export const closeRoom = (roomCode, saveRoom) => { // Accepter saveRoom en argum
   });
 };
 
-export const buzz = (roomCode, pseudo, callback = () => {}) => {
+export const buzz = (roomCode, pseudo, callback: (response: BuzzResponse) => void = () => {}) => {
   const socket = getSocket();
   socket.emit('buzz', { 
     roomCode, 
@@ -253,7 +254,7 @@ export const togglePause = (roomCode, pauseState) => {
   const socket = getSocket();
   console.log(`Toggle pause: salle=${roomCode}, état=${pauseState}`);
   
-  return new Promise((resolve) => {
+  return new Promise<RoomAcknowledgement>((resolve) => {
     socket.emit('pause_game', { roomCode, pause: pauseState }, (response) => {
       console.log('Réponse du serveur au toggle_pause:', response);
       resolve(response);
@@ -264,7 +265,7 @@ export const togglePause = (roomCode, pauseState) => {
 // src/services/socket/socketService.js
 export const kickPlayer = (roomCode, playerId, pseudo = null) => {
   const socket = getSocket();
-  return new Promise((resolve) => {
+  return new Promise<RoomAcknowledgement>((resolve) => {
     socket.emit('kick_player', { roomCode, playerId, pseudo }, (response) => {
       resolve(response);
     });
@@ -277,7 +278,7 @@ export const on = (event, callback) => {
   socket.on(event, callback);
 };
 
-export const off = (event, callback) => {
+export const off = (event, callback?) => {
   if (!socket) return;
   if (callback) {
     socket.off(event, callback);

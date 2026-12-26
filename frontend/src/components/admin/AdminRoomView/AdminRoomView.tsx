@@ -1,3 +1,4 @@
+import type { Players, RoomOptions, Track } from '../../../types/game';
 // src/components/admin/AdminRoomView/AdminRoomView.js
 import React, { useState, useEffect, useRef, useContext, useCallback, useEffectEvent, useMemo } from 'react';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
@@ -20,7 +21,7 @@ import SpotifyConnectedIcon from '../../../assets/icons/spotify-connected.svg';
 import SpotifyDisconnectedIcon from '../../../assets/icons/spotify-disconnected.svg';
 
 // Définir les options par défaut au cas où elles ne seraient pas passées
-const DEFAULT_ROOM_OPTIONS = {
+const DEFAULT_ROOM_OPTIONS: RoomOptions = {
   roomType: 'Titre/Artiste',
   pointsCorrect: 10,
   pointsWrong: 9,
@@ -39,13 +40,13 @@ function AdminRoomView() {
   const forceOwnership = searchParams.get('forceOwnership') === 'true';
 
   // État pour stocker les options de la salle
-  const [currentRoomOptions, setCurrentRoomOptions] = useState(
+  const [currentRoomOptions, setCurrentRoomOptions] = useState<RoomOptions>(
     // Initialiser uniquement avec les défauts
     location.state?.roomOptions || DEFAULT_ROOM_OPTIONS
   );
 
   const [roomCode, setRoomCode] = useState(urlRoomCode || '');
-  const [players, setPlayers] = useState({});
+  const [players, setPlayers] = useState<Players>({});
   const [paused, setPaused] = useState(false);
   const [scoreUpdates, setScoreUpdates] = useState({});
   const [buzzedPlayer, setBuzzedPlayer] = useState(null);
@@ -57,7 +58,7 @@ function AdminRoomView() {
   const [showUpdateScoreList, setShowUpdateScoreList] = useState(false);
   const [showCloseRoomModal, setShowCloseRoomModal] = useState(false);
   const [showPostCloseModal, setShowPostCloseModal] = useState(false);
-  const [closeStatus, setCloseStatus] = useState({ roomClosed: false, dataSaved: false });
+  const [closeStatus, setCloseStatus] = useState<{ roomClosed: boolean; dataSaved: boolean; saveRequested?: boolean }>({ roomClosed: false, dataSaved: false });
   const [sortDescending, setSortDescending] = useState(true);
   const [sortByScore, setSortByScore] = useState(true);
   const { isConnected: spotifyConnected, hasDevices, spotifyUser, refreshStatus } = useSpotify();
@@ -69,7 +70,7 @@ function AdminRoomView() {
   const initializationAttempted = useRef(false);
   const [foundArtist, setFoundArtist] = useState(false);
   const [foundTitle, setFoundTitle] = useState(false);
-  const [currentTrackInfo, setCurrentTrackInfo] = useState(null);
+  const [currentTrackInfo, setCurrentTrackInfo] = useState<Track | null>(null);
 
   // Fonction pour créer une nouvelle salle
   const handleCreateRoom = async () => {
@@ -77,7 +78,7 @@ function AdminRoomView() {
       // Attendez que la socket soit bien connectée avant de créer une salle
       const socket = getSocket();
       if (!socket.connected) {
-        await new Promise(resolve => {
+        await new Promise<void>(resolve => {
           const onConnect = () => {
             socket.off('connect', onConnect);
             resolve();

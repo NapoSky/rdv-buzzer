@@ -1,8 +1,15 @@
 import React, { createContext, useState, useEffect } from 'react';
 
-export const AdminAuthContext = createContext();
+export const AdminAuthContext = createContext<{
+  isAdminAuthenticated: boolean;
+  setIsAdminAuthenticated: React.Dispatch<React.SetStateAction<boolean>>;
+  adminRole: string | null;
+  setAdminRole: React.Dispatch<React.SetStateAction<string | null>>;
+  isFullAdmin: () => boolean;
+  isOperator: () => boolean;
+} | undefined>(undefined);
 
-export const AdminAuthProvider = ({ children }) => {
+export const AdminAuthProvider = ({ children }: React.PropsWithChildren) => {
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(
     localStorage.getItem('localAdminAuthenticated') === 'true'
   );

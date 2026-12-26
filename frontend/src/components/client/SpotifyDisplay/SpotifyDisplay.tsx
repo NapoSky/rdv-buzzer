@@ -76,7 +76,7 @@ const SpotifyDisplay = ({ trackInfo, roomType = 'Standard', foundArtist = false,
           alt={showArtwork ? `Jaquette de ${trackInfo.title}` : "Jaquette cachée"}
           className={`artwork ${artworkVisibleClass}`}
           // Fallback si l'URL de l'artwork est invalide ou ne charge pas
-          onError={(e) => { if (e.target.src !== defaultAlbumArt) e.target.src = defaultAlbumArt; }}
+          onError={(e) => { if ((e.target as HTMLImageElement).src !== defaultAlbumArt) (e.target as HTMLImageElement).src = defaultAlbumArt; }}
         />
       </div>
       <div className="trackInfo">

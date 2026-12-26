@@ -17,7 +17,7 @@ import { getSocket } from '../services/socket/socketService';
  * @param {boolean} options.enabled - Activer/désactiver la sync, défaut true
  * @returns {object} - { getServerTime, timeOffset, isSynced, syncNow }
  */
-export function useServerTime(options = {}) {
+export function useServerTime(options: { syncInterval?: number; initialSyncCount?: number; enabled?: boolean } = {}) {
   const {
     syncInterval = 10000, // Resync toutes les 10 secondes
     initialSyncCount = 3, // 3 mesures initiales pour stabiliser

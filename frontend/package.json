@@ -3,6 +3,7 @@
     "version": "1.0.0",
     "license": "CC-BY-NC-4.0",
     "private": true,
+    "type": "module",
     "dependencies": {
         "@radix-ui/react-alert-dialog": "^1.1.15",
         "@radix-ui/react-collapsible": "^1.1.12",
@@ -25,14 +26,21 @@
     },
     "scripts": {
         "start": "vite",
-        "prebuild": "node scripts/copy-brand-assets.js",
+        "prebuild": "node scripts/copy-brand-assets.ts",
         "build": "vite build",
-        "dev": "node scripts/copy-brand-assets.js && vite",
-        "preview": "vite preview"
+        "dev": "node scripts/copy-brand-assets.ts && vite",
+        "preview": "vite preview",
+        "typecheck": "tsc --noEmit"
     },
     "devDependencies": {
+        "@tailwindcss/vite": "4.3.5",
+        "@types/node": "22.20.8",
+        "@types/react": "19.3.4",
+        "@types/react-dom": "19.3.0",
         "@vitejs/plugin-react": "^5.1.2",
         "knip": "^5.82.1",
+        "tailwindcss": "4.3.5",
+        "typescript": "7.1.2",
         "vite": "^7.3.1",
         "vite-plugin-svgr": "^4.5.0"
     }

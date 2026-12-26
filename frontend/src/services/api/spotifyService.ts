@@ -12,7 +12,7 @@ const getAuthHeaders = () => {
 };
 
 // Nouvelle méthode d'authentification qui redirige vers l'endpoint backend
-export const authenticateSpotify = (roomCode) => {
+export const authenticateSpotify = (roomCode?: string) => {
   const roomCodeToUse = roomCode || new URLSearchParams(window.location.search).get('roomCode');
   localStorage.setItem('spotify_redirect', window.location.pathname + window.location.search);
   
@@ -56,7 +56,7 @@ const makeSpotifyRequest = async (endpoint, method = 'GET', body = null, roomCod
   console.log(`Requête à ${apiUrl} avec méthode ${method}`);
   
   // Configuration de la requête
-  const options = {
+  const options: RequestInit = {
     method,
     headers: getAuthHeaders()
   };
@@ -83,7 +83,7 @@ const makeSpotifyRequest = async (endpoint, method = 'GET', body = null, roomCod
 };
 
 // Vérifier statut de connexion Spotify
-export const checkSpotifyStatus = async (roomCode) => {
+export const checkSpotifyStatus = async (roomCode?: string) => {
   return makeSpotifyRequest('/status', 'GET', null, roomCode);
 };
 
@@ -103,7 +103,7 @@ export const isSpotifyAuthenticated = async (roomCode = null) => {
 };
 
 // Mettre en pause la lecture
-export const pausePlayback = async (roomCode) => {
+export const pausePlayback = async (roomCode?: string) => {
   if (!roomCode) {
     roomCode = new URLSearchParams(window.location.search).get('roomCode');
   }
@@ -111,7 +111,7 @@ export const pausePlayback = async (roomCode) => {
 };
 
 // Reprendre la lecture 
-export const resumePlayback = async (roomCode) => {
+export const resumePlayback = async (roomCode?: string) => {
   if (!roomCode) {
     roomCode = new URLSearchParams(window.location.search).get('roomCode');
   }
@@ -119,7 +119,7 @@ export const resumePlayback = async (roomCode) => {
 };
 
 // Déconnecter Spotify
-export const disconnectSpotify = async (roomCode) => {
+export const disconnectSpotify = async (roomCode?: string) => {
   if (!roomCode) {
     roomCode = new URLSearchParams(window.location.search).get('roomCode');
   }

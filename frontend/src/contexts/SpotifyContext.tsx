@@ -2,12 +2,17 @@
 import React, { createContext, useState, useEffect, useContext, useEffectEvent } from 'react';
 import { isSpotifyAuthenticated, getAvailableDevices } from '../services/api/spotifyService';
 
-const SpotifyContext = createContext();
+const SpotifyContext = createContext<{
+  isConnected: boolean;
+  hasDevices: boolean;
+  spotifyUser: { name?: string; id?: string } | null;
+  refreshStatus: () => Promise<boolean>;
+} | undefined>(undefined);
 
-export const SpotifyProvider = ({ children }) => {
+export const SpotifyProvider = ({ children }: React.PropsWithChildren) => {
   const [isConnected, setIsConnected] = useState(false); // Initialiser à false par défaut
   const [hasDevices, setHasDevices] = useState(false);
-  const [spotifyUser, setSpotifyUser] = useState(null);
+  const [spotifyUser, setSpotifyUser] = useState<{ name?: string; id?: string } | null>(null);
 
   const refreshStatus = async () => {
     try {

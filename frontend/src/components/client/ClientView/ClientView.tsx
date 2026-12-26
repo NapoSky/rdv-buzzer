@@ -1,3 +1,4 @@
+import type { Player, Players, RoomOptions, Track } from '../../../types/game';
 import React, { useState, useEffect, useContext, useRef, useEffectEvent, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -33,7 +34,7 @@ import { useSocketStatus } from '../../../hooks/useSocketStatus';
 
 import './ClientView.css';
 
-function ClientView({ setActiveRoomCode }) {
+function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | null) => void }) {
   // Contextes
   const { isDarkMode } = useContext(ThemeContext);
   // Correction: utiliser les fonctions spécifiques du contexte
@@ -171,11 +172,11 @@ function ClientView({ setActiveRoomCode }) {
   const [roomCode, setRoomCode] = useState(paramRoomCode);
   const [pseudo, setPseudo] = useState(paramPseudo);
   const [joined, setJoined] = useState(false);
-  const [players, setPlayers] = useState({});
+  const [players, setPlayers] = useState<Players>({});
   const [scoreChanged, setScoreChanged] = useState(false);
   const [scoreIncreased, setScoreIncreased] = useState(true); // true pour positif, false pour négatif
   const prevScore = useRef(0);
-  const playersRef = useRef({});
+  const playersRef = useRef<Players>({});
   
   // États pour le buzzer et le jeu
   const [buzzedBy, setBuzzedBy] = useState('');
@@ -189,7 +190,7 @@ function ClientView({ setActiveRoomCode }) {
   const [showAdminMissingDialog, setShowAdminMissingDialog] = useState(false);
   const [showBuzzedDialog, setShowBuzzedDialog] = useState(false);
   const [showFinalRanking, setShowFinalRanking] = useState(false);
-  const [finalPlayers, setFinalPlayers] = useState([]);
+  const [finalPlayers, setFinalPlayers] = useState<Player[]>([]);
   const [roomClosed, setRoomClosed] = useState(false);
   const [roomError, setRoomError] = useState('');
   const [isRankingExpanded, setIsRankingExpanded] = useState(false); // État pour le classement
@@ -198,7 +199,7 @@ function ClientView({ setActiveRoomCode }) {
   const roomClosedRef = useRef(false);
   const reconnectAttemptRef = useRef(false);
   const adminWasAbsentRef = useRef(false);
-  const lastAdminDisconnectRef = useRef(false);
+  const lastAdminDisconnectRef = useRef<number | false>(false);
   const lastPauseEventRef = useRef(false);
   const lastSocketIdRef = useRef(null);
   const buzzerDelayActiveRef = useRef(false); // ✅ Track si un délai de buzzer est en cours
@@ -209,10 +210,10 @@ function ClientView({ setActiveRoomCode }) {
   const socketError = useSocketError();
 
   // États Spotify
-  const [spotifyTrackInfo, setSpotifyTrackInfo] = useState(null);
+  const [spotifyTrackInfo, setSpotifyTrackInfo] = useState<Track | null>(null);
   const [foundArtist, setFoundArtist] = useState(false);
   const [foundTitle, setFoundTitle] = useState(false);
-  const [roomOptions, setRoomOptions] = useState({ roomType: 'Standard', spotifyEnabled: false }); // Options de la salle
+  const [roomOptions, setRoomOptions] = useState<RoomOptions>({ roomType: 'Standard', spotifyEnabled: false }); // Options de la salle
   const [firstBuzzer, setFirstBuzzer] = useState(null);
 
   // Ajouter un state pour la connexion réseau
@@ -440,7 +441,7 @@ const handleBuzz = (e) => {
       }, duration); // ✅ FIX: duration est déjà en millisecondes, pas besoin de * 1000
     };
   
-    const onUpdatePlayers = (updatedPlayers) => {
+    const onUpdatePlayers = (updatedPlayers: Players) => {
       setPlayers(updatedPlayers);
       playersRef.current = updatedPlayers;
 
@@ -470,7 +471,7 @@ const handleBuzz = (e) => {
       }
     };
   
-    const onRoomClosed = (data) => {
+    const onRoomClosed = (data: { players?: Players }) => {
       roomClosedRef.current = true;
       
       let playersData = (data && data.players) ? data.players : playersRef.current;
@@ -620,7 +621,7 @@ const handleBuzz = (e) => {
       
       // N'afficher la notification que si ce n'est pas consécutif à une déconnexion admin
       const now = Date.now();
-      if (now - lastAdminDisconnectRef.current > 500) {
+      if (now - Number(lastAdminDisconnectRef.current) > 500) {
         // Pas de notification si déconnexion admin récente
         onInfo('L\'administrateur a mis la partie en pause');
       }
@@ -675,7 +676,7 @@ const handleBuzz = (e) => {
         
         // N'afficher la notification que si ce n'est pas lié à une déconnexion admin
         const now = Date.now();
-        if (now - lastAdminDisconnectRef.current > 500) {
+        if (now - Number(lastAdminDisconnectRef.current) > 500) {
           onInfo('L\'administrateur a mis la partie en pause');
         }
       } else {
@@ -958,7 +959,7 @@ const handleBuzz = (e) => {
       video.setAttribute('preload', 'metadata');
       video.setAttribute('autoplay', 'true');
       video.setAttribute('playsinline', '');
-      video.setAttribute('controls', false);
+      video.setAttribute('controls', String(false));
       
       // WebM optimisé + ID pour éviter les doublons
       video.id = 'wake-lock-video';

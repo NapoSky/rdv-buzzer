@@ -7,7 +7,7 @@ import { ThemeContext } from '../../../contexts/ThemeContext';
 import { brand } from '../../../config/brand';
 import './HeaderMenu.css';
 
-function HeaderMenu({ activeRoomCode }) {
+function HeaderMenu({ activeRoomCode }: { activeRoomCode: string | null; adminAuthenticated?: boolean }) {
   const { isAdminAuthenticated, setIsAdminAuthenticated } = useContext(AdminAuthContext);
   const { isDarkMode, toggleDarkMode } = useContext(ThemeContext); // Utiliser toggleDarkMode au lieu de setIsDarkMode
   const navigate = useNavigate();

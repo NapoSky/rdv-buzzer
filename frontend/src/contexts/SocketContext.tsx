@@ -8,9 +8,14 @@ import {
   disconnect 
 } from '../services/socket/socketService';
 
-const SocketContext = createContext(null);
+const SocketContext = createContext<{
+  socket: ReturnType<typeof getSocket>;
+  isConnected: boolean;
+  socketError: string | null;
+  forceReconnect: () => void;
+} | null>(null);
 
-export const SocketProvider = ({ children }) => {
+export const SocketProvider = ({ children }: React.PropsWithChildren) => {
   const [socket, setSocket] = useState(null);
   const [isConnected, setIsConnected] = useState(false);
   const [socketError, setSocketError] = useState(null);

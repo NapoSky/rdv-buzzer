@@ -1,3 +1,4 @@
+import type { Player, Players } from '../../types/game';
 import React from 'react';
 
 /**
@@ -6,7 +7,7 @@ import React from 'react';
  * @param {function} renderItem - Fonction de rendu pour chaque joueur
  * @param {string} className - Classes CSS additionnelles pour la liste
  */
-const FilteredPlayerList = ({ players, renderItem, className = "" }) => {
+const FilteredPlayerList = ({ players, renderItem, className = "" }: { players: Players; renderItem: (id: string, player: Player) => React.ReactNode; className?: string }) => {
   return (
     <ul className={`list-group ${className}`}>
       {Object.entries(players)

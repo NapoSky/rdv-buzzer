@@ -89,7 +89,7 @@ const handleFilterRanking = async (e) => {
   setCurrentPage(1);
   
   try {
-    const params = {};
+    const params: Record<string, string> = {};
     
     if (filterType === 'monthly' && filterMonth && filterYear) {
       // Format adéquat pour correspondre au format attendu par le backend

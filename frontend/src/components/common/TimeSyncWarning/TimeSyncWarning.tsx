@@ -48,7 +48,7 @@ function TimeSyncWarning() {
           <div className="warning-title">⏰ Horloge désynchronisée</div>
           <div className="warning-description">
             Votre horloge système est {isAhead ? 'en avance' : 'en retard'} de{' '}
-            <strong>{Math.abs(offsetSeconds)}s</strong>. Cela peut affecter la précision des buzzers.
+            <strong>{Math.abs(Number(offsetSeconds))}s</strong>. Cela peut affecter la précision des buzzers.
             Nous compensons automatiquement cette différence.
           </div>
         </div>

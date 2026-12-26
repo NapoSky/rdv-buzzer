@@ -1,9 +1,13 @@
 // src/contexts/ThemeContext.js
 import React, { createContext, useState, useEffect } from 'react';
 
-export const ThemeContext = createContext();
+export const ThemeContext = createContext<{
+  isDarkMode: boolean;
+  setIsDarkMode: React.Dispatch<React.SetStateAction<boolean>>;
+  toggleDarkMode: () => void;
+} | undefined>(undefined);
 
-export const ThemeProvider = ({ children }) => {
+export const ThemeProvider = ({ children }: React.PropsWithChildren) => {
   // Utiliser localStorage pour la persistance, avec préférence système comme fallback
   const [isDarkMode, setIsDarkMode] = useState(() => {
     // Vérifier d'abord si une préférence est stockée dans localStorage
@@ -20,7 +24,7 @@ export const ThemeProvider = ({ children }) => {
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     
     // Ne mettre à jour que si l'utilisateur n'a pas déjà choisi manuellement
-    const handleChange = (e) => {
+    const handleChange = (e: MediaQueryListEvent) => {
       if (localStorage.getItem('theme') === null) {
         setIsDarkMode(e.matches);
       }

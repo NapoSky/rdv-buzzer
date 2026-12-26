@@ -1,3 +1,4 @@
+import type { Players, RankingEntry, RoomOptions } from '../../../types/game';
 // src/components/AdminPanel.js
 import React, { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
@@ -15,7 +16,7 @@ const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
 const APP_SECRET = import.meta.env.VITE_APP_SECRET;
 
 function AdminPanel() {
-  const [sessions, setSessions] = useState({});
+  const [sessions, setSessions] = useState<Record<string, { paused: boolean; players: Players; options?: RoomOptions }>>({});
   const navigate = useNavigate();
   const { isDarkMode } = useContext(ThemeContext); 
   const { isFullAdmin } = useContext(AdminAuthContext);
@@ -53,15 +54,15 @@ function AdminPanel() {
   );
 }
 
-function AdminPanelContent({ sessions, fetchSessions, isFullAdmin }) {
+function AdminPanelContent({ sessions, fetchSessions, isFullAdmin }: { sessions: Record<string, { paused: boolean; players: Players; options?: RoomOptions }>; fetchSessions: () => Promise<void>; isFullAdmin: () => boolean }) {
   // Récupérer directement du contexte si nécessaire
   const navigate = useNavigate();
   const [expandedSessions, setExpandedSessions] = useState({});
-  const [rankingList, setRankingList] = useState([]);
+  const [rankingList, setRankingList] = useState<RankingEntry[]>([]);
   
   // États pour les dialogs Radix UI
   const [selectedPseudo, setSelectedPseudo] = useState("");
-  const [selectedEntry, setSelectedEntry] = useState(null);
+  const [selectedEntry, setSelectedEntry] = useState<number | null>(null);
   const [newScore, setNewScore] = useState("");
   const [modalAction, setModalAction] = useState("");
   const [operationResult, setOperationResult] = useState(null);
@@ -512,7 +513,7 @@ function AdminPanelContent({ sessions, fetchSessions, isFullAdmin }) {
                             onSelect={() => {
                               setModalAction("purgeRanking"); // Ajouter cette action
                               // Afficher le dialogue de purge
-                              const purgeButton = document.querySelector('.purge-trigger');
+                              const purgeButton = document.querySelector<HTMLElement>('.purge-trigger');
                               if (purgeButton) purgeButton.click();
                             }}
                           >

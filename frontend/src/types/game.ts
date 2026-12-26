@@ -1,0 +1,80 @@
+export type RoomType = 'Standard' | 'Titre/Artiste';
+
+export interface RoomOptions {
+  roomType?: RoomType;
+  spotifyEnabled?: boolean;
+  pointsCorrect?: number;
+  pointsWrong?: number;
+  penaltyDelay?: number;
+  correctAnswerDelay?: number;
+  saveRoom?: boolean;
+}
+
+export interface Player {
+  pseudo: string;
+  score: number;
+  isAdmin: boolean;
+  buzzed: boolean;
+  disconnected: boolean;
+  connected?: boolean;
+}
+
+export type Players = Record<string, Player>;
+
+export interface Track {
+  id?: string;
+  title?: string;
+  artist?: string;
+  artworkUrl?: string;
+  playlistInfo?: {
+    id: string;
+    name: string;
+    artworkUrl?: string | null;
+    position: number;
+    total: number;
+    remaining: number;
+  } | null;
+}
+
+export interface RoomSnapshot {
+  options?: RoomOptions;
+  paused?: boolean;
+  players?: Players;
+  adminPresent?: boolean;
+  firstBuzzPlayer?: string | null;
+  currentTrack?: Track | null;
+  artistFound?: boolean;
+  titleFound?: boolean;
+  trackChangeDelayRemaining?: number;
+}
+
+export interface RoomAcknowledgement {
+  error?: string;
+  success?: boolean;
+  dataSaved?: boolean;
+}
+
+export interface CreateRoomResponse extends RoomAcknowledgement {
+  roomCode?: string;
+  roomOptions?: RoomOptions;
+  options?: RoomOptions;
+}
+
+export interface JoinRoomResponse extends RoomSnapshot, RoomAcknowledgement {
+  roomCode?: string;
+  closed?: boolean;
+  buzzedBy?: string;
+}
+
+export interface BuzzResponse extends RoomAcknowledgement {
+  lateAttempt?: boolean;
+  buzzedBy?: string;
+  received?: boolean;
+}
+
+export interface RankingEntry {
+  pseudo: string;
+  score: number;
+  timestamp?: string;
+  roomCode?: string;
+}

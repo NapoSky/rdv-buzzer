@@ -1,15 +1,25 @@
 import React, { createContext, useContext, useEffect, useState, useRef, useEffectEvent } from 'react';
-import { toast } from 'react-toastify';
+import { toast, type Id, type ToastOptions } from 'react-toastify';
 import { ThemeContext } from './ThemeContext';
 
-const NotificationContext = createContext();
+type NotificationType = 'success' | 'error' | 'info' | 'warning';
+type Notify = (message: string) => Id | null;
 
-export function NotificationProvider({ children }) {
+const NotificationContext = createContext<{
+  showNotification: (type: NotificationType, message: string) => Id | null;
+  success: Notify;
+  error: Notify;
+  info: Notify;
+  warning: Notify;
+  isMobile: boolean;
+} | undefined>(undefined);
+
+export function NotificationProvider({ children }: React.PropsWithChildren) {
   const { isDarkMode } = useContext(ThemeContext);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   
   // Référence pour suivre les notifications récentes
-  const recentNotificationsRef = useRef({});
+  const recentNotificationsRef = useRef<Record<string, number>>({});
   
   // ✅ Effect Event pour gérer le resize
   const onResize = useEffectEvent(() => {
@@ -25,7 +35,7 @@ export function NotificationProvider({ children }) {
   }, []); // ✅ Pas de dépendances
   
   // Méthodes de notification avec style moderne 2025 et dédoublonnage
-  const showNotification = (type, message) => {
+  const showNotification = (type: NotificationType, message: string) => {
     // Vérifier si une notification identique a été envoyée récemment
     const notificationKey = `${type}-${message}`;
     const now = Date.now();
@@ -53,7 +63,7 @@ export function NotificationProvider({ children }) {
     }
     
     // Configuration commune pour toutes les notifications
-    const options = {
+    const options: ToastOptions = {
       position: isMobile ? "bottom-center" : "bottom-right", 
       autoClose: 4000,
       hideProgressBar: true, 

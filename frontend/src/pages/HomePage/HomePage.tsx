@@ -49,7 +49,7 @@ const checkRoomExists = async (roomCode, error, setRoomCodeFn = null) => {
   }
 };
 
-function HomePage({ setActiveRoomCode }) {
+function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | null) => void; setAdminAuthenticated?: (authenticated: boolean) => void }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [roomCode, setRoomCode] = useState('');
@@ -59,7 +59,10 @@ function HomePage({ setActiveRoomCode }) {
   const [checkingRoom, setCheckingRoom] = useState(false);
   const { isAdminAuthenticated, setIsAdminAuthenticated, adminRole, isOperator } = useContext(AdminAuthContext);
   const { isDarkMode } = useContext(ThemeContext);
-  const { info, warn, error, success } = useNotification();
+  // L'ancien parcours appelle encore l'alias warn. Son comportement reste identique.
+  const { info, warn, error, success } = useNotification() as ReturnType<typeof useNotification> & {
+    warn?: (message: string) => void;
+  };
   const [showCreateRoomDialog, setShowCreateRoomDialog] = useState(false);
   const [roomOptions, setRoomOptions] = useState({
     roomType: 'Titre/Artiste',
@@ -144,7 +147,7 @@ function HomePage({ setActiveRoomCode }) {
       
       // Scroller vers le champ pseudo après un court délai pour laisser le temps au rendu
       setTimeout(() => {
-        const pseudoInput = document.querySelector('input[type="text"][maxLength="30"]');
+        const pseudoInput = document.querySelector<HTMLElement>('input[type="text"][maxLength="30"]');
         if (pseudoInput) {
           pseudoInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
           pseudoInput.focus();
