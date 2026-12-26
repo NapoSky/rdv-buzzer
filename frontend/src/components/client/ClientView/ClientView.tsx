@@ -14,7 +14,8 @@ import {
   ChevronDownIcon // Ajouter pour l'indicateur
 } from '@radix-ui/react-icons';
 
-import SpotifyDisplay from '../SpotifyDisplay/SpotifyDisplay';
+import MusicTrackDisplay from '../MusicTrackDisplay/MusicTrackDisplay';
+import { roomMusicProviderId, subscribeToTrackChanges } from '../../../services/music/roomMusic';
 import { ThemeContext } from '../../../contexts/ThemeContext';
 import { useNotification } from '../../../contexts/NotificationContext';
 import { useServerTimeContext } from '../../../contexts/ServerTimeContext';
@@ -114,16 +115,16 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
 
         let initialArtistFound = false;
         let initialTitleFound = false;
-        if (receivedOptions?.spotifyEnabled && response.currentTrack) {
+        if (roomMusicProviderId(receivedOptions) && response.currentTrack) {
           //console.log("[ClientView] Piste actuelle reçue à l'init:", response.currentTrack);
-          setSpotifyTrackInfo(response.currentTrack);
+          setMusicTrackInfo(response.currentTrack);
           initialArtistFound = response.artistFound || false;
           initialTitleFound = response.titleFound || false;
           setFoundArtist(initialArtistFound);
           setFoundTitle(initialTitleFound);
         } else {
           // S'il n'y a pas de piste actuelle, on réinitialise
-          setSpotifyTrackInfo(null);
+          setMusicTrackInfo(null);
           setFoundArtist(false);
           setFoundTitle(false);
         }
@@ -223,7 +224,7 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
   const socketError = useSocketError();
 
   // États Spotify
-  const [spotifyTrackInfo, setSpotifyTrackInfo] = useState<Track | null>(null);
+  const [musicTrackInfo, setMusicTrackInfo] = useState<Track | null>(null);
   const [foundArtist, setFoundArtist] = useState(false);
   const [foundTitle, setFoundTitle] = useState(false);
   const [roomOptions, setRoomOptions] = useState<RoomOptions>({ roomType: 'Standard', spotifyEnabled: false }); // Options de la salle
@@ -538,17 +539,17 @@ const handleBuzz = (e) => {
       setShowBuzzedDialog(false);
     
       // CORRECTION : Gérer trackInfo seulement si Spotify est activé pour la salle
-      if (roomOptions?.spotifyEnabled) {
+      if (roomMusicProviderId(roomOptions)) {
         // Mettre à jour l'info piste si fournie ET si Spotify est activé
         if (trackInfo) {
-          setSpotifyTrackInfo(trackInfo);
-          //console.log('[ClientView] judge_answer - setSpotifyTrackInfo AVEC:', trackInfo);
+          setMusicTrackInfo(trackInfo);
+          //console.log('[ClientView] judge_answer - setMusicTrackInfo AVEC:', trackInfo);
         } else {
           console.warn('[ClientView] judge_answer - trackInfo MANQUANT pour une salle Spotify !');
         }
       } else {
-        // Pour les salles sans Spotify, on s'assure que spotifyTrackInfo reste null
-        setSpotifyTrackInfo(null);
+        // Pour les salles sans Spotify, on s'assure que musicTrackInfo reste null
+        setMusicTrackInfo(null);
         //console.log('[ClientView] judge_answer - Salle sans Spotify, trackInfo ignoré');
       }
     
@@ -596,15 +597,15 @@ const handleBuzz = (e) => {
       }
     };
     
-    const handleSpotifyTrackChanged = (data) => {
-      if (!roomOptions?.spotifyEnabled) {
+    const handleMusicTrackChanged = (data) => {
+      if (!roomMusicProviderId(roomOptions)) {
         console.warn('[ClientView] spotify_track_changed reçu mais Spotify non activé pour cette salle');
         return;
       }
       const newTrack = data.newTrack || null; // Récupérer les infos de la nouvelle piste
     
       // Mettre à jour l'état Spotify : nouvelle piste et reset du statut trouvé
-      setSpotifyTrackInfo(newTrack);
+      setMusicTrackInfo(newTrack);
       setFoundArtist(false);
       setFoundTitle(false);
 
@@ -712,7 +713,7 @@ const handleBuzz = (e) => {
     on('kicked', onKicked);
     on('buzzer_disabled', onBuzzerDisabled);
     on('judge_answer', handleJudgeAnswer);
-    on('spotify_track_changed', handleSpotifyTrackChanged);
+    const stopTrackChanges = subscribeToTrackChanges(socket, handleMusicTrackChanged);
     on('room_options_updated', handleRoomOptionsUpdated);
 
     // NOUVEAU : Réinitialisation pour question suivante
@@ -723,8 +724,8 @@ const handleBuzz = (e) => {
       setBuzzedBy('');
       setFirstBuzzer(null);
       setIsDisabled(false); // Réactiver le buzzer
-      if (roomOptions?.spotifyEnabled) {
-        setSpotifyTrackInfo(null);
+      if (roomMusicProviderId(roomOptions)) {
+        setMusicTrackInfo(null);
       }
     });
   
@@ -744,7 +745,7 @@ const handleBuzz = (e) => {
       off('game_paused');
       off('buzzer_disabled');
       off('judge_answer');
-      off('spotify_track_changed');
+      stopTrackChanges();
       off('room_options_updated');
       off('next_question');
     };
@@ -780,7 +781,7 @@ const handleBuzz = (e) => {
   // ✅ CORRECTION : Désactiver le buzzer quand la piste est pleinement trouvée
   // MAIS SEULEMENT si on n'est pas déjà dans un état de pénalité/délai
   useEffect(() => {
-    if (!joined || !roomOptions?.spotifyEnabled) return;
+    if (!joined || !roomMusicProviderId(roomOptions)) return;
 
     const trackFullyFound = 
       (roomOptions?.roomType === 'Standard' && (foundArtist || foundTitle)) ||
@@ -1287,12 +1288,12 @@ const handleBuzz = (e) => {
           </div>
         </div>
 
-        {/* Zone SpotifyDisplay */}
-        {roomOptions.spotifyEnabled && ( // Afficher seulement si Spotify est activé pour la salle
+        {/* Zone MusicTrackDisplay */}
+        {roomMusicProviderId(roomOptions) && ( // Afficher seulement si Spotify est activé pour la salle
           <div className="spotify-zone">
-            <SpotifyDisplay
+            <MusicTrackDisplay
               isVisible={true} // Ou basé sur une autre logique si nécessaire
-              trackInfo={spotifyTrackInfo} // Passer l'objet trackInfo ou null
+              trackInfo={musicTrackInfo} // Passer l'objet trackInfo ou null
               roomType={roomOptions?.roomType || "Standard"}
               foundArtist={foundArtist}
               foundTitle={foundTitle}

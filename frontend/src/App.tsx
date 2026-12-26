@@ -15,7 +15,6 @@ import AdminPanel from './components/admin/AdminPanel/AdminPanel';
 import Changelog from './pages/Changelog/Changelog';
 import SpectatorView from './pages/SpectatorView/SpectatorView';
 import RoomAnalytics from './pages/RoomAnalytics/RoomAnalytics';
-import { SpotifyProvider } from './contexts/SpotifyContext';
 import SpotifyCallback from './pages/SpotifyCallBack/SpotifyCallback';
 
 function App() {
@@ -60,9 +59,7 @@ function App() {
               path="/admin-room"
               element={
                 <SocketProvider>
-                  <SpotifyProvider>
-                    <AdminRoomView />
-                  </SpotifyProvider>
+                  <AdminRoomView />
                 </SocketProvider>
               }
             />

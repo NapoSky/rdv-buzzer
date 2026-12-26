@@ -4,8 +4,9 @@ import React, { useState, useEffect, useRef, useContext, useCallback, useEffectE
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { ThemeContext } from '../../../contexts/ThemeContext';
 import './AdminRoomView.css';
-import { pausePlayback, resumePlayback, authenticateSpotify, disconnectSpotify } from '../../../services/api/spotifyService';
-import { useSpotify } from '../../../hooks/useSpotify';
+import { roomMusicProviderId, subscribeToTrackChanges } from '../../../services/music/roomMusic';
+import { musicProviders } from '../../../services/music/providers';
+import { useRoomMusic } from '../../../hooks/useRoomMusic';
 import { getSocket, createRoom, joinRoom, on, off, resetBuzzer, togglePause, kickPlayer, closeRoom, judgeResponse, adjustScore, forceShowTitle, forceShowArtist, forceHideTitle, forceHideArtist } from '../../../services/socket/socketService';
 import { ExclamationTriangleIcon, CheckIcon } from '@radix-ui/react-icons'; 
 
@@ -13,12 +14,10 @@ import { ExclamationTriangleIcon, CheckIcon } from '@radix-ui/react-icons';
 import CloseRoomModal from '../../shared/modals/admin/CloseRoomModal';
 import PostCloseModal from '../../shared/modals/admin/PostCloseModal';
 import KickPlayerModal from '../../shared/modals/admin/KickPlayerModal';
-import SpotifyModal from '../../shared/modals/admin/SpotifyModal';
+import MusicConnectionModal from '../../shared/modals/admin/MusicConnectionModal';
 import BuzzReceivedModal from '../../shared/modals/admin/BuzzReceivedModal';
 import UpdateScoreModal from '../../shared/modals/admin/UpdateScoreModal';
 // Import des SVG
-import SpotifyConnectedIcon from '../../../assets/icons/spotify-connected.svg';
-import SpotifyDisconnectedIcon from '../../../assets/icons/spotify-disconnected.svg';
 
 // Définir les options par défaut au cas où elles ne seraient pas passées
 const DEFAULT_ROOM_OPTIONS: RoomOptions = {
@@ -61,12 +60,13 @@ function AdminRoomView() {
   const [closeStatus, setCloseStatus] = useState<{ roomClosed: boolean; dataSaved: boolean; saveRequested?: boolean }>({ roomClosed: false, dataSaved: false });
   const [sortDescending, setSortDescending] = useState(true);
   const [sortByScore, setSortByScore] = useState(true);
-  const { isConnected: spotifyConnected, hasDevices, spotifyUser, refreshStatus } = useSpotify();
   const clearBuzzTimeoutRef = useRef(null); // ✅ RÉFÉRENCE pour annuler les timeouts
   const lastProcessedBuzzRef = useRef(null); // ✅ RÉFÉRENCE pour éviter le spam de buzz
-  const [showSpotifyModal, setShowSpotifyModal] = useState(false);
+  const [showMusicConnectionModal, setShowMusicConnectionModal] = useState(false);
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [isConnectedToRoom, setIsConnectedToRoom] = useState(false);
+  const { provider, status, refreshStatus } = useRoomMusic(isConnectedToRoom ? roomCode : '', roomMusicProviderId(currentRoomOptions));
+  const musicConnected = status.connected;
   const initializationAttempted = useRef(false);
   const joinedSocketId = useRef<string | undefined>(undefined);
   const joiningRoom = useRef(false);
@@ -120,7 +120,6 @@ function AdminRoomView() {
     joiningRoom.current = true;
 
     try {
-      setIsConnectedToRoom(true); // Marquer comme tentative en cours
       // ---> MODIFICATION ICI <---
       // Toujours forcer la prise de contrôle lors de la jointure en tant qu'admin.
       const joinResponse = await joinRoom(roomCode, 'Admin', true, !reconnecting);
@@ -130,6 +129,7 @@ function AdminRoomView() {
         setIsConnectedToRoom(false); // Réinitialiser en cas d'erreur
       } else {
         joinedSocketId.current = getSocket().id;
+        setIsConnectedToRoom(true);
         setPaused(joinResponse.paused);
         if (joinResponse.players) setPlayers(joinResponse.players);
         if (reconnecting) {
@@ -182,13 +182,13 @@ function AdminRoomView() {
             // Il faut la couper maintenant pour permettre le jugement
             (async () => {
               try {
-                const currentlyConnected = await refreshStatus();
-                if (currentlyConnected) {
-                  await pausePlayback();
-                  console.log("[AdminRoomView] 🎵 Musique Spotify mise en pause après restauration du buzz");
+                const roomProvider = musicProviders.get(roomMusicProviderId(joinResponse.options) ?? '');
+                if (roomProvider && (await roomProvider.status(roomCode)).connected) {
+                  await roomProvider.pause(roomCode);
+                  console.log("[AdminRoomView] 🎵 Lecture mise en pause après restauration du buzz");
                 }
               } catch (error) {
-                console.error('[AdminRoomView] Erreur pause Spotify lors de la restauration:', error);
+                console.error('[AdminRoomView] Erreur de mise en pause de la lecture lors de la restauration:', error);
               }
             })();
           }
@@ -297,10 +297,10 @@ function AdminRoomView() {
     try {
       const currentlyConnected = await refreshStatus();
       if (currentlyConnected) {
-        await pausePlayback();
+        await provider?.pause(roomCode);
       }
     } catch (error) {
-      console.error('Erreur pause Spotify:', error);
+      console.error('Erreur de mise en pause de la lecture:', error);
     }
     
     try {
@@ -311,8 +311,8 @@ function AdminRoomView() {
   });
   
   const onConnect = useEffectEvent(() => {
-    if (!closeStatus.roomClosed && joinedSocketId.current && joinedSocketId.current !== getSocket().id) {
-      void handleJoinExistingRoom(true);
+    if (!closeStatus.roomClosed && roomCode && joinedSocketId.current !== getSocket().id) {
+      void handleJoinExistingRoom(!!joinedSocketId.current);
     }
   });
 
@@ -337,18 +337,18 @@ function AdminRoomView() {
     }
   });
 
-  const onSpotifyTrackChanged = useEffectEvent((data) => {
+  const onMusicTrackChanged = useEffectEvent((data) => {
     const newTrack = data.track || data.newTrack || null;
     setCurrentTrackInfo(newTrack);
     
     if (isProcessingJudgment) {
-      console.log('[AdminRoomView] Changement de piste Spotify ignoré - jugement en cours');
+      console.log('[AdminRoomView] Changement de piste ignoré - jugement en cours');
       return;
     }
     
     if (buzzedPlayer && lastProcessedBuzzRef.current && 
         (Date.now() - lastProcessedBuzzRef.current.timestamp) < 2000) {
-      console.log('[AdminRoomView] Changement de piste Spotify ignoré - buzz récent actif');
+      console.log('[AdminRoomView] Changement de piste ignoré - buzz récent actif');
       return;
     }
     
@@ -356,7 +356,7 @@ function AdminRoomView() {
     setFoundTitle(false);
     setBuzzedPlayer(null);
     
-    console.log('[AdminRoomView] Changement de piste Spotify détecté', {
+    console.log('[AdminRoomView] Changement de piste détecté', {
       track: newTrack ? `${newTrack.artist} - ${newTrack.title}` : 'Aucune',
       hasPlaylist: !!(newTrack?.playlistInfo),
       position: newTrack?.playlistInfo ? `${newTrack.playlistInfo.position}/${newTrack.playlistInfo.total}` : 'N/A'
@@ -427,9 +427,9 @@ function AdminRoomView() {
         // Mettre en pause Spotify pour ce nouveau buzz
         refreshStatus().then(async (connected) => {
           if (connected) {
-            await pausePlayback();
+            await provider?.pause(roomCode);
           }
-        }).catch(err => console.error('Erreur pause Spotify pour buzz en attente:', err));
+        }).catch(err => console.error('Erreur de mise en pause de la lecture pour buzz en attente:', err));
       }, 1);
     } else {
       // Pas de buzz en attente, nettoyer complètement
@@ -452,7 +452,7 @@ function AdminRoomView() {
     on('connect', onConnect);
     on('player_kicked', onPlayerKicked);
     on('room_options_updated', onRoomOptionsUpdated);
-    on('spotify_track_changed', onSpotifyTrackChanged); 
+    const stopTrackChanges = subscribeToTrackChanges(getSocket(), onMusicTrackChanged);
     on('judge_answer', onJudgeAnswerUpdate);
     on('next_question', onNextQuestion);
 
@@ -466,7 +466,7 @@ function AdminRoomView() {
       off('connect', onConnect);
       off('player_kicked', onPlayerKicked);
       off('room_options_updated', onRoomOptionsUpdated); 
-      off('spotify_track_changed', onSpotifyTrackChanged);
+      stopTrackChanges();
       off('judge_answer', onJudgeAnswerUpdate);
       off('next_question', onNextQuestion);
     };
@@ -480,25 +480,6 @@ function AdminRoomView() {
       navigate('/');
     }
   }, [navigate]);
-
-  // Initialisation Spotify
-  useEffect(() => {
-    refreshStatus();
-  }, [refreshStatus]);
-
-  // Gestion de l'événement Spotify connecté
-  useEffect(() => {
-    const messageHandler = (event) => {
-      if (event.origin === window.location.origin && 
-          event.data && 
-          event.data.type === 'SPOTIFY_CONNECTED') {
-        refreshStatus();
-      }
-    };
-    
-    window.addEventListener('message', messageHandler);
-    return () => window.removeEventListener('message', messageHandler);
-  }, [refreshStatus]);
 
   // Logique de création ou jointure de salle
   useEffect(() => {
@@ -672,60 +653,27 @@ function AdminRoomView() {
     };
   }, [isConnectedToRoom]); // Ne dépend que de la valeur de 'isConnectedToRoom'
 
-  // Fonctions de gestion de Spotify
-  const handleConnectSpotify = () => {
-    // Extraire le domaine de base à partir de l'URL frontend
-    const frontendUrl = window.location.origin;
-    const url = new URL(frontendUrl);
-    
-    // Extraire le domaine de base (ex: example.com)
-    // Cette méthode fonctionne pour example.com, sub.example.com, etc.
-    const domainParts = url.hostname.split('.');
-    const baseDomain = domainParts.length >= 2 ?
-      domainParts.slice(-(domainParts.length === 2 || domainParts[domainParts.length - 2].length <= 2 ? 2 : 3)).join('.') :
-      url.hostname;
-    
-    // Stocker le chemin de redirection dans un cookie avec le domaine extrait
-    // Ne pas ajouter le préfixe "." si on est sur localhost
-    const cookieDomain = url.hostname === 'localhost' ? '' : `.${baseDomain}`;
-    const isSecure = window.location.protocol === 'https:';
-    let cookieOptions = `path=/`;
-    if (cookieDomain) {
-      cookieOptions += `; domain=${cookieDomain}`;
-    }
-    if (isSecure) {
-      cookieOptions += `; Secure`;
-    }
-    cookieOptions += `; SameSite=Lax`;
-    
-    document.cookie = `spotify_redirect=${encodeURIComponent(window.location.pathname + window.location.search)}; ${cookieOptions}`;
-    
-    // Authentification Spotify avec le roomCode
-    authenticateSpotify(roomCode);
-    
-    // *** AJOUTER : Mise à jour optimiste locale ***
-    setCurrentRoomOptions(prev => ({
-      ...prev,
-      spotifyEnabled: true
-    }));
-    console.log('[AdminRoomView] Mise à jour optimiste: Spotify activé localement');
+  const handleConnectMusic = () => {
+    if (!isConnectedToRoom || !provider) return;
+    provider.connect(roomCode);
+    setCurrentRoomOptions(prev => ({ ...prev, musicProvider: provider.id }));
   };
 
-  const handleDisconnectSpotify = async () => {
+  const handleDisconnectMusic = async () => {
     try {
-      const result = await disconnectSpotify(roomCode);
-      if (result.success) {
+      const result = await provider?.disconnect(roomCode);
+      if (result?.success) {
         await refreshStatus();
         
         // *** AJOUTER : Mise à jour locale ***
         setCurrentRoomOptions(prev => ({
           ...prev,
-          spotifyEnabled: false
+          musicProvider: null, spotifyEnabled: false
         }));
         console.log('[AdminRoomView] Spotify désactivé localement');
       }
     } catch (error) {
-      console.error('Erreur déconnexion Spotify:', error);
+      console.error('Erreur de déconnexion du service musical:', error);
     }
   };
 
@@ -865,11 +813,11 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
       }
   
       // Gérer la reprise Spotify côté client si nécessaire
-      if (spotifyConnected) {
+      if (musicConnected) {
         try {
-          await resumePlayback();
+          await provider?.play(roomCode);
         } catch (error) {
-          console.error('Erreur reprise Spotify:', error);
+          console.error('Erreur de reprise de la lecture:', error);
         }
       }
   
@@ -905,11 +853,11 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
       // Pour l'instant, on reset simplement, le serveur ne fera rien si personne n'a buzzé
       resetBuzzer(roomCode); // Demande au serveur de réactiver les buzzers pour tous
 
-      if (spotifyConnected) {
+      if (musicConnected) {
         try {
-          await resumePlayback();
+          await provider?.play(roomCode);
         } catch (error) {
-          console.error('Erreur reprise Spotify:', error);
+          console.error('Erreur de reprise de la lecture:', error);
         }
       }
 
@@ -1047,21 +995,21 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
           <div className="d-flex justify-content-between align-items-center">
             <h3 className="mt-4">Liste des joueurs :</h3>
             <div className="d-flex align-items-center">
-              <button
+              {provider && <button
                 className="btn btn-link p-0 me-3 spotify-button"
+                disabled={!isConnectedToRoom}
                 onClick={() => {
-                  console.log('Bouton Spotify cliqué');
-                  setShowSpotifyModal(true)
+                  setShowMusicConnectionModal(true)
                 }}
-                title={spotifyConnected ? 'Spotify connecté' : 'Connecter Spotify'}
+                title={musicConnected ? `${provider.name} connecté` : `Connecter ${provider.name}`}
                 style={{ marginTop: '-2px', display: 'flex', cursor: 'pointer', zIndex: 101 }}
               >
                 <img 
-                  src={spotifyConnected ? SpotifyConnectedIcon : SpotifyDisconnectedIcon} 
-                  alt={spotifyConnected ? "Spotify Connecté" : "Spotify Déconnecté"} 
+                  src={musicConnected ? provider.connectedIcon : provider.disconnectedIcon}
+                  alt={`${provider.name} ${musicConnected ? 'Connecté' : 'Déconnecté'}`}
                   style={{ pointerEvents: 'none' }}
                 />
-              </button>
+              </button>}
               
               <button className="btn btn-outline-secondary" onClick={handleSortByScore}>
                 {sortByScore ? (sortDescending ? '📊🔽' : '📊🔼') : '📊'}
@@ -1184,7 +1132,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
         </button>
         
         {/* NOUVEAU : Bouton Question suivante intégré */}
-        {((foundArtist || foundTitle) && !spotifyConnected) && (
+        {((foundArtist || foundTitle) && !musicConnected) && (
           <button 
             onClick={handleNextQuestion}
             className="btn btn-primary fixed-width-button"
@@ -1227,25 +1175,26 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
         />
       )}
 
-      {showSpotifyModal && (
-        <SpotifyModal
-          show={showSpotifyModal}
-          spotifyConnected={spotifyConnected}
-          spotifyUser={spotifyUser}
-          hasDevices={hasDevices}
+      {showMusicConnectionModal && provider && (
+        <MusicConnectionModal
+          show={showMusicConnectionModal}
+          provider={provider}
+          connected={musicConnected}
+          user={status.user}
+          hasDevices={status.hasDevices}
           onConnect={() => {
-            handleConnectSpotify();
-            setShowSpotifyModal(false);
+            handleConnectMusic();
+            setShowMusicConnectionModal(false);
           }}
           onChangeAccount={() => {
-            handleConnectSpotify(); // Relance l'auth pour changer
-            setShowSpotifyModal(false);
+            handleConnectMusic(); // Relance l'auth pour changer
+            setShowMusicConnectionModal(false);
           }}
           onDisconnect={() => {
-            handleDisconnectSpotify();
-            setShowSpotifyModal(false);
+            handleDisconnectMusic();
+            setShowMusicConnectionModal(false);
           }}
-          onClose={() => setShowSpotifyModal(false)}
+          onClose={() => setShowMusicConnectionModal(false)}
           foundTitle={foundTitle}
           foundArtist={foundArtist}
           onForceShowTitle={handleForceShowTitle}

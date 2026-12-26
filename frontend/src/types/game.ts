@@ -3,6 +3,7 @@ export type RoomType = 'Standard' | 'Titre/Artiste';
 export interface RoomOptions {
   roomType?: RoomType;
   spotifyEnabled?: boolean;
+  musicProvider?: string | null;
   pointsCorrect?: number;
   pointsWrong?: number;
   penaltyDelay?: number;

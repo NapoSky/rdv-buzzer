@@ -1,9 +1,12 @@
 import React from 'react';
+import type { MusicProvider } from '../../../../services/music/providers';
+import type { Track } from '../../../../types/game';
 
-const SpotifyModal = ({
+const MusicConnectionModal = ({
+  provider,
   show,
-  spotifyConnected,
-  spotifyUser,
+  connected,
+  user,
   hasDevices,
   onConnect,
   onChangeAccount,
@@ -16,6 +19,23 @@ const SpotifyModal = ({
   onForceHideTitle, // Nouvelle prop
   onForceHideArtist, // Nouvelle prop
   currentTrackInfo // Nouvelle prop
+}: {
+  provider: MusicProvider;
+  show: boolean;
+  connected: boolean;
+  user?: { name?: string; id?: string };
+  hasDevices?: boolean;
+  onConnect: () => void;
+  onChangeAccount: () => void;
+  onDisconnect: () => void;
+  onClose: () => void;
+  foundTitle: boolean;
+  foundArtist: boolean;
+  onForceShowTitle: () => void;
+  onForceShowArtist: () => void;
+  onForceHideTitle: () => void;
+  onForceHideArtist: () => void;
+  currentTrackInfo: Track | null;
 }) => {
   if (!show) return null;
 
@@ -25,19 +45,19 @@ const SpotifyModal = ({
         <div className="modal-content">
           <div className="modal-header">
             <h5 className="modal-title">
-              <i className="bi bi-spotify me-2"></i>
-              Spotify {spotifyConnected ? 'connecté' : 'non connecté'}
+              <i className={`${provider.iconClass} me-2`}></i>
+              {provider.name} {connected ? 'connecté' : 'non connecté'}
             </h5>
             <button type="button" className="btn-close" onClick={onClose}></button>
           </div>
           <div className="modal-body">
-            {spotifyConnected ? (
+            {connected ? (
               <div>
                 <div className="alert alert-success">
-                  <strong>Spotify connecté</strong>
-                  {spotifyUser && (
+                  <strong>{provider.name} connecté</strong>
+                  {user && (
                     <div className="mt-2">
-                      <small>Utilisateur : {spotifyUser.name || spotifyUser.id || 'Inconnu'}</small>
+                      <small>Utilisateur : {user.name || user.id || 'Inconnu'}</small>
                     </div>
                   )}
                   <div className="mt-2">
@@ -101,14 +121,14 @@ const SpotifyModal = ({
               </div>
             ) : (
               <div className="alert alert-secondary">
-                <p>Connectez Spotify pour bénéficier de la mise en pause automatique lors des buzz.</p>
+                <p>Connectez {provider.name} pour bénéficier de la mise en pause automatique lors des buzz.</p>
               </div>
             )}
           </div>
           <div className="modal-footer">
-            {!spotifyConnected ? (
+            {!connected ? (
               <button className="btn btn-success" onClick={onConnect}>
-                <i className="bi bi-spotify me-2"></i>Connecter Spotify
+                <i className={`${provider.iconClass} me-2`}></i>Connecter {provider.name}
               </button>
             ) : (
               <>
@@ -130,4 +150,4 @@ const SpotifyModal = ({
   );
 };
 
-export default SpotifyModal;
+export default MusicConnectionModal;

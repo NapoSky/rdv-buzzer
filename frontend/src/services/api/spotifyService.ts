@@ -13,6 +13,32 @@ const getAuthHeaders = () => {
 
 // Nouvelle méthode d'authentification qui redirige vers l'endpoint backend
 export const authenticateSpotify = (roomCode?: string) => {
+  // Extraire le domaine de base à partir de l'URL frontend
+  const frontendUrl = window.location.origin;
+  const url = new URL(frontendUrl);
+
+  // Extraire le domaine de base (ex: example.com)
+  // Cette méthode fonctionne pour example.com, sub.example.com, etc.
+  const domainParts = url.hostname.split('.');
+  const baseDomain = domainParts.length >= 2 ?
+    domainParts.slice(-(domainParts.length === 2 || domainParts[domainParts.length - 2].length <= 2 ? 2 : 3)).join('.') :
+    url.hostname;
+
+  // Stocker le chemin de redirection dans un cookie avec le domaine extrait
+  // Ne pas ajouter le préfixe "." si on est sur localhost
+  const cookieDomain = url.hostname === 'localhost' ? '' : `.${baseDomain}`;
+  const isSecure = window.location.protocol === 'https:';
+  let cookieOptions = `path=/`;
+  if (cookieDomain) {
+    cookieOptions += `; domain=${cookieDomain}`;
+  }
+  if (isSecure) {
+    cookieOptions += `; Secure`;
+  }
+  cookieOptions += `; SameSite=Lax`;
+
+  document.cookie = `spotify_redirect=${encodeURIComponent(window.location.pathname + window.location.search)}; ${cookieOptions}`;
+
   const roomCodeToUse = roomCode || new URLSearchParams(window.location.search).get('roomCode');
   localStorage.setItem('spotify_redirect', window.location.pathname + window.location.search);
   

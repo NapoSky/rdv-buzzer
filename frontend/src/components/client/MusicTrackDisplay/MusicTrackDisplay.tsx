@@ -1,8 +1,8 @@
 import React from 'react';
-import './SpotifyDisplay.css';
+import './MusicTrackDisplay.css';
 const defaultAlbumArt = '/default-album-art.png'; // Assurez-vous que ce chemin est correct
 
-const SpotifyDisplay = ({ trackInfo, roomType = 'Standard', foundArtist = false, foundTitle = false, isVisible = true }) => {
+const MusicTrackDisplay = ({ trackInfo, roomType = 'Standard', foundArtist = false, foundTitle = false, isVisible = true }) => {
 
   // Si le composant ne doit pas être visible, ne rien rendre
   if (!isVisible) {
@@ -87,4 +87,4 @@ const SpotifyDisplay = ({ trackInfo, roomType = 'Standard', foundArtist = false,
   );
 };
 
-export default SpotifyDisplay;
+export default MusicTrackDisplay;

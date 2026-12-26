@@ -3,7 +3,8 @@ import React, { useState, useEffect, useContext, useEffectEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { SocketContext } from '../../contexts/SocketContext';
 import { ThemeContext } from '../../contexts/ThemeContext';
-import SpotifyDisplay from '../../components/client/SpotifyDisplay/SpotifyDisplay';
+import MusicTrackDisplay from '../../components/client/MusicTrackDisplay/MusicTrackDisplay';
+import { roomMusicProviderId, subscribeToTrackChanges } from '../../services/music/roomMusic';
 import { EyeOpenIcon } from '@radix-ui/react-icons';
 import { QRCodeSVG } from 'qrcode.react';
 import { brand, brandAssets, getWifiQRString } from '../../config/brand';
@@ -17,7 +18,7 @@ function SpectatorView() {
   const [roomData, setRoomData] = useState(null);
   const [players, setPlayers] = useState<Players>({});
   const [buzzedBy, setBuzzedBy] = useState('');
-  const [spotifyTrackInfo, setSpotifyTrackInfo] = useState<Track | null>(null);
+  const [musicTrackInfo, setMusicTrackInfo] = useState<Track | null>(null);
   const [foundArtist, setFoundArtist] = useState(false);
   const [foundTitle, setFoundTitle] = useState(false);
   const [roomOptions, setRoomOptions] = useState<RoomOptions | null>(null);
@@ -84,7 +85,7 @@ function SpectatorView() {
       
       setPlayers(playersWithConnection);
       setRoomOptions(data.options);
-      setSpotifyTrackInfo(data.currentTrack);
+      setMusicTrackInfo(data.currentTrack);
       setFoundArtist(data.artistFound || false);
       setFoundTitle(data.titleFound || false);
       setBuzzedBy(data.buzzedBy || '');
@@ -182,11 +183,11 @@ function SpectatorView() {
     setBuzzedBy('');
   });
 
-  const handleSpotifyTrackChanged = useEffectEvent((data) => {
+  const handleMusicTrackChanged = useEffectEvent((data) => {
     //console.log('🎵 Spotify track changed:', data);
     // Les données peuvent venir dans différents formats
     const newTrack = data.trackInfo || data.track || data.newTrack || null;
-    setSpotifyTrackInfo(newTrack);
+    setMusicTrackInfo(newTrack);
     setFoundArtist(false);
     setFoundTitle(false);
     // Clear le buzz car nouvelle piste
@@ -277,7 +278,7 @@ function SpectatorView() {
     setFoundArtist(false);
     setFoundTitle(false);
     if (data.currentTrack) {
-      setSpotifyTrackInfo(data.currentTrack);
+      setMusicTrackInfo(data.currentTrack);
     }
   });
 
@@ -313,7 +314,7 @@ function SpectatorView() {
     socket.on('update_players', handleUpdatePlayers);
     socket.on('buzzed', handleBuzzed);
     socket.on('buzz_cleared', handleBuzzCleared);
-    socket.on('spotify_track_changed', handleSpotifyTrackChanged);
+    const stopTrackChanges = subscribeToTrackChanges(socket, handleMusicTrackChanged);
     socket.on('judge_answer', handleJudgeAnswer);
     socket.on('game_paused', handleGamePaused);
     socket.on('room_options_updated', handleRoomOptionsUpdated);
@@ -332,7 +333,7 @@ function SpectatorView() {
       socket.off('update_players', handleUpdatePlayers);
       socket.off('buzzed', handleBuzzed);
       socket.off('buzz_cleared', handleBuzzCleared);
-      socket.off('spotify_track_changed', handleSpotifyTrackChanged);
+      stopTrackChanges();
       socket.off('judge_answer', handleJudgeAnswer);
       socket.off('game_paused', handleGamePaused);
       socket.off('room_options_updated', handleRoomOptionsUpdated);
@@ -549,36 +550,36 @@ useEffect(() => {
         
         {/* ZONE VERTE - Spotify Display agrandi */}
         <div className="spectator-spotify-big-zone">
-          {roomOptions?.spotifyEnabled && spotifyTrackInfo ? (
+          {roomMusicProviderId(roomOptions) && musicTrackInfo ? (
             <>
               {/* En-tête avec jaquette et nom de playlist */}
-              {(spotifyTrackInfo.playlistInfo?.artworkUrl || spotifyTrackInfo.playlistInfo?.name) && (
+              {(musicTrackInfo.playlistInfo?.artworkUrl || musicTrackInfo.playlistInfo?.name) && (
                 <div className="spectator-spotify-header">
-                  {spotifyTrackInfo.playlistInfo?.artworkUrl && (
+                  {musicTrackInfo.playlistInfo?.artworkUrl && (
                     <div className="spectator-album-art">
                       <img 
-                        src={spotifyTrackInfo.playlistInfo.artworkUrl} 
+                        src={musicTrackInfo.playlistInfo.artworkUrl}
                         alt="Jaquette de la playlist"
                         onError={(e) => { (e.target as HTMLImageElement).src = '/default-album-art.png'; }}
                       />
                     </div>
                   )}
-                  {spotifyTrackInfo.playlistInfo?.name && (
+                  {musicTrackInfo.playlistInfo?.name && (
                     <div className="spectator-playlist-info">
                       <span className="playlist-icon">📀</span>
-                      <span className="playlist-name">{spotifyTrackInfo.playlistInfo.name}</span>
+                      <span className="playlist-name">{musicTrackInfo.playlistInfo.name}</span>
                     </div>
                   )}
                 </div>
               )}
               
               <div className="spotify-display-wrapper">
-                <SpotifyDisplay 
-                  trackInfo={spotifyTrackInfo ? {
-                    ...spotifyTrackInfo,
-                    title: spotifyTrackInfo.title?.length > 60 
-                      ? spotifyTrackInfo.title.substring(0, 60) + '...' 
-                      : spotifyTrackInfo.title
+                <MusicTrackDisplay
+                  trackInfo={musicTrackInfo ? {
+                    ...musicTrackInfo,
+                    title: musicTrackInfo.title?.length > 60
+                      ? musicTrackInfo.title.substring(0, 60) + '...'
+                      : musicTrackInfo.title
                   } : null}
                   foundArtist={foundArtist}
                   foundTitle={foundTitle}
@@ -593,7 +594,7 @@ useEffect(() => {
                 <p>
                   {gameStatus === 'paused' 
                     ? 'La partie est actuellement en pause' 
-                    : roomOptions?.spotifyEnabled 
+                    : roomMusicProviderId(roomOptions)
                       ? 'En attente de la prochaine piste...'
                       : 'Les joueurs attendent la prochaine question'
                   }
