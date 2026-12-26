@@ -95,3 +95,92 @@ test('preserves the REST and Socket.IO contracts for a complete room session', a
   expect(await admin.timeout(3_000).emitWithAck('close_room', { roomCode })).toEqual({ success: true, dataSaved: false });
   expect(await closed).toEqual({ dataSaved: false });
 }, 20_000);
+
+test('publishes ordered pause, judgment, penalty and reset transitions to the three roles', async () => {
+  const admin = openClient();
+  const player = openClient();
+  const spectator = openClient();
+  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', {
+    roomType: 'Titre/Artiste',
+    penaltyDelay: 0.4,
+    saveRoom: false,
+    spotifyEnabled: false,
+  });
+  await admin.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Admin', isAdmin: true });
+  await player.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Aline' });
+  const spectatorJoined = event(spectator, 'spectator_room_data');
+  spectator.emit('join_as_spectator', { roomCode });
+  await spectatorJoined;
+
+  const views = [admin, player, spectator];
+  const packets = views.map(() => [] as string[]);
+  views.forEach((socket, index) => socket.onAny(name => packets[index].push(name)));
+  const flush = () => Promise.all(views.map(socket => socket.timeout(3_000).emitWithAck('time_sync', Date.now())));
+
+  async function step(
+    action: () => void,
+    finalEvent: string,
+    expected: string[][],
+    playerFinalEvent = finalEvent,
+  ) {
+    // Each acknowledgement follows the preceding broadcasts on its own socket.
+    await flush();
+    for (const list of packets) list.length = 0;
+    const complete = views.map((socket, index) => event(socket, index === 1 ? playerFinalEvent : finalEvent));
+    action();
+    await Promise.all(complete);
+    expect(packets).toEqual(expected);
+  }
+
+  try {
+    await step(() => admin.emit('pause_game', { roomCode, pause: true }), 'game_paused',
+      views.map(() => ['game_paused']));
+    const paused = await player.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Aline' });
+    expect(paused).toMatchObject({ paused: true, firstBuzzPlayer: null });
+    await step(() => admin.emit('reset_buzzer', { roomCode }), 'reset_buzzer',
+      views.map(() => ['update_players', 'reset_buzzer']));
+    await step(() => admin.emit('pause_game', { roomCode, pause: false }), 'update_players',
+      views.map(() => ['game_paused', 'admin_connected', 'update_players']));
+
+    await step(() => player.emit('buzz', { roomCode, clientTimestamp: Date.now() }, () => {}),
+      'player_buzzed', views.map(() => ['buzzed', 'player_buzzed']));
+
+    const penaltyEnded = event(player, 'buzzer_enabled');
+    const beforeReset = ['update_players', 'spectator_room_data', 'judge_answer', 'update_players'];
+    const roomJudgment = [...beforeReset, 'reset_buzzer'];
+    await step(() => admin.emit('judge_response', { roomCode, playerId: player.id, judgment: 'incorrect' }),
+      'reset_buzzer', [roomJudgment, [...beforeReset, 'buzzer_disabled', 'reset_buzzer'], roomJudgment]);
+    await penaltyEnded;
+    await flush();
+    expect(packets).toEqual([
+      [...roomJudgment, 'update_players'],
+      [...beforeReset, 'buzzer_disabled', 'reset_buzzer', 'update_players', 'buzzer_enabled'],
+      [...roomJudgment, 'update_players'],
+    ]);
+
+    for (const [judgment, artistFound, titleFound] of [
+      ['correct_artist', true, false],
+      ['correct_title', true, true],
+    ] as const) {
+      await step(() => player.emit('buzz', { roomCode, clientTimestamp: Date.now() }, () => {}),
+        'player_buzzed', views.map(() => ['buzzed', 'player_buzzed']));
+      const judged = event(spectator, 'judge_answer');
+      await step(() => admin.emit('judge_response', { roomCode, playerId: player.id, judgment }),
+        'reset_buzzer', views.map(() => roomJudgment));
+      expect(await judged).toMatchObject({ artistFound, titleFound });
+    }
+
+    const solved = await player.timeout(3_000).emitWithAck('buzz', { roomCode });
+    expect(solved).toMatchObject({ lateAttempt: true });
+    await step(() => admin.emit('pause_game', { roomCode, pause: true }), 'game_paused',
+      views.map(() => ['game_paused']));
+    const question = event(spectator, 'spectator_room_data');
+    await step(() => admin.emit('next_question', { roomCode }), 'spectator_room_data',
+      views.map(() => ['next_question', 'update_players', 'spectator_room_data']));
+    expect(await question).toMatchObject({ artistFound: false, titleFound: false, buzzedBy: '', paused: true });
+    const pausedBuzz = await player.timeout(3_000).emitWithAck('buzz', { roomCode });
+    expect(pausedBuzz).toMatchObject({ error: expect.stringMatching(/pause/) });
+  } finally {
+    await admin.timeout(3_000).emitWithAck('close_room', { roomCode });
+  }
+}, 20_000);
