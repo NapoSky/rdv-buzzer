@@ -113,7 +113,7 @@ class Ranking {
     });
   }
 
-  static async filterByYear(year) {
+  static async filterByYear(year: string) {
     const ranking = await this.load();
     return ranking.filter(player => {
       if (player.timestamp) {
@@ -124,7 +124,7 @@ class Ranking {
     });
   }
 
-  static async filterByMonthYear(month, year) {
+  static async filterByMonthYear(month: string, year: string) {
     const ranking = await this.load();
     return ranking.filter(player => {
       if (player.timestamp) {

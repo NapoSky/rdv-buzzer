@@ -418,3 +418,38 @@ test('shares track changes and buzzer timing for a room using another music prov
   }
   expect(provider.stopMonitoring).toHaveBeenCalledWith(roomCode);
 });
+
+test.each([
+  'year=2025&year=2026',
+  'month=02&year=2025&year=2026',
+  'month=02&month=03&year=2025',
+])('rejects repeated ranking filters (%s) before reading Redis', async (query) => {
+  const ranking = jest.requireActual<typeof import('../src/models/Ranking')>('../src/models/Ranking');
+  const load = jest.spyOn(ranking, 'load').mockResolvedValue([]);
+  try {
+    const response = await fetch(`${url}/api/ranking?${query}`);
+    expect(response.status).toBe(400);
+    expect(load).not.toHaveBeenCalled();
+  } finally {
+    load.mockRestore();
+  }
+});
+
+test('filters rankings by year and by month with single query values', async () => {
+  const ranking = jest.requireActual<typeof import('../src/models/Ranking')>('../src/models/Ranking');
+  const february = { pseudo: 'Aline', score: 13, isAdmin: false, timestamp: '03-02-25' };
+  const march = { pseudo: 'Morgan', score: 9, isAdmin: false, timestamp: '15-03-25' };
+  const lastYear = { pseudo: 'Camille', score: 7, isAdmin: false, timestamp: '08-02-24' };
+  const load = jest.spyOn(ranking, 'load').mockResolvedValue([february, march, lastYear]);
+  try {
+    const year = await fetch(`${url}/api/ranking?year=2025&raw=1`);
+    expect(year.status).toBe(200);
+    expect(await year.json()).toEqual([february, march]);
+
+    const month = await fetch(`${url}/api/ranking?year=2025&month=02`);
+    expect(month.status).toBe(200);
+    expect(await month.json()).toEqual([{ pseudo: 'Aline', score: 13 }]);
+  } finally {
+    load.mockRestore();
+  }
+});

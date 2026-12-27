@@ -1,15 +1,21 @@
+import type { Request, Response } from 'express';
 import Ranking = require('../models/Ranking');
 import utilsHelpersModule = require('../utils/helpers');
 const { getFormattedTimestamp } = utilsHelpersModule;
 import logger = require('../utils/logger');
 
-async function getGlobalRanking(req, res) {
+async function getGlobalRanking(req: Request, res: Response) {
+  const { month: requestedMonth, year: requestedYear, from, to, raw } = req.query;
+  const month = typeof requestedMonth === 'string' ? requestedMonth : undefined;
+  const year = typeof requestedYear === 'string' ? requestedYear : undefined;
+  if (requestedYear !== year || requestedMonth !== month) {
+    return res.status(400).json({ error: 'Les paramètres year et month doivent être des valeurs uniques' });
+  }
+
   try {
     let rankingArray = await Ranking.load();
     // Filtrez les entrées non-admin
     rankingArray = rankingArray.filter(player => !player.isAdmin);
-
-    const { month, year, from, to, raw } = req.query;
 
     let filteredRanking = rankingArray;
     if (month && year) {
