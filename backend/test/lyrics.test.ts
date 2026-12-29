@@ -1,0 +1,59 @@
+import roomModule = require('../src/models/Room');
+import logger = require('../src/utils/logger');
+import { cleanTitle, roomLyrics, selectLyrics } from '../src/services/lyricsService';
+
+const { Room, defaultRoomOptions } = roomModule;
+const roomCode = 'LYRICS';
+
+const record = (duration: number, extra = {}) => ({
+  trackName: 'Ma Chanson', artistName: 'Les Testeurs', duration, instrumental: false,
+  plainLyrics: 'un\n\ndeux', syncedLyrics: '[00:10.50] un\n[00:05.00][00:20.00] refrain', ...extra,
+});
+
+function playing(title: string, records: object[]) {
+  Room.create(roomCode, 'admin', { ...defaultRoomOptions, musicProvider: 'youtube' });
+  Room.resetMusicTrack(roomCode, { id: 'video', artist: 'Les Testeurs', title });
+  return jest.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(records));
+}
+
+beforeEach(() => {
+  jest.spyOn(logger, 'warn').mockImplementation(() => {});
+});
+afterEach(() => jest.restoreAllMocks());
+
+test('gives nothing away until the track is fully found', async () => {
+  const fetch = playing('Ma Chanson', [record(200)]);
+  Room.updateTrackFoundStatus(roomCode, true, false);
+  await expect(roomLyrics(roomCode)).resolves.toEqual({ lyrics: null, playback: null });
+  expect(fetch).not.toHaveBeenCalled();
+
+  Room.updateTrackFoundStatus(roomCode, true, true);
+  Room.get(roomCode).playback = { trackId: 'video', positionMs: 8000, durationMs: 201000, playing: false, at: 0 };
+  await expect(roomLyrics(roomCode)).resolves.toEqual({
+    lyrics: {
+      synced: true,
+      lines: [{ timeMs: 5000, text: 'refrain' }, { timeMs: 10500, text: 'un' }, { timeMs: 20000, text: 'refrain' }],
+    },
+    playback: { positionMs: 8000, durationMs: 201000, playing: false },
+  });
+});
+
+test('ignores another song returned by the search', async () => {
+  playing('Autre titre', [record(200)]);
+  Room.updateTrackFoundStatus(roomCode, true, true);
+  await expect(roomLyrics(roomCode)).resolves.toMatchObject({ lyrics: null });
+});
+
+test('drops the timestamps of a version with a different length', () => {
+  expect(selectLyrics([record(200)], 260000)).toEqual({ synced: false, lines: [{ text: 'un' }, { text: 'deux' }] });
+  expect(selectLyrics([record(200), record(259, { syncedLyrics: '[00:01.00] edit' })], 260000))
+    .toEqual({ synced: true, lines: [{ timeMs: 1000, text: 'edit' }] });
+});
+
+test.each([
+  ['Ma Chanson - Remastered 2011', 'Ma Chanson'],
+  ['Ma Chanson (feat. Quelqu\'un)', 'Ma Chanson'],
+  ['Ma Chanson (Reprise du soir)', 'Ma Chanson (Reprise du soir)'],
+])('cleans "%s" before searching', (raw, expected) => {
+  expect(cleanTitle(raw)).toBe(expected);
+});

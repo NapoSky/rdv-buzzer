@@ -105,6 +105,14 @@ En alternative à Spotify, l’administrateur peut jouer une playlist YouTube : 
 - Fermer le menu masque le lecteur sans couper la musique. Attention : les [règles YouTube](https://developers.google.com/youtube/terms/developer-policies) interdisent la lecture par un lecteur non affiché.
 - La playlist doit être publique ou non répertoriée. Les « Mix » ne sont pas pris en charge et le lecteur intégré se limite à 200 titres.
 
+## Paroles sur la vue spectateur
+
+Avec Spotify ou YouTube, la vue spectateur affiche les paroles de [LRCLIB](https://lrclib.net) une fois le morceau entièrement trouvé (titre et artiste en mode Titre/Artiste, l’un des deux en mode Standard). Aucune clé n’est requise, seul un accès HTTPS sortant du backend vers `lrclib.net`.
+
+- La ligne en cours est mise en avant quand LRCLIB connaît une version synchronisée de même durée (à 3 secondes près). Sinon, les paroles défilent au prorata du morceau.
+- Rien ne s’affiche pour un instrumental, un titre inconnu ou si LRCLIB est injoignable.
+- Avec YouTube, la synchronisation suit le lecteur de l’administrateur ; un clip avec introduction n’a généralement pas la durée de la version album.
+
 ## Architecture Globale
 1. **Frontend** gère l’interface utilisateur et communique avec le **Backend** via HTTP et WebSockets.  
 2. **Backend** assure la logique métier (buzzer, sessions de quiz, scores) et expose des routes API ainsi qu’un serveur WebSocket.

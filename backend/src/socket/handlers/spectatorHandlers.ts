@@ -1,6 +1,7 @@
 import modelsRoomModule = require('../../models/Room');
 const { Room } = modelsRoomModule;
 import logger = require('../../utils/logger');
+import { roomLyrics } from '../../services/lyricsService';
 
 /**
  * Gère la connexion d'un spectateur à une salle
@@ -98,6 +99,15 @@ function syncSpectatorsAfterScoreUpdate(io, roomCode, room) {
  */
 function attachEvents(socket, io) {
   socket.on('join_as_spectator', (data) => handleJoinAsSpectator(socket, io, data));
+  socket.on('spectator_lyrics', async (data, callback) => {
+    if (typeof callback !== 'function') return;
+    try {
+      callback(await roomLyrics(data?.roomCode));
+    } catch {
+      // Déjà journalisé par le service : la vue reste simplement sans paroles
+      callback({ lyrics: null, playback: null });
+    }
+  });
 }
 
 export = {

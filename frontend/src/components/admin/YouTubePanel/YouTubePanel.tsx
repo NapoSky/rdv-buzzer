@@ -100,6 +100,20 @@ const YouTubePanel = ({
       if (!disposed) setMessage(result.error ?? '');
     };
 
+    // La vue spectateur cale les paroles sur cette position
+    const reportPosition = () => {
+      const videoId = player.current?.getPlaylist()?.[player.current.getPlaylistIndex()];
+      if (!videoId) return;
+      getSocket().volatile.emit('youtube_playback', {
+        roomCode,
+        videoId,
+        positionMs: Math.round(player.current!.getCurrentTime() * 1000),
+        durationMs: Math.round(player.current!.getDuration() * 1000),
+        playing: player.current!.getPlayerState() === PLAYING,
+      });
+    };
+    const positionTimer = setInterval(reportPosition, 2000);
+
     loadYouTubeApi().then(YT => {
       if (disposed) return;
       instance = new YT.Player(host, {
@@ -115,6 +129,7 @@ const YouTubePanel = ({
           },
           onStateChange: ({ data }: { data: number }) => {
             onPlayingChange(data === PLAYING || data === BUFFERING);
+            reportPosition();
             if (data !== PLAYING) return;
             skipped = 0;
             void report();
@@ -135,6 +150,7 @@ const YouTubePanel = ({
 
     return () => {
       disposed = true;
+      clearInterval(positionTimer);
       player.current = null;
       setActiveYouTubePlayer(null);
       onPlayingChange(false);

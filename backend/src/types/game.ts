@@ -37,6 +37,15 @@ export interface Track {
   playlistInfo?: PlaylistInfo | null;
 }
 
+/** Position du lecteur, relevée à l'instant `at`. */
+export interface Playback {
+  trackId: string;
+  positionMs: number;
+  durationMs: number;
+  playing: boolean;
+  at: number;
+}
+
 export interface RoomState {
   code: string;
   adminId: string | null;
@@ -52,6 +61,7 @@ export interface RoomState {
   trackIsFullyFound: boolean;
   spotifyConnected: boolean;
   trackChangedAt?: number;
+  playback?: Playback;
   _persistedPlayers?: SavedPlayer[];
 }
 

@@ -119,6 +119,18 @@ async function changeTrack(socket: Socket, server: Server, data, reply) {
   reply({ success: true });
 }
 
+function reportPlayback(socket: Socket, _server: Server, data, reply) {
+  const room = adminRoom(socket, data?.roomCode);
+  if (!room || room.options.musicProvider !== youtubeProviderId) return reply({ error: 'Non autorisé' });
+
+  const { videoId, positionMs, durationMs, playing } = data;
+  if (!videoIdPattern.test(videoId) || !(positionMs >= 0) || !(durationMs >= 0)) {
+    return reply({ error: 'Position invalide' });
+  }
+  room.playback = { trackId: videoId, positionMs, durationMs, playing: playing === true, at: Date.now() };
+  reply({ success: true });
+}
+
 function stop(socket: Socket, server: Server, data, reply) {
   const room = adminRoom(socket, data?.roomCode);
   if (!room) return reply({ error: 'Non autorisé' });
@@ -135,7 +147,7 @@ function stop(socket: Socket, server: Server, data, reply) {
 }
 
 export function attachYouTubeHandlers(socket: Socket, server: Server) {
-  const handlers = { youtube_start: start, youtube_track: changeTrack, youtube_stop: stop };
+  const handlers = { youtube_start: start, youtube_track: changeTrack, youtube_playback: reportPlayback, youtube_stop: stop };
   for (const [event, handler] of Object.entries(handlers)) {
     socket.on(event, async (data, callback) => {
       const reply = typeof callback === 'function' ? callback : () => {};

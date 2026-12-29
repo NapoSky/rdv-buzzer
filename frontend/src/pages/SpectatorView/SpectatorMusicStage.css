@@ -257,6 +257,55 @@
   animation: cardFlip 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.6s both;
 }
 
+/* Avec les paroles, les deux cartes se serrent sur une ligne */
+.music-stage.has-lyrics .reveal-card {
+  flex-basis: calc(50% - 1vw);
+  min-height: 10vh;
+  font-size: 4.5vh;
+}
+
+.music-stage.has-lyrics .reveal-card.long {
+  font-size: 3vh;
+}
+
+.stage-lyrics {
+  width: 100%;
+  height: 25vh;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1vh;
+  overflow: hidden;
+  font-size: 3.6vh;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  animation: backdropIn 0.6s ease-out both;
+}
+
+.stage-lyrics p {
+  margin: 0;
+  opacity: 0.55;
+  transition: opacity 0.3s, font-size 0.3s;
+}
+
+.stage-lyrics:not(.synced) p {
+  opacity: 0.9;
+}
+
+.stage-lyrics.synced p.current {
+  opacity: 1;
+  font-size: 5.2vh;
+  font-weight: 900;
+}
+
+.music-stage.complete .stage-lyrics {
+  color: #ffffff;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.6);
+}
+
 @keyframes cardSweep {
   0% { transform: translateX(-100%); }
   25%, 100% { transform: translateX(100%); }
