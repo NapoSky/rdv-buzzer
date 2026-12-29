@@ -11,6 +11,22 @@ function Changelog() {
   // Données du changelog - vous pouvez les externaliser dans un fichier JSON plus tard
   const changelogEntries = [
     {
+      version: "2.8.0",
+      date: "2026-12-29",
+      type: "minor",
+      title: "Tous en chœur",
+      changes: [
+        {
+          type: "feature",
+          text: "Spectateur : Une fois le morceau trouvé, ses paroles défilent façon karaoké. Elles peuvent être coupées depuis le menu musique."
+        },
+        {
+          type: "fix",
+          text: "Admin : Les droits opérateur s’appliquent dès la connexion, sans recharger la page, et ses salles ne sont plus sauvegardées."
+        }
+      ]
+    },
+    {
       version: "2.7.0",
       date: "2026-12-29",
       type: "minor",

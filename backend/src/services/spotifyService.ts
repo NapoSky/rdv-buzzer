@@ -620,6 +620,16 @@ async function checkAndNotifyTrackChange(roomCode) {
             playlistInfo: currentPlayback.playlistInfo || null
         } : null;
 
+        if (newTrack) {
+            room.playback = {
+                trackId: newTrack.id,
+                positionMs: currentPlayback.progress_ms ?? 0,
+                durationMs: currentPlayback.item.duration_ms,
+                playing: currentPlayback.is_playing,
+                at: Date.now()
+            };
+        }
+
         const trackIdChanged = newTrack?.id !== room.currentTrack?.id;
 
         if (trackIdChanged) {

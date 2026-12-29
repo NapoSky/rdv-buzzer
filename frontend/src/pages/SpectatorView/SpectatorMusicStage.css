@@ -257,6 +257,112 @@
   animation: cardFlip 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.6s both;
 }
 
+/* Avec les paroles, les deux cartes se serrent sur une ligne */
+.music-stage.has-lyrics .reveal-card {
+  flex-basis: calc(50% - 1vw);
+  min-height: 10vh;
+  font-size: 4.5vh;
+}
+
+.music-stage.has-lyrics .reveal-card.long {
+  font-size: 3vh;
+}
+
+.stage-lyrics {
+  --lyrics-sung: #d97706;
+  position: relative;
+  width: 100%;
+  height: 25vh;
+  flex-shrink: 0;
+  overflow: hidden;
+  font-size: 5.2vh;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  mask-image: linear-gradient(transparent, #000 10%, #000 90%, transparent);
+  animation: backdropIn 0.6s ease-out both;
+}
+
+/* Toutes les lignes se suivent : la liste glisse pour centrer celle en cours */
+.lyrics-scroll {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+}
+
+.lyrics-scroll.ready {
+  transition: transform 0.35s ease-in-out;
+}
+
+/* La taille change par mise à l'échelle : le texte ne se recoupe jamais en cours de route */
+.stage-lyrics p {
+  margin: 0;
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 0.35s, transform 0.35s;
+}
+
+.stage-lyrics p.near {
+  opacity: 0.55;
+}
+
+.stage-lyrics p.current {
+  opacity: 1;
+  transform: none;
+}
+
+.stage-lyrics:not(.synced) p.near,
+.stage-lyrics:not(.synced) p.current {
+  opacity: 0.9;
+  transform: scale(0.7);
+}
+
+.music-stage.complete .stage-lyrics {
+  --lyrics-sung: #fbbf24;
+  color: #ffffff;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.6);
+}
+
+/* Le mot se remplit au fil du chant ; l'ombre passe par un filtre car le texte est détouré */
+.stage-lyrics .word {
+  background-image: linear-gradient(90deg, var(--lyrics-sung) var(--sung), currentColor var(--sung));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+}
+
+.music-stage.complete .stage-lyrics p.current {
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
+}
+
+/* En attendant le chant, les notes dansent l'une après l'autre */
+.stage-lyrics .note {
+  display: inline-block;
+  margin: 0 0.3em;
+  color: var(--lyrics-sung);
+  animation: noteFloat 1.6s ease-in-out infinite;
+}
+
+.stage-lyrics .note:nth-child(2) {
+  animation-delay: -1.3s;
+}
+
+.stage-lyrics .note:nth-child(3) {
+  animation-delay: -1s;
+}
+
+.stage-lyrics.paused .note {
+  animation-play-state: paused;
+}
+
+@keyframes noteFloat {
+  0%, 100% { transform: translateY(0.1em) rotate(-8deg); }
+  50% { transform: translateY(-0.2em) rotate(8deg); }
+}
+
 @keyframes cardSweep {
   0% { transform: translateX(-100%); }
   25%, 100% { transform: translateX(100%); }

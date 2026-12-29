@@ -617,7 +617,9 @@ useEffect(() => {
           {hasTrack ? (
             <SpectatorMusicStage
               key={musicTrackInfo.id || `${musicTrackInfo.artist}-${musicTrackInfo.title}`}
+              roomCode={roomCode}
               track={musicTrackInfo}
+              lyricsWanted={roomOptions?.lyricsEnabled !== false && (isStandard ? foundArtist || foundTitle : foundArtist && foundTitle)}
               artistRevealed={artistRevealed}
               titleRevealed={titleRevealed}
               spinning={gameStatus !== 'paused' && !buzzedBy}

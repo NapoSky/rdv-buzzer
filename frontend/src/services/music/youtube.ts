@@ -11,6 +11,9 @@ export interface YouTubePlayer {
   previousVideo: () => void;
   getPlaylist: () => string[] | null;
   getPlaylistIndex: () => number;
+  getCurrentTime: () => number;
+  getDuration: () => number;
+  getPlayerState: () => number;
   cuePlaylist: (options: { listType: 'playlist'; list: string; index: number }) => void;
   destroy: () => void;
 }

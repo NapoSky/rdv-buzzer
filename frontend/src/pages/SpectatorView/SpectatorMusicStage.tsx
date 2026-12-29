@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { Track } from '../../types/game';
 import { brandAssets } from '../../config/brand';
+import SpectatorLyrics, { useRoomLyrics } from './SpectatorLyrics';
 import './SpectatorMusicStage.css';
 
 type RevealCardProps = { kind: 'artist' | 'title'; value?: string; revealed: boolean };
@@ -38,20 +39,26 @@ function Vinyl({ spinning }: { spinning: boolean }) {
 }
 
 type SpectatorMusicStageProps = {
+  roomCode: string;
   track: Track;
+  /** Tout est trouvé et les paroles sont autorisées, même si les cartes ne sont pas encore retournées. */
+  lyricsWanted: boolean;
   artistRevealed: boolean;
   titleRevealed: boolean;
   spinning: boolean;
   waiting: boolean;
 };
 
-function SpectatorMusicStage({ track, artistRevealed, titleRevealed, spinning, waiting }: SpectatorMusicStageProps) {
+function SpectatorMusicStage({ roomCode, track, lyricsWanted, artistRevealed, titleRevealed, spinning, waiting }: SpectatorMusicStageProps) {
   const [artworkFailed, setArtworkFailed] = useState(false);
   const { playlistInfo } = track;
   const showArtwork = artistRevealed && titleRevealed && track.artworkUrl && !artworkFailed;
+  // Demandées dès que tout est trouvé, affichées une fois les cartes retournées
+  const lyrics = useRoomLyrics(roomCode, lyricsWanted);
+  const showLyrics = artistRevealed && titleRevealed && lyrics;
 
   return (
-    <div className={`music-stage ${waiting ? 'waiting' : ''} ${showArtwork ? 'complete' : ''}`}>
+    <div className={`music-stage ${waiting ? 'waiting' : ''} ${showArtwork ? 'complete' : ''} ${showLyrics ? 'has-lyrics' : ''}`}>
       {/* Tout est trouvé : la jaquette peut colorer la zone sans rien dévoiler */}
       {showArtwork && <img className="music-stage-backdrop" src={track.artworkUrl} alt="" />}
       {playlistInfo?.name && (
@@ -92,6 +99,8 @@ function SpectatorMusicStage({ track, artistRevealed, titleRevealed, spinning, w
         <RevealCard kind="artist" value={track.artist} revealed={artistRevealed} />
         <RevealCard kind="title" value={track.title} revealed={titleRevealed} />
       </div>
+
+      {showLyrics && <SpectatorLyrics {...showLyrics} />}
     </div>
   );
 }

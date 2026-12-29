@@ -4,6 +4,7 @@ export interface RoomOptions {
   roomType?: RoomType;
   spotifyEnabled?: boolean;
   musicProvider?: string | null;
+  lyricsEnabled?: boolean;
   pointsCorrect?: number;
   pointsWrong?: number;
   penaltyDelay?: number;

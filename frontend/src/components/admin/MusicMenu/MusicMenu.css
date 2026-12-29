@@ -6,6 +6,7 @@
 .music-bubble {
   z-index: 1040;
   display: flex;
+  flex-direction: column;
   gap: 8px;
   padding: 8px;
   border-radius: 22px;
@@ -13,6 +14,63 @@
   color: #222;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3);
   transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+}
+
+.music-bubble-providers {
+  display: flex;
+  gap: 8px;
+}
+
+.music-bubble-lyrics {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  padding: 6px 12px;
+  border-top: 1px solid rgba(128, 128, 128, 0.3);
+  line-height: 1.2;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+}
+
+.music-bubble-lyrics small {
+  display: block;
+  opacity: 0.7;
+}
+
+.music-bubble-lyrics[data-highlighted] {
+  background: rgba(0, 123, 255, 0.15);
+}
+
+.music-bubble-switch {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: #9a9aa5;
+  transition: background 0.2s;
+}
+
+.music-bubble-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s;
+}
+
+.music-bubble-lyrics[data-state='checked'] .music-bubble-switch {
+  background: #007bff;
+}
+
+.music-bubble-lyrics[data-state='checked'] .music-bubble-switch::after {
+  transform: translateX(20px);
 }
 
 .music-bubble-arrow {

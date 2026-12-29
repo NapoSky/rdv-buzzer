@@ -212,6 +212,9 @@ importers:
       spotify-web-api-node:
         specifier: ^5.0.2
         version: 5.0.2(supports-color@8.1.1)
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
     devDependencies:
       '@swc/core':
         specifier: 1.16.32
