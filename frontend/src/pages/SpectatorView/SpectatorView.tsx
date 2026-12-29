@@ -27,6 +27,7 @@ function SpectatorView() {
   const [previousScores, setPreviousScores] = useState({}); // Pour comparer avec les scores précédents
   const [isRoomCodeHidden, setIsRoomCodeHidden] = useState(false);
   const [isQRModalOpen, setIsQRModalOpen] = useState(false);
+  const [isWifiQRHidden, setIsWifiQRHidden] = useState(() => localStorage.getItem('spectatorWifiQRHidden') === 'true');
   const [roomError, setRoomError] = useState(''); // AJOUT DU STATE POUR GÉRER LES ERREURS DE SALLE
   const [trackChangeCountdown, setTrackChangeCountdown] = useState(null); // ✅ Décompte changement de piste (spectateur)
   const [isHeaderMenuVisible, setIsHeaderMenuVisible] = useState(false); // État pour le toggle du HeaderMenu
@@ -489,6 +490,11 @@ useEffect(() => {
     setIsQRModalOpen(prev => !prev);
   };
 
+  const toggleWifiQR = () => {
+    localStorage.setItem('spectatorWifiQRHidden', String(!isWifiQRHidden));
+    setIsWifiQRHidden(!isWifiQRHidden);
+  };
+
   const closeQRModal = () => {
     setIsQRModalOpen(false);
   };
@@ -718,9 +724,19 @@ useEffect(() => {
           <div className="qr-modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="qr-modal-header">
               <h3>QR Codes</h3>
-              <button className="qr-modal-close" onClick={closeQRModal}>
-                ✕
-              </button>
+              <div className="qr-modal-actions">
+                <button
+                  className={`qr-wifi-toggle ${isWifiQRHidden ? 'is-off' : ''}`}
+                  onClick={toggleWifiQR}
+                  title={isWifiQRHidden ? "Afficher le QR Code WiFi" : "Masquer le QR Code WiFi"}
+                  aria-label={isWifiQRHidden ? "Afficher le QR Code WiFi" : "Masquer le QR Code WiFi"}
+                >
+                  <img src={wifiIcon} alt="" />
+                </button>
+                <button className="qr-modal-close" onClick={closeQRModal}>
+                  ✕
+                </button>
+              </div>
             </div>
             <div className="qr-modal-body">
               <div className="qr-codes-container">
@@ -741,23 +757,25 @@ useEffect(() => {
                   />
                   <p className="qr-code-label">QR Code de la salle</p>
                 </div>
-                <div className="qr-code-item">
-                  <QRCodeSVG 
-                    value={getWifiQRString()}
-                    size={512}
-                    level="H"
-                    includeMargin={false}
-                    className="qr-code-image"
-                    style={{ padding: '12px', background: 'white' }}
-                    imageSettings={{
-                      src: wifiIcon,
-                      height: 120,
-                      width: 120,
-                      excavate: true,
-                    }}
-                  />
-                  <p className="qr-code-label">QR Code WiFi</p>
-                </div>
+                {!isWifiQRHidden && (
+                  <div className="qr-code-item">
+                    <QRCodeSVG 
+                      value={getWifiQRString()}
+                      size={512}
+                      level="H"
+                      includeMargin={false}
+                      className="qr-code-image"
+                      style={{ padding: '12px', background: 'white' }}
+                      imageSettings={{
+                        src: wifiIcon,
+                        height: 120,
+                        width: 120,
+                        excavate: true,
+                      }}
+                    />
+                    <p className="qr-code-label">QR Code WiFi</p>
+                  </div>
+                )}
               </div>
               <div className="qr-room-code-display">
                 Code de la salle : <span className="qr-room-code">{roomCode}</span>

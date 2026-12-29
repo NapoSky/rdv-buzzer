@@ -804,6 +804,45 @@
   color: var(--text-primary);
 }
 
+.qr-modal-actions {
+  @apply flex items-center;
+  gap: 0.25rem;
+}
+
+.qr-wifi-toggle {
+  position: relative;
+  background: none;
+  border: none;
+  cursor: pointer;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0.6rem;
+  opacity: 0.45;
+  transition: opacity 0.2s ease;
+}
+
+.qr-wifi-toggle img {
+  width: 100%;
+  height: 100%;
+  filter: grayscale(1);
+}
+
+.qr-wifi-toggle:hover,
+.qr-wifi-toggle:focus-visible {
+  opacity: 0.9;
+}
+
+/* Barre oblique : QR Code WiFi masqué */
+.qr-wifi-toggle.is-off::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 20%;
+  width: 60%;
+  border-top: 2px solid var(--text-secondary);
+  transform: rotate(-45deg);
+}
+
 .qr-modal-close {
   background: none;
   border: none;
