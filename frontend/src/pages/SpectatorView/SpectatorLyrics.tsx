@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SocketContext } from '../../contexts/SocketContext';
 
 const REFRESH_MS = 2000;
@@ -67,34 +67,56 @@ function SpectatorLyrics({ lyrics, playback, receivedAt }: LyricsState) {
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  const { synced, lines } = lyrics!;
+  const scroll = useRef<HTMLDivElement>(null);
+  const { synced } = lyrics!;
+  // Une ligne vide en tête porte les notes de l'intro
+  const lines = synced ? [{ timeMs: -Infinity, text: '' }, ...lyrics!.lines] : lyrics!.lines;
   const position = playback
     ? playback.positionMs + (playback.playing ? Math.max(0, now - receivedAt) : 0)
     : 0;
+  // Une ligne arrive un peu en avance, sans jamais écourter le dernier mot de la précédente
+  const showAt = lines.map((line, index) => Math.min(
+    line.timeMs!,
+    Math.max(line.timeMs! - LEAD_MS, lines[index - 1]?.words?.at(-1)?.endMs ?? -Infinity),
+  ));
   // Sans synchro fiable, le texte défile au prorata du morceau, sans désigner de ligne
   const current = synced
-    ? lines.filter(line => line.timeMs! <= position + LEAD_MS).length - 1
+    ? showAt.filter(time => time <= position).length - 1
     : Math.min(lines.length - 1, Math.floor(position / (playback?.durationMs || Infinity) * lines.length));
-  const sung = (word: { timeMs: number; endMs: number }) =>
-    Math.min(1, Math.max(0, (position - word.timeMs) / Math.max(1, word.endMs - word.timeMs))) * 100;
+  const sung = (word: { timeMs: number; endMs: number }, until = Infinity) =>
+    Math.min(1, Math.max(0, (position - word.timeMs) / Math.max(1, Math.min(word.endMs, until) - word.timeMs))) * 100;
+
+  useLayoutEffect(() => {
+    const list = scroll.current!;
+    const line = list.children[current] as HTMLElement | undefined;
+    if (!line) return;
+    list.style.transform = `translateY(${-(line.offsetTop + line.offsetHeight / 2)}px)`;
+    // Le premier placement est immédiat : sinon le texte traverserait l'écran à l'apparition
+    if (!list.classList.contains('ready')) {
+      list.getBoundingClientRect();
+      list.classList.add('ready');
+    }
+  });
 
   return (
     <div className={`stage-lyrics ${synced ? 'synced' : ''} ${playback?.playing ? '' : 'paused'}`}>
-      {[current - 1, current, current + 1].map(index => (
-        <p key={index} className={index === current ? 'current' : ''}>
-          {index === current && lines[index]?.words?.length
-            ? lines[index].words.map((word, rank) => (
-              <span
-                key={rank}
-                className="word"
-                style={{ '--sung': `${sung(word)}%` } as React.CSSProperties}
-              >
-                {word.text}
-              </span>
-            ))
-            : lines[index]?.text || (index === current ? <WaitingNotes /> : '\u00a0')}
-        </p>
-      ))}
+      <div className="lyrics-scroll" ref={scroll}>
+        {lines.map((line, index) => (
+          <p key={index} className={index === current ? 'current' : Math.abs(index - current) === 1 ? 'near' : ''}>
+            {line.words?.length && (index === current || index === current - 1)
+              ? line.words.map((word, rank) => (
+                <span
+                  key={rank}
+                  className="word"
+                  style={{ '--sung': `${sung(word, showAt[index + 1])}%` } as React.CSSProperties}
+                >
+                  {word.text}
+                </span>
+              ))
+              : line.text || (index === current ? <WaitingNotes /> : '\u00a0')}
+          </p>
+        ))}
+      </div>
     </div>
   );
 }

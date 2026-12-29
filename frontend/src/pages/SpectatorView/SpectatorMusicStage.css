@@ -270,36 +270,53 @@
 
 .stage-lyrics {
   --lyrics-sung: #d97706;
+  position: relative;
   width: 100%;
   height: 25vh;
   flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 1vh;
   overflow: hidden;
-  font-size: 3.6vh;
-  font-weight: 700;
+  font-size: 5.2vh;
+  font-weight: 800;
   line-height: 1.2;
   text-align: center;
   overflow-wrap: anywhere;
+  mask-image: linear-gradient(transparent, #000 10%, #000 90%, transparent);
   animation: backdropIn 0.6s ease-out both;
 }
 
+/* Toutes les lignes se suivent : la liste glisse pour centrer celle en cours */
+.lyrics-scroll {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+}
+
+.lyrics-scroll.ready {
+  transition: transform 0.35s ease-in-out;
+}
+
+/* La taille change par mise à l'échelle : le texte ne se recoupe jamais en cours de route */
 .stage-lyrics p {
   margin: 0;
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 0.35s, transform 0.35s;
+}
+
+.stage-lyrics p.near {
   opacity: 0.55;
-  transition: opacity 0.3s, font-size 0.3s;
 }
 
-.stage-lyrics:not(.synced) p {
-  opacity: 0.9;
-}
-
-.stage-lyrics.synced p.current {
+.stage-lyrics p.current {
   opacity: 1;
-  font-size: 5.2vh;
-  font-weight: 900;
+  transform: none;
+}
+
+.stage-lyrics:not(.synced) p.near,
+.stage-lyrics:not(.synced) p.current {
+  opacity: 0.9;
+  transform: scale(0.7);
 }
 
 .music-stage.complete .stage-lyrics {
