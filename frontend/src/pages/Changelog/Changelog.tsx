@@ -14,39 +14,19 @@ function Changelog() {
       version: "2.5.0",
       date: "2026-12-29",
       type: "minor",
-      title: "Migration TypeScript et stabilité des parties",
+      title: "Reconnexion plus fiable et scores conservés",
       changes: [
         {
-          type: "improvement",
-          text: "Le frontend et le backend passent à TypeScript 7 avec des dépendances mises à jour"
-        },
-        {
-          type: "improvement",
-          text: "Les styles de mise en page des vues admin, joueur et spectateur sont réalignés avec Tailwind CSS"
-        },
-        {
-          type: "improvement",
-          text: "Installation avec pnpm 12 et un lockfile partagé. Les deux images Docker se construisent depuis la racine du dépôt"
-        },
-        {
-          type: "improvement",
-          text: "Les tests Jest avec SWC couvrent la synchronisation du buzzer, les états des salles et la sauvegarde des scores"
-        },
-        {
-          type: "improvement",
-          text: "Les trois vues utilisent une interface musicale commune. Spotify passe par un adaptateur qui facilite l’ajout d’autres fournisseurs"
+          type: "fix",
+          text: "Après une coupure, les joueurs, les admins et les spectateurs retrouvent automatiquement leur salle, avec les scores et l’état de pause."
         },
         {
           type: "fix",
-          text: "Les admins, joueurs et spectateurs rejoignent automatiquement la salle après une coupure. Le score et l’état de pause sont restaurés"
+          text: "Le classement enregistre les scores de chaque salle quand plusieurs salles ferment en même temps."
         },
         {
-          type: "fix",
-          text: "Les scores sont conservés lorsque plusieurs salles se ferment en même temps"
-        },
-        {
-          type: "fix",
-          text: "Le classement renvoie une erreur explicite quand un filtre d’année ou de mois est répété"
+          type: "improvement",
+          text: "La gestion de la musique a été revue pour préparer l’arrivée d’autres services aux côtés de Spotify."
         }
       ]
     },
