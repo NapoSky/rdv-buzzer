@@ -8,7 +8,7 @@ import { brand, brandAssets } from '../../../config/brand';
 import './HeaderMenu.css';
 
 function HeaderMenu({ activeRoomCode }: { activeRoomCode: string | null; adminAuthenticated?: boolean }) {
-  const { isAdminAuthenticated, setIsAdminAuthenticated } = useContext(AdminAuthContext);
+  const { isAdminAuthenticated, setIsAdminAuthenticated, setAdminRole } = useContext(AdminAuthContext);
   const { isDarkMode, toggleDarkMode } = useContext(ThemeContext); // Utiliser toggleDarkMode au lieu de setIsDarkMode
   const navigate = useNavigate();
   const location = useLocation();
@@ -40,6 +40,8 @@ function HeaderMenu({ activeRoomCode }: { activeRoomCode: string | null; adminAu
 
   const handleAdminLogout = () => {
     localStorage.removeItem('localAdminAuthenticated');
+    localStorage.removeItem('adminRole');
+    setAdminRole(null);
     setIsAdminAuthenticated(false);
     navigate('/');
   };

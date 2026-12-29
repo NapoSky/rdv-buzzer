@@ -18,7 +18,11 @@ function Changelog() {
       changes: [
         {
           type: "feature",
-          text: "Spectateur : Une fois le morceau trouvé, ses paroles défilent façon karaoké. Elles peuvent être coupées depuis le menu musique de l’admin."
+          text: "Spectateur : Une fois le morceau trouvé, ses paroles défilent façon karaoké. Elles peuvent être coupées depuis le menu musique."
+        },
+        {
+          type: "fix",
+          text: "Admin : Les droits opérateur s’appliquent dès la connexion, sans recharger la page, et ses salles ne sont plus sauvegardées."
         }
       ]
     },

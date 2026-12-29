@@ -3,6 +3,7 @@ import type { Players, RoomOptions, Track } from '../../../types/game';
 import React, { useState, useEffect, useRef, useContext, useCallback, useEffectEvent, useMemo } from 'react';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { ThemeContext } from '../../../contexts/ThemeContext';
+import { AdminAuthContext } from '../../../contexts/AdminAuthContext';
 import './AdminRoomView.css';
 import { roomMusicProviderId, subscribeToTrackChanges } from '../../../services/music/roomMusic';
 import { isConnectableProvider, musicProviders } from '../../../services/music/providers';
@@ -36,6 +37,7 @@ const DEFAULT_ROOM_OPTIONS: RoomOptions = {
 
 function AdminRoomView() {
   const { isDarkMode } = useContext(ThemeContext);
+  const { isOperator } = useContext(AdminAuthContext);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   // Utiliser useLocation pour obtenir l'état de navigation
@@ -44,10 +46,11 @@ function AdminRoomView() {
   const forceOwnership = searchParams.get('forceOwnership') === 'true';
 
   // État pour stocker les options de la salle
-  const [currentRoomOptions, setCurrentRoomOptions] = useState<RoomOptions>(
+  const [currentRoomOptions, setCurrentRoomOptions] = useState<RoomOptions>(() => {
     // Initialiser uniquement avec les défauts
-    location.state?.roomOptions || DEFAULT_ROOM_OPTIONS
-  );
+    const options: RoomOptions = location.state?.roomOptions || DEFAULT_ROOM_OPTIONS;
+    return isOperator() ? { ...options, saveRoom: false } : options;
+  });
 
   const [roomCode, setRoomCode] = useState(urlRoomCode || '');
   const [players, setPlayers] = useState<Players>({});

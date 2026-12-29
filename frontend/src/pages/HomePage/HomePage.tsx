@@ -57,7 +57,8 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
   const [adminPassword, setAdminPassword] = useState('');
   const [roomExists, setRoomExists] = useState(null); // null, true, false
   const [checkingRoom, setCheckingRoom] = useState(false);
-  const { isAdminAuthenticated, setIsAdminAuthenticated, adminRole, isOperator } = useContext(AdminAuthContext);
+  const { isAdminAuthenticated, setIsAdminAuthenticated, setAdminRole, isOperator } = useContext(AdminAuthContext);
+  const operator = isOperator();
   const { isDarkMode } = useContext(ThemeContext);
   // L'ancien parcours appelle encore l'alias warn. Son comportement reste identique.
   const { info, warn, error, success } = useNotification() as ReturnType<typeof useNotification> & {
@@ -73,16 +74,6 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     correctAnswerDelay: 1,
     saveRoom: true,
   });
-
-  // Forcer saveRoom à false pour les opérateurs
-  useEffect(() => {
-    if (isOperator && isOperator()) {
-      setRoomOptions(prev => ({
-        ...prev,
-        saveRoom: false
-      }));
-    }
-  }, [isOperator, isAdminAuthenticated]);
 
   // Fonction pour vérifier l'existence de la salle en temps réel
   const checkRoomExistsRealTime = async (code) => {
@@ -259,6 +250,8 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     if (adminRole) {
       storage.setItem('localAdminAuthenticated', 'true');
       storage.setItem('adminRole', adminRole);
+      // L'événement `storage` ne se déclenche pas dans l'onglet qui écrit
+      setAdminRole(adminRole);
       setIsAdminAuthenticated(true);
       setAdminPassword('');
       
@@ -298,7 +291,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     console.log("Options de la salle :", roomOptions);
     // Ici, plus tard, on enverra les options au backend ou à AdminRoomView
     setShowCreateRoomDialog(false);
-    navigate('/admin-room', { state: { roomOptions } });
+    navigate('/admin-room', { state: { roomOptions: { ...roomOptions, saveRoom: !operator && roomOptions.saveRoom } } });
   };
 
   // Fonction pour rejoindre en tant que spectateur
@@ -544,13 +537,13 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
                 name="saveRoom" 
                 className="form-check-input" 
                 id="saveRoomCheck"
-                checked={roomOptions.saveRoom} 
+                checked={!operator && roomOptions.saveRoom} 
                 onChange={handleOptionChange}
-                disabled={isOperator && isOperator()}
+                disabled={operator}
               />
               <label className="form-check-label" htmlFor="saveRoomCheck">
                 Sauvegarder la session après fermeture
-                {isOperator && isOperator() && (
+                {operator && (
                   <span className="text-muted ms-2">(Non disponible pour les opérateurs)</span>
                 )}
               </label>
