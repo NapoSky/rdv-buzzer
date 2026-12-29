@@ -87,9 +87,12 @@ export function parseLrc(lrc: string) {
 
 export function selectLyrics(records: LrclibRecord[], durationMs?: number): Lyrics | null {
   const gap = (record: LrclibRecord) => durationMs ? Math.abs(record.duration - durationMs / 1000) : 0;
-  const closest = [...records].sort((a, b) => gap(a) - gap(b));
+  // Des fiches recopient les horodatages d'une version plus longue : leurs paroles débordent leur propre durée
+  const overruns = (record: LrclibRecord) =>
+    parseLrc(record.syncedLyrics ?? '').filter(line => line.text).at(-1)?.timeMs > (record.duration + SYNC_TOLERANCE_S) * 1000;
+  const closest = [...records].sort((a, b) => Number(overruns(a)) - Number(overruns(b)) || gap(a) - gap(b));
 
-  const synced = closest.find(record => record.syncedLyrics && gap(record) <= SYNC_TOLERANCE_S);
+  const synced = closest.find(record => record.syncedLyrics && !overruns(record) && gap(record) <= SYNC_TOLERANCE_S);
   if (synced) return { synced: true, lines: parseLrc(synced.syncedLyrics) };
 
   const fallback = closest[0];

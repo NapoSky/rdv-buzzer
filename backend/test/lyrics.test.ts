@@ -58,6 +58,13 @@ test('drops the timestamps of a version with a different length', () => {
     .toEqual({ synced: true, lines: [{ timeMs: 1000, text: 'edit' }] });
 });
 
+test('skips timestamps copied from a longer version under the right duration', () => {
+  const copied = record(200, { syncedLyrics: '[00:10.00] trop tard\n[04:10.00] bien après la fin' });
+  expect(selectLyrics([copied, record(201, { syncedLyrics: '[00:05.00] juste' })], 200000))
+    .toEqual({ synced: true, lines: [{ timeMs: 5000, text: 'juste' }] });
+  expect(selectLyrics([copied], 200000)).toMatchObject({ synced: false });
+});
+
 test.each([
   ['Ma Chanson - Remastered 2011', 'Ma Chanson'],
   ['Ma Chanson (feat. Quelqu\'un)', 'Ma Chanson'],
