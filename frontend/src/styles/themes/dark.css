@@ -35,8 +35,8 @@
 /* Style moderne pour les cartes en dark mode */
 .dark-mode .modern-card {
   background: rgba(30, 30, 35, 0.7);
-  backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2), 0 1px 1px rgba(255, 255, 255, 0.03);
 }
 

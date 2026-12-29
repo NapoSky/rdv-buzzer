@@ -29,8 +29,8 @@ Ce projet constitue le backend de l’application **RDV-Buzzer**, permettant de 
 .
 ├── .env.example                  # Variables d'environnement exemples
 ├── Dockerfile                    # Configuration Docker
-├── package.json                  # Dépendances et scripts (ex. "npm start")
-├── server.js                     # Point d'entrée principal du serveur
+├── package.json                  # Dépendances et scripts (ex. "pnpm start")
+├── server.ts                     # Point d'entrée principal du serveur
 ├── src/
 │   ├── app.js                    # Configuration d'Express et routes principales
 │   ├── config/                   # Configuration générale
@@ -89,9 +89,11 @@ Avant de lancer l’application, configurez vos variables d’environnement. Vou
 
 ## 🛠 **Installation et démarrage**
 
+Installez Node.js 26 et activez Corepack en suivant le [guide à la racine](../README.md#développement-local), puis placez-vous dans le dossier `backend`.
+
 ### 1️⃣ Installer les dépendances  
 ```bash
-npm install
+pnpm install --frozen-lockfile
 ```
 
 ### 2️⃣ Configurer les variables d’environnement  
@@ -107,17 +109,18 @@ cp .env.example .env
 ### 3️⃣ Lancer le serveur  
 **🔹 Mode développement :**  
 ```bash
-npm run dev
+pnpm dev
 ```
 **🔹 Mode production :**  
 ```bash
-npm start
+pnpm build
+pnpm start
 ```
 
 ### 4️⃣ Utilisation avec Docker  
-💡 **Construire et lancer le conteneur Docker :**  
+Depuis la racine du dépôt, construire et lancer le conteneur :
 ```bash
-docker build -t rdv-buzzer-backend .
+docker build -f backend/Dockerfile -t rdv-buzzer-backend .
 docker run -p 3001:3001 rdv-buzzer-backend
 ```
 

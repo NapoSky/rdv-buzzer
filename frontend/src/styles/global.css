@@ -1,5 +1,6 @@
 /* Imports fondamentaux */
 @import './variables.css';
+@reference "tailwindcss";
 /* Déclaration des variables CSS */
 .no-scroll {
     overflow: hidden;
@@ -30,9 +31,7 @@ span.theme-text {
 }
 
 .theme-text {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+    @apply flex justify-between items-center;
 }
 
 .theme-emoji {
@@ -143,8 +142,7 @@ body.dark-mode {
 /* Titres et zones de pied de modal */
 .modal-header,
 .modal-footer {
-  display: flex;
-  align-items: center;
+  @apply flex items-center;
   padding: 0.75rem 1rem;
 }
 
@@ -250,8 +248,8 @@ body.dark-mode {
 /* Système de carte moderne réutilisable */
 .modern-card {
   background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   border-radius: 24px;
   overflow: hidden;
   padding: clamp(1.5rem, 4vw, 2.5rem);
@@ -319,8 +317,8 @@ body.dark-mode {
 /* Style du header adapté au fond */
 .navbar {
   background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   border: none;
   transition: all 0.3s ease;
 }

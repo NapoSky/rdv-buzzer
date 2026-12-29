@@ -1,3 +1,4 @@
+@reference "tailwindcss";
 /* Styles modernisés pour la page d'accueil - Design 2024 */
 
 /* Container principal avec effet de fond subtil et gradient */
@@ -5,8 +6,7 @@
     max-width: 1200px;
     margin: 0 auto;
     padding: clamp(1.5rem, 5vw, 3rem);
-    display: flex;
-    flex-direction: column;
+    @apply flex flex-col;
     gap: clamp(1.5rem, 3vw, 2.5rem);
     position: relative;
   }
@@ -58,8 +58,8 @@
   /* Style de carte repensé - design flottant avec fond translucide */
   .card {
     background: rgba(255, 255, 255, 0.7);
-    backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
     border-radius: 24px;
     overflow: hidden;
     padding: clamp(1.5rem, 4vw, 2.5rem);
@@ -113,9 +113,7 @@
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    @apply flex items-center justify-center;
     color: white;
     font-size: 16px;
     box-shadow: 0 4px 12px rgba(var(--primary-rgb), 0.3);
@@ -219,9 +217,7 @@
     margin-top: 1.2rem;
     position: relative;
     padding-left: 3rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    @apply flex items-center justify-center;
     text-align: center;
     background: linear-gradient(135deg, #6c757d, #5a6268);
     color: white;
@@ -255,8 +251,8 @@
   /* Adaptations pour le mode sombre */
   .dark-mode .card {
     background: rgba(30, 30, 35, 0.7);
-    backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
     box-shadow: 
       0 10px 30px rgba(0, 0, 0, 0.2),
       0 1px 1px rgba(255, 255, 255, 0.03);
@@ -354,8 +350,7 @@
   }
   
   .footer-link {
-    display: inline-flex;
-    align-items: center;
+    @apply inline-flex items-center;
     gap: 0.5rem;
     transition: transform 0.3s ease;
   }
@@ -448,8 +443,7 @@
   
   .input-group {
     position: relative;
-    display: flex;
-    align-items: center;
+    @apply flex items-center;
   }
   
   .input-status {
@@ -477,8 +471,7 @@
   }
   
   .button-group {
-    display: flex;
-    flex-direction: column;
+    @apply flex flex-col;
     gap: 10px;
     margin-top: 15px;
   }

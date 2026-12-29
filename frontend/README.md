@@ -98,9 +98,11 @@ Le système supporte deux niveaux d'accès administrateur :
 
 ## 🚀 Installation et démarrage
 
+Installez Node.js 26 et activez Corepack en suivant le [guide à la racine](../README.md#développement-local), puis placez-vous dans le dossier `frontend`.
+
 ### 1️⃣ Installer les dépendances  
 ```bash
-npm install
+pnpm install --frozen-lockfile
 ```
 
 ### 2️⃣ Configurer les variables d’environnement  
@@ -116,18 +118,18 @@ cp .env.example .env
 ### 3️⃣ Lancer le serveur  
 **🔹 Mode développement :**  
 ```bash
-npm run dev
+pnpm dev
 ```
 **🔹 Mode production :**  
 ```bash
-npm start
+pnpm start
 ```
 
 ### 4️⃣ Utilisation avec Docker  
-💡 **Construire et lancer le conteneur Docker :**  
+Depuis la racine du dépôt, construire et lancer le conteneur :
 ```bash
 # Construction de l'image
-docker build -t rdv-buzzer-frontend \
+docker build -f frontend/Dockerfile -t rdv-buzzer-frontend \
   --build-arg VITE_BACKEND_URL=http://localhost:3001 \
   --build-arg VITE_ADMIN_PASSWORD=your_admin_password \
   --build-arg VITE_OPERATOR_PASSWORD=your_operator_password \
@@ -187,7 +189,7 @@ frontend/
 
 3. **Builder avec le brand** :
 ```bash
-docker build -t mon-buzzer \
+docker build -f frontend/Dockerfile -t mon-buzzer \
   --build-arg VITE_BRAND=monbrand \
   ...
 ```

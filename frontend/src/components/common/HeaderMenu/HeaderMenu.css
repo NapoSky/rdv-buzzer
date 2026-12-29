@@ -1,3 +1,4 @@
+@reference "tailwindcss";
 /* Base styles */
 .modern-header {
  position: sticky;
@@ -107,8 +108,7 @@ body.dark-mode .modern-header {
 /* Desktop actions */
 .desktop-actions {
  position: relative !important; /* Force la position relative */
- display: flex;
- align-items: center;
+ @apply flex items-center;
  margin-left: auto;
  flex-shrink: 0;
  right: auto !important; /* Annule toute position absolute */
@@ -118,8 +118,7 @@ body.dark-mode .modern-header {
 /* Theme toggle */
 .theme-toggle-wrapper {
  position: relative !important; /* Force la position relative */
- display: inline-flex;
- align-items: center;
+ @apply inline-flex items-center;
  gap: 0.25rem;
  padding: 0.5rem 0.75rem;
  border-radius: 8px;
@@ -150,8 +149,7 @@ body.dark-mode .modern-header {
  padding: 0;
  margin: 0;
  cursor: pointer;
- display: inline-flex;
- align-items: center;
+ @apply inline-flex items-center;
  right: auto !important; /* Annule toute position absolute */
  top: auto !important; /* Annule toute position absolute */
 }
@@ -421,8 +419,7 @@ body.dark-mode .modern-header {
 /* Style du bouton de déconnexion dans la navigation */
 .nav-logout-btn {
   /* Copie exacte des styles de nav-item */
-  display: inline-flex;
-  align-items: center;
+  @apply inline-flex items-center;
   position: relative;
   color: inherit;
   font-weight: 500;
