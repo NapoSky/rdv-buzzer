@@ -10,6 +10,7 @@ import { useRoomMusic } from '../../../hooks/useRoomMusic';
 import { youtubeProviderId } from '../../../services/music/youtube';
 import YouTubePanel from '../YouTubePanel/YouTubePanel';
 import MusicMenu from '../MusicMenu/MusicMenu';
+import YouTubeControls from '../YouTubePanel/YouTubeControls';
 import { getSocket, createRoom, joinRoom, on, off, resetBuzzer, togglePause, kickPlayer, closeRoom, judgeResponse, adjustScore, forceShowTitle, forceShowArtist, forceHideTitle, forceHideArtist } from '../../../services/socket/socketService';
 import { ExclamationTriangleIcon, CheckIcon } from '@radix-ui/react-icons'; 
 
@@ -75,6 +76,7 @@ function AdminRoomView() {
   const youtubeActive = roomMusicProviderId(currentRoomOptions) === youtubeProviderId;
   const activeMusicId = youtubeActive ? youtubeProviderId : musicConnected ? provider.id : null;
   const [youtubeOpen, setYoutubeOpen] = useState(false);
+  const [youtubePlaying, setYoutubePlaying] = useState(false);
   const initializationAttempted = useRef(false);
   const joinedSocketId = useRef<string | undefined>(undefined);
   const joiningRoom = useRef(false);
@@ -1003,6 +1005,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
           <div className="d-flex justify-content-between align-items-center">
             <h3 className="mt-4">Liste des joueurs :</h3>
             <div className="d-flex align-items-center">
+              {youtubeActive && <YouTubeControls roomCode={roomCode} playing={youtubePlaying} disabled={!musicConnected} />}
               <MusicMenu
                 activeId={activeMusicId}
                 connected={musicConnected}
@@ -1193,6 +1196,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
           onForceHideArtist={handleForceHideArtist}
           onOpen={() => setYoutubeOpen(true)}
           onClose={() => setYoutubeOpen(false)}
+          onPlayingChange={setYoutubePlaying}
         />
       )}
 

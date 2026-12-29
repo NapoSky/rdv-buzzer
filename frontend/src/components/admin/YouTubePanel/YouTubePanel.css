@@ -4,6 +4,11 @@
   pointer-events: none;
 }
 
+/* Global button transitions would otherwise leave ghost buttons fading out. */
+.youtube-modal.closed * {
+  transition: none !important;
+}
+
 .youtube-modal .modal-body {
   display: flex;
   flex-direction: column;

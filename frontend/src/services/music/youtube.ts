@@ -45,6 +45,9 @@ export const youtubePlayback = {
   play: async () => activePlayer?.playVideo(),
 };
 
+export const previousYouTubeVideo = () => activePlayer?.previousVideo();
+export const nextYouTubeVideo = () => activePlayer?.nextVideo();
+
 export function parsePlaylistId(input: string) {
   const value = input.trim();
   let id = value;

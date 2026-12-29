@@ -6,6 +6,7 @@ import { loadYouTubeApi, parsePlaylistId, setActiveYouTubePlayer, type YouTubePl
 import type { Track } from '../../../types/game';
 
 const PLAYING = 1;
+const BUFFERING = 3;
 const MAX_SKIPPED_IN_A_ROW = 5;
 
 interface Saved {
@@ -46,11 +47,12 @@ interface Props {
   onForceHideArtist: () => void;
   onOpen: () => void;
   onClose: () => void;
+  onPlayingChange: (playing: boolean) => void;
 }
 
 const YouTubePanel = ({
   roomCode, track, open, active, buzzed, foundTitle, foundArtist,
-  onForceShowTitle, onForceShowArtist, onForceHideTitle, onForceHideArtist, onOpen, onClose,
+  onForceShowTitle, onForceShowArtist, onForceHideTitle, onForceHideArtist, onOpen, onClose, onPlayingChange,
 }: Props) => {
   const [input, setInput] = useState('');
   const [playlistId, setPlaylistId] = useState<string | null>(null);
@@ -111,6 +113,7 @@ const YouTubePanel = ({
             setActiveYouTubePlayer(instance);
           },
           onStateChange: ({ data }: { data: number }) => {
+            onPlayingChange(data === PLAYING || data === BUFFERING);
             if (data !== PLAYING) return;
             skipped = 0;
             void report();
@@ -133,6 +136,7 @@ const YouTubePanel = ({
       disposed = true;
       player.current = null;
       setActiveYouTubePlayer(null);
+      onPlayingChange(false);
       instance?.destroy();
       container.current?.replaceChildren();
     };
