@@ -67,11 +67,28 @@ Démarrer Redis avant le backend et renseigner `REDIS_URL` si nécessaire.
 
 ## Utilisation "out-of-the-box"
 ### Déploiement via Docker Compose
-Vous disposez d’un fichier `docker-compose.example.yml` à la racine du dépôt. Pour lancer l’application grâce à Docker Compose, placez-vous dans le répertoire racine, puis exécutez :
+Pour une nouvelle installation, créez un fichier Compose depuis la racine du dépôt.
+
 ```bash
 cp docker-compose.example.yml docker-compose.yml
-docker-compose up -d --build
+docker compose up -d --build
 ```
+
+Si vous reprenez un fichier Compose de la version JavaScript, conservez vos variables, arguments de build, volumes et ports. Mettez à jour le contexte et le chemin du Dockerfile des deux services comme ci-dessous. Cet exemple suppose que le fichier Compose se trouve à la racine du dépôt.
+
+```yaml
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+```
+
+Les deux Dockerfiles ont besoin du `pnpm-workspace.yaml` et du `pnpm-lock.yaml` communs. Docker résout leurs chemins `COPY` depuis le contexte de build. L’ancien contexte `./frontend` empêche donc la copie de `frontend/nginx/default.conf`.
 
 ## Architecture Globale
 1. **Frontend** gère l’interface utilisateur et communique avec le **Backend** via HTTP et WebSockets.  
