@@ -12,6 +12,8 @@ export interface MusicStatus {
 export interface MusicPlayback {
   id: string;
   name: string;
+  connectedIcon: string;
+  disconnectedIcon: string;
   connectionMessage: string;
   status: (roomCode: string) => Promise<MusicStatus>;
   pause: (roomCode: string) => Promise<unknown>;
@@ -20,8 +22,6 @@ export interface MusicPlayback {
 
 /** A provider with an account to connect, managed through MusicConnectionModal. */
 export interface MusicProvider extends MusicPlayback {
-  connectedIcon: string;
-  disconnectedIcon: string;
   iconClass: string;
   connect: (roomCode: string) => void;
   disconnect: (roomCode: string) => Promise<{ success?: boolean }>;

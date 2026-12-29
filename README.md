@@ -96,12 +96,12 @@ Les deux Dockerfiles ont besoin du `pnpm-workspace.yaml` et du `pnpm-lock.yaml` 
 
 ## Playlist YouTube
 
-En alternative à Spotify, l’administrateur peut jouer une playlist YouTube : bouton **▶ YouTube** dans la salle, adresse de la playlist, **Charger**, puis un toucher sur la vidéo pour démarrer. Aucun compte, clé d’API ni variable d’environnement n’est requis.
+En alternative à Spotify, l’administrateur peut jouer une playlist YouTube : bouton musique de la salle, **YouTube**, adresse de la playlist, **Charger**, puis un toucher sur la vidéo pour démarrer. Aucun compte, clé d’API ni variable d’environnement n’est requis.
 
 - Le navigateur de l’administrateur (PC ou tablette) joue le son. Les buzz le mettent en pause, les jugements relancent la lecture.
 - Le serveur récupère titres et nom de playlist via `https://www.youtube.com/oembed` : le conteneur backend doit avoir un accès HTTPS sortant.
 - Le titre et l’artiste sont déduits du titre de la vidéo (« Artiste - Titre »).
-- « Réduire » garde un lecteur de 200×200 à l’écran : YouTube [interdit la lecture par un lecteur non affiché](https://developers.google.com/youtube/terms/developer-policies).
+- Fermer le menu masque le lecteur sans couper la musique. Attention : les [règles YouTube](https://developers.google.com/youtube/terms/developer-policies) interdisent la lecture par un lecteur non affiché.
 - La playlist doit être publique ou non répertoriée. Les « Mix » ne sont pas pris en charge et le lecteur intégré se limite à 200 titres.
 
 ## Architecture Globale

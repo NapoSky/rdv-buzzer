@@ -1,3 +1,6 @@
+import youtubeConnectedIcon from '../../assets/icons/youtube-connected.svg';
+import youtubeDisconnectedIcon from '../../assets/icons/youtube-disconnected.svg';
+
 export const youtubeProviderId = 'youtube';
 export const youtubeStatusMessage = 'YOUTUBE_STATUS';
 
@@ -34,6 +37,8 @@ export function setActiveYouTubePlayer(player: YouTubePlayer | null) {
 export const youtubePlayback = {
   id: youtubeProviderId,
   name: 'YouTube',
+  connectedIcon: youtubeConnectedIcon,
+  disconnectedIcon: youtubeDisconnectedIcon,
   connectionMessage: youtubeStatusMessage,
   status: async () => ({ connected: !!activePlayer }),
   pause: async () => activePlayer?.pauseVideo(),

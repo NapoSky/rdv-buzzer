@@ -9,6 +9,7 @@ import { isConnectableProvider, musicProviders } from '../../../services/music/p
 import { useRoomMusic } from '../../../hooks/useRoomMusic';
 import { youtubeProviderId } from '../../../services/music/youtube';
 import YouTubePanel from '../YouTubePanel/YouTubePanel';
+import MusicMenu from '../MusicMenu/MusicMenu';
 import { getSocket, createRoom, joinRoom, on, off, resetBuzzer, togglePause, kickPlayer, closeRoom, judgeResponse, adjustScore, forceShowTitle, forceShowArtist, forceHideTitle, forceHideArtist } from '../../../services/socket/socketService';
 import { ExclamationTriangleIcon, CheckIcon } from '@radix-ui/react-icons'; 
 
@@ -69,9 +70,10 @@ function AdminRoomView() {
   const [isConnectedToRoom, setIsConnectedToRoom] = useState(false);
   const { provider, status, refreshStatus } = useRoomMusic(isConnectedToRoom ? roomCode : '', roomMusicProviderId(currentRoomOptions));
   const musicConnected = status.connected;
-  // Providers without an account (YouTube) have their own panel instead of the connection modal.
+  // Providers without an account (YouTube) have their own modal instead of the connection one.
   const connectableProvider = isConnectableProvider(provider) ? provider : undefined;
   const youtubeActive = roomMusicProviderId(currentRoomOptions) === youtubeProviderId;
+  const activeMusicId = youtubeActive ? youtubeProviderId : musicConnected ? provider.id : null;
   const [youtubeOpen, setYoutubeOpen] = useState(false);
   const initializationAttempted = useRef(false);
   const joinedSocketId = useRef<string | undefined>(undefined);
@@ -1001,33 +1003,16 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
           <div className="d-flex justify-content-between align-items-center">
             <h3 className="mt-4">Liste des joueurs :</h3>
             <div className="d-flex align-items-center">
-              {connectableProvider && <button
-                className="btn btn-link p-0 me-3 spotify-button"
+              <MusicMenu
+                activeId={activeMusicId}
+                connected={musicConnected}
                 disabled={!isConnectedToRoom}
-                onClick={() => {
-                  setShowMusicConnectionModal(true)
+                buzzed={!!buzzedPlayer}
+                onSelect={providerId => {
+                  if (providerId === youtubeProviderId) setYoutubeOpen(true);
+                  else setShowMusicConnectionModal(true);
                 }}
-                title={musicConnected ? `${connectableProvider.name} connecté` : `Connecter ${connectableProvider.name}`}
-                style={{ marginTop: '-2px', display: 'flex', cursor: 'pointer', zIndex: 101 }}
-              >
-                <img 
-                  src={musicConnected ? connectableProvider.connectedIcon : connectableProvider.disconnectedIcon}
-                  alt={`${connectableProvider.name} ${musicConnected ? 'Connecté' : 'Déconnecté'}`}
-                  style={{ pointerEvents: 'none' }}
-                />
-              </button>}
-              {!youtubeActive && !(connectableProvider && musicConnected) && (
-                <button
-                  type="button"
-                  className="btn btn-outline-danger me-3"
-                  disabled={!isConnectedToRoom}
-                  onClick={() => setYoutubeOpen(true)}
-                  title="Utiliser une playlist YouTube"
-                  aria-label="Utiliser une playlist YouTube"
-                >
-                  ▶ YouTube
-                </button>
-              )}
+              />
               
               <button className="btn btn-outline-secondary" onClick={handleSortByScore}>
                 {sortByScore ? (sortDescending ? '📊🔽' : '📊🔼') : '📊'}
@@ -1197,6 +1182,8 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
         <YouTubePanel
           roomCode={roomCode}
           track={currentTrackInfo}
+          open={youtubeOpen}
+          active={youtubeActive}
           buzzed={!!buzzedPlayer}
           foundTitle={foundTitle}
           foundArtist={foundArtist}
@@ -1204,6 +1191,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
           onForceShowArtist={handleForceShowArtist}
           onForceHideTitle={handleForceHideTitle}
           onForceHideArtist={handleForceHideArtist}
+          onOpen={() => setYoutubeOpen(true)}
           onClose={() => setYoutubeOpen(false)}
         />
       )}

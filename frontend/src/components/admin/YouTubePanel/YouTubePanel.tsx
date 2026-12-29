@@ -34,6 +34,9 @@ function ask(event: string, data: object) {
 interface Props {
   roomCode: string;
   track: Track | null;
+  open: boolean;
+  /** Whether the room currently plays from YouTube. */
+  active: boolean;
   buzzed: boolean;
   foundTitle: boolean;
   foundArtist: boolean;
@@ -41,21 +44,19 @@ interface Props {
   onForceShowArtist: () => void;
   onForceHideTitle: () => void;
   onForceHideArtist: () => void;
+  onOpen: () => void;
   onClose: () => void;
 }
 
 const YouTubePanel = ({
-  roomCode, track, buzzed, foundTitle, foundArtist,
-  onForceShowTitle, onForceShowArtist, onForceHideTitle, onForceHideArtist, onClose,
+  roomCode, track, open, active, buzzed, foundTitle, foundArtist,
+  onForceShowTitle, onForceShowArtist, onForceHideTitle, onForceHideArtist, onOpen, onClose,
 }: Props) => {
-  const [expanded, setExpanded] = useState(true);
   const [input, setInput] = useState('');
   const [playlistId, setPlaylistId] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const container = useRef<HTMLDivElement>(null);
   const player = useRef<YouTubePlayer | null>(null);
-  // Without a player there is nothing to shrink to.
-  const collapsed = !expanded && !!playlistId;
 
   const load = async (id: string) => {
     setMessage('');
@@ -68,8 +69,8 @@ const YouTubePanel = ({
   };
 
   useEffect(() => {
-    // In portrait the expanded panel would cover the judgment buttons.
-    if (buzzed && window.matchMedia('(max-width: 899px)').matches) setExpanded(false);
+    // The judgment modal must not be covered.
+    if (buzzed) onClose();
   }, [buzzed]);
 
   useEffect(() => {
@@ -118,7 +119,10 @@ const YouTubePanel = ({
             setMessage('Vidéo non lisible dans le lecteur intégré.');
             if (++skipped <= MAX_SKIPPED_IN_A_ROW) instance!.nextVideo();
           },
-          onAutoplayBlocked: () => setMessage('Touchez la vidéo pour lancer la lecture.'),
+          onAutoplayBlocked: () => {
+            setMessage('Touchez la vidéo pour lancer la lecture.');
+            onOpen();
+          },
         },
       });
     }).catch(error => {
@@ -151,64 +155,72 @@ const YouTubePanel = ({
   };
 
   return createPortal(
-    // The player stays mounted and visible when retracted: YouTube forbids playback from a hidden player.
+    // Closing only hides the modal: the player stays mounted so the music keeps playing.
     // Rendered in <body>: the admin container clips and repositions fixed descendants.
-    <aside className={`youtube-panel ${collapsed ? 'collapsed' : ''}`} aria-label="Lecteur YouTube">
-      <div className="youtube-panel-header">
-        <span>YouTube</span>
-        {playlistId ? (
-          <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setExpanded(!expanded)} aria-expanded={!collapsed}>
-            {collapsed ? 'Agrandir' : 'Réduire'}
-          </button>
-        ) : (
-          <button type="button" className="btn-close" aria-label="Fermer" onClick={stop}></button>
-        )}
-      </div>
+    <div
+      className={`modal show youtube-modal ${open ? '' : 'closed'}`}
+      role="dialog"
+      aria-label="Lecteur YouTube"
+      aria-hidden={!open}
+      onClick={event => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div className="modal-dialog modal-dialog-centered">
+        <div className="modal-content">
+          <div className="modal-header d-flex">
+            <h5 className="modal-title">YouTube</h5>
+            <button type="button" className="btn-close" aria-label="Fermer" onClick={onClose}></button>
+          </div>
 
-      <div ref={container} className={`youtube-player ${playlistId ? '' : 'empty'}`} />
+          <div className="modal-body">
+            <div ref={container} className={`youtube-player ${playlistId ? '' : 'empty'}`} />
 
-      {message && <div className="alert alert-warning youtube-message" role="status">{message}</div>}
+            {message && <div className="alert alert-warning youtube-message" role="status">{message}</div>}
 
-      {!collapsed && (
-        <div className="youtube-panel-body">
-          <form onSubmit={submit} className="d-flex gap-2">
-            <input
-              className="form-control form-control-sm"
-              value={input}
-              onChange={event => setInput(event.target.value)}
-              placeholder="Adresse de la playlist"
-              aria-label="Adresse de la playlist YouTube"
-            />
-            <button type="submit" className="btn btn-sm btn-success" disabled={!input.trim()}>Charger</button>
-          </form>
+            <form onSubmit={submit} className="d-flex gap-2">
+              <input
+                className="form-control form-control-sm"
+                value={input}
+                onChange={event => setInput(event.target.value)}
+                placeholder="Adresse de la playlist"
+                aria-label="Adresse de la playlist YouTube"
+              />
+              <button type="submit" className="btn btn-sm btn-success" disabled={!input.trim()}>Charger</button>
+            </form>
 
-          {playlistId && (
-            <>
-              {track?.playlistInfo && (
-                <div className="youtube-track">
-                  <strong>{track.artist} — {track.title}</strong>
-                  <small>{track.playlistInfo.name} · piste {track.playlistInfo.position} sur {track.playlistInfo.total}</small>
-                  {track.playlistInfo.total === 200 && <small className="text-muted">Le lecteur intégré se limite aux 200 premiers titres.</small>}
+            {playlistId && (
+              <>
+                {track?.playlistInfo && (
+                  <div className="youtube-track">
+                    <strong>{track.artist} — {track.title}</strong>
+                    <small>{track.playlistInfo.name} · piste {track.playlistInfo.position} sur {track.playlistInfo.total}</small>
+                    {track.playlistInfo.total === 200 && <small className="text-muted">Le lecteur intégré se limite aux 200 premiers titres.</small>}
+                  </div>
+                )}
+                <div className="youtube-actions">
+                  <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => player.current?.previousVideo()}>⏮ Précédente</button>
+                  <button type="button" className="btn btn-sm btn-primary" onClick={() => player.current?.nextVideo()}>Suivante ⏭</button>
                 </div>
-              )}
-              <div className="youtube-actions">
-                <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => player.current?.previousVideo()}>⏮ Précédente</button>
-                <button type="button" className="btn btn-sm btn-primary" onClick={() => player.current?.nextVideo()}>Suivante ⏭</button>
-              </div>
-              <div className="youtube-actions">
-                <button type="button" className="btn btn-sm btn-outline-warning" onClick={foundTitle ? onForceHideTitle : onForceShowTitle}>
-                  {foundTitle ? 'Masquer titre' : 'Afficher titre'}
-                </button>
-                <button type="button" className="btn btn-sm btn-outline-warning" onClick={foundArtist ? onForceHideArtist : onForceShowArtist}>
-                  {foundArtist ? 'Masquer artiste' : 'Afficher artiste'}
-                </button>
-                <button type="button" className="btn btn-sm btn-outline-danger ms-auto" onClick={stop}>Arrêter YouTube</button>
-              </div>
-            </>
-          )}
+                <div className="youtube-actions">
+                  <button type="button" className="btn btn-sm btn-outline-warning" onClick={foundTitle ? onForceHideTitle : onForceShowTitle}>
+                    {foundTitle ? 'Masquer titre' : 'Afficher titre'}
+                  </button>
+                  <button type="button" className="btn btn-sm btn-outline-warning" onClick={foundArtist ? onForceHideArtist : onForceShowArtist}>
+                    {foundArtist ? 'Masquer artiste' : 'Afficher artiste'}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className="modal-footer">
+            {(active || playlistId) && (
+              <button type="button" className="btn btn-outline-danger" onClick={stop}>Arrêter YouTube</button>
+            )}
+            <button type="button" className="btn btn-secondary ms-auto" onClick={onClose}>Fermer</button>
+          </div>
         </div>
-      )}
-    </aside>,
+      </div>
+    </div>,
     document.body,
   );
 };
