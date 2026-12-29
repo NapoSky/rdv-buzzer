@@ -41,20 +41,20 @@ function Vinyl({ spinning }: { spinning: boolean }) {
 type SpectatorMusicStageProps = {
   roomCode: string;
   track: Track;
-  /** Tout est trouvé, même si les cartes ne sont pas encore retournées. */
-  found: boolean;
+  /** Tout est trouvé et les paroles sont autorisées, même si les cartes ne sont pas encore retournées. */
+  lyricsWanted: boolean;
   artistRevealed: boolean;
   titleRevealed: boolean;
   spinning: boolean;
   waiting: boolean;
 };
 
-function SpectatorMusicStage({ roomCode, track, found, artistRevealed, titleRevealed, spinning, waiting }: SpectatorMusicStageProps) {
+function SpectatorMusicStage({ roomCode, track, lyricsWanted, artistRevealed, titleRevealed, spinning, waiting }: SpectatorMusicStageProps) {
   const [artworkFailed, setArtworkFailed] = useState(false);
   const { playlistInfo } = track;
   const showArtwork = artistRevealed && titleRevealed && track.artworkUrl && !artworkFailed;
   // Demandées dès que tout est trouvé, affichées une fois les cartes retournées
-  const lyrics = useRoomLyrics(roomCode, found);
+  const lyrics = useRoomLyrics(roomCode, lyricsWanted);
   const showLyrics = artistRevealed && titleRevealed && lyrics;
 
   return (

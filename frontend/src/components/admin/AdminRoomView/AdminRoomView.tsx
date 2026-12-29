@@ -1037,6 +1037,8 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
                   if (providerId === youtubeProviderId) setYoutubeOpen(true);
                   else setShowMusicConnectionModal(true);
                 }}
+                lyricsEnabled={currentRoomOptions.lyricsEnabled !== false}
+                onLyricsChange={enabled => getSocket().emit('set_lyrics_enabled', { roomCode, enabled })}
               />
               
               <button className="btn btn-outline-secondary" onClick={handleSortByScore}>

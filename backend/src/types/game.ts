@@ -7,6 +7,8 @@ export interface RoomOptions {
   saveRoom: boolean;
   spotifyEnabled: boolean;
   musicProvider?: string | null;
+  /** Absent : les paroles sont affichées. */
+  lyricsEnabled?: boolean;
 }
 
 export interface Player {

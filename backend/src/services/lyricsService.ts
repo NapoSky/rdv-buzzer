@@ -112,11 +112,12 @@ const nothing = { lyrics: null, playback: null };
 export async function roomLyrics(roomCode: string) {
   const room = roomModule.Room.get(roomCode);
   const track = room?.currentTrack;
-  if (!room?.trackIsFullyFound || !track?.artist || !track.title || !roomMusicProviderId(room.options)) return nothing;
+  const allowed = () => room.trackIsFullyFound && room.options.lyricsEnabled !== false;
+  if (!room || !allowed() || !track?.artist || !track.title || !roomMusicProviderId(room.options)) return nothing;
 
   const records = await candidates(track.artist, cleanTitle(track.title));
-  // Le morceau ou la révélation ont pu changer pendant la recherche
-  if (room.currentTrack !== track || !room.trackIsFullyFound) return nothing;
+  // Le morceau, la révélation ou le réglage ont pu changer pendant la recherche
+  if (room.currentTrack !== track || !allowed()) return nothing;
 
   const playback = currentPlayback(room);
   return { lyrics: selectLyrics(records, playback?.durationMs), playback };

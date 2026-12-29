@@ -24,6 +24,9 @@ function attachEvents(socket, io) {
   // Mise en pause ou reprise de la partie
   socket.on('pause_game', (data) => handlePauseGame(socket, io, data));
   
+  // Paroles de la vue spectateur
+  socket.on('set_lyrics_enabled', (data) => handleSetLyricsEnabled(socket, io, data));
+  
   // Fermeture d'une salle
   socket.on('close_room', (data, callback) => handleCloseRoom(socket, io, data, callback));
   
@@ -298,6 +301,17 @@ function handlePauseGame(socket, io, data) {
   } catch (error) {
     logger.error('ROOM', 'Erreur lors de la mise en pause/reprise', error);
   }
+}
+
+function handleSetLyricsEnabled(socket, io, data) {
+  const room = Room.get(data?.roomCode);
+  if (!room || room.adminId !== socket.id || typeof data.enabled !== 'boolean') return;
+
+  room.options.lyricsEnabled = data.enabled;
+  io.to(data.roomCode).emit('room_options_updated', room.options);
+  Room.persistToRedis(data.roomCode).catch(error => {
+    logger.error('ROOM', 'Erreur de persistence Redis', error);
+  });
 }
 
 /**

@@ -38,6 +38,14 @@ test('gives nothing away until the track is fully found', async () => {
   });
 });
 
+test('gives nothing once the admin has turned lyrics off', async () => {
+  const fetch = playing('Ma Chanson', [record(200)]);
+  Room.updateTrackFoundStatus(roomCode, true, true);
+  Room.get(roomCode).options.lyricsEnabled = false;
+  await expect(roomLyrics(roomCode)).resolves.toEqual({ lyrics: null, playback: null });
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 test('ignores another song returned by the search', async () => {
   playing('Autre titre', [record(200)]);
   Room.updateTrackFoundStatus(roomCode, true, true);
