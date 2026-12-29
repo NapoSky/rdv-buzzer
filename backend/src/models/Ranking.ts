@@ -146,7 +146,7 @@ class Ranking {
         }
       }
       return acc;
-    }, {});
+    }, Object.create(null));
 
     const aggregatedRanking = Object.values(aggregated);
     aggregatedRanking.sort((a, b) => b.score - a.score);

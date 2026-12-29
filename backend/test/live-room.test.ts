@@ -453,3 +453,23 @@ test('filters rankings by year and by month with single query values', async () 
     load.mockRestore();
   }
 });
+
+test('keeps room codes, player ids and pseudos sent by clients away from Object.prototype', async () => {
+  const admin = openClient();
+  const attacker = openClient();
+  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', { saveRoom: false });
+  await admin.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Admin', isAdmin: true });
+
+  await expect(attacker.timeout(3_000).emitWithAck('join_room', { roomCode: '__proto__', pseudo: 'x', isAdmin: true }))
+    .resolves.toEqual({ closed: true });
+  admin.emit('adjust_score', { roomCode, playerId: '__proto__', adjustment: 5 });
+  await admin.timeout(3_000).emitWithAck('time_sync', Date.now());
+
+  const ranking = jest.requireActual<typeof import('../src/models/Ranking')>('../src/models/Ranking');
+  const entry = { pseudo: '__proto__', score: 3, isAdmin: false, timestamp: '03-02-25' };
+  await expect(ranking.getAggregated([entry, entry])).resolves.toEqual([{ pseudo: '__proto__', score: 6 }]);
+
+  expect(Object.keys(Object.prototype)).toEqual([]);
+  await admin.timeout(3_000).emitWithAck('close_room', { roomCode });
+});
+

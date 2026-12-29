@@ -2,7 +2,8 @@ import { roomMusicProviderId } from '../types/music';
 import type { Player, RoomOptions, RoomState, SavedRoom, Track } from '../types/game';
 
 // Structure en mémoire pour les salles
-const rooms: Record<string, RoomState> = {};
+// Sans prototype : les codes de salle et ids de joueur viennent des clients ("__proto__", "constructor"...)
+const rooms: Record<string, RoomState> = Object.create(null);
 
 // Options par défaut pour une salle
 const defaultRoomOptions: RoomOptions = {
@@ -31,7 +32,7 @@ class Room {
     rooms[roomCode] = {
       code: roomCode, // ✅ AJOUT : Stocker le code dans l'objet room
       adminId,
-      players: {}, // { socketId: { pseudo, score, isAdmin, disconnected, buzzed } }
+      players: Object.create(null), // { socketId: { pseudo, score, isAdmin, disconnected, buzzed } }
       paused: false,
       firstBuzz: null, // Utiliser firstBuzz comme vu dans buzzHandlers.js
       lastBuzz: null,
@@ -323,7 +324,7 @@ class Room {
     rooms[roomCode] = {
       code: data.code,
       adminId: null, // Sera réattribué lors de la reconnexion
-      players: {}, // Sera reconstruit lors des reconnexions
+      players: Object.create(null), // Sera reconstruit lors des reconnexions
       paused: data.paused || true,
       firstBuzz: null,
       lastBuzz: null,
