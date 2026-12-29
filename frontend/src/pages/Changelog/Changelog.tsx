@@ -26,10 +26,6 @@ function Changelog() {
         },
         {
           type: "feature",
-          text: "Admin : Le lecteur YouTube se fait oublier : une fois sa fenêtre fermée, la musique continue et se pilote depuis la salle."
-        },
-        {
-          type: "feature",
           text: "Admin : Les boutons piste précédente, lecture/pause et piste suivante accompagnent YouTube comme Spotify."
         },
         {
