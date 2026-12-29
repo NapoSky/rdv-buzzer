@@ -1029,6 +1029,8 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
                 />
               )}
               <MusicMenu
+                roomCode={roomCode}
+                trackId={currentTrackInfo?.id}
                 activeId={activeMusicId}
                 connected={musicConnected}
                 disabled={!isConnectedToRoom}

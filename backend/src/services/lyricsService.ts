@@ -187,3 +187,16 @@ export async function roomLyrics(roomCode: string) {
   const playback = currentPlayback(room);
   return { lyrics: selectLyrics(records, playback?.durationMs), playback };
 }
+
+/** Pour l'admin, qui connaît déjà la réponse : le niveau de détail disponible, jamais le texte. */
+export async function lyricsDetail(roomCode: string): Promise<'words' | 'lines' | 'plain' | 'none' | null> {
+  const room = roomModule.Room.get(roomCode);
+  const track = room?.currentTrack;
+  if (!track?.artist || !track.title || !roomMusicProviderId(room.options)) return null;
+
+  const records = await candidates(track.artist, cleanTitle(track.title));
+  const lyrics = selectLyrics(records, currentPlayback(room)?.durationMs);
+  if (!lyrics) return 'none';
+  if (!lyrics.synced) return 'plain';
+  return lyrics.lines.some(line => line.words?.length) ? 'words' : 'lines';
+}

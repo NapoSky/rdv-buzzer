@@ -8,6 +8,7 @@ import roomService = require('../../services/roomService'); // Assurez-vous que 
 import type { RoomOptions } from '../../types/game';
 import { getRoomMusicProvider, musicProviders } from '../../services/musicProviders';
 import analyticsService = require('../../services/analyticsService');
+import { lyricsDetail } from '../../services/lyricsService';
 
 /**
  * Attache les événements de salle au socket
@@ -26,6 +27,7 @@ function attachEvents(socket, io) {
   
   // Paroles de la vue spectateur
   socket.on('set_lyrics_enabled', (data) => handleSetLyricsEnabled(socket, io, data));
+  socket.on('lyrics_detail', (data, callback) => handleLyricsDetail(socket, data, callback));
   
   // Fermeture d'une salle
   socket.on('close_room', (data, callback) => handleCloseRoom(socket, io, data, callback));
@@ -300,6 +302,18 @@ function handlePauseGame(socket, io, data) {
     });
   } catch (error) {
     logger.error('ROOM', 'Erreur lors de la mise en pause/reprise', error);
+  }
+}
+
+async function handleLyricsDetail(socket, data, callback) {
+  if (typeof callback !== 'function') return;
+  const room = Room.get(data?.roomCode);
+  if (!room || room.adminId !== socket.id) return callback(null);
+  try {
+    callback(await lyricsDetail(data.roomCode));
+  } catch {
+    // Déjà journalisé par le service
+    callback(null);
   }
 }
 

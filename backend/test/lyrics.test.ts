@@ -1,6 +1,6 @@
 import roomModule = require('../src/models/Room');
 import logger = require('../src/utils/logger');
-import { cleanTitle, roomLyrics, selectLyrics } from '../src/services/lyricsService';
+import { cleanTitle, lyricsDetail, roomLyrics, selectLyrics } from '../src/services/lyricsService';
 
 const { Room, defaultRoomOptions } = roomModule;
 const roomCode = 'LYRICS';
@@ -44,6 +44,11 @@ test('gives nothing once the admin has turned lyrics off', async () => {
   Room.get(roomCode).options.lyricsEnabled = false;
   await expect(roomLyrics(roomCode)).resolves.toEqual({ lyrics: null, playback: null });
   expect(fetch).not.toHaveBeenCalled();
+});
+
+test('tells the admin how detailed the lyrics are, even before the reveal', async () => {
+  playing('Ma Chanson', [record(200)]);
+  await expect(lyricsDetail(roomCode)).resolves.toBe('lines');
 });
 
 test('ignores another song returned by the search', async () => {
