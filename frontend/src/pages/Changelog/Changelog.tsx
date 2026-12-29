@@ -11,6 +11,46 @@ function Changelog() {
   // Données du changelog - vous pouvez les externaliser dans un fichier JSON plus tard
   const changelogEntries = [
     {
+      version: "2.5.0",
+      date: "2026-12-29",
+      type: "minor",
+      title: "Migration TypeScript et stabilité des parties",
+      changes: [
+        {
+          type: "improvement",
+          text: "Le frontend et le backend passent à TypeScript 7 avec des dépendances mises à jour"
+        },
+        {
+          type: "improvement",
+          text: "Les styles de mise en page des vues admin, joueur et spectateur sont réalignés avec Tailwind CSS"
+        },
+        {
+          type: "improvement",
+          text: "Installation avec pnpm 12 et un lockfile partagé. Les deux images Docker se construisent depuis la racine du dépôt"
+        },
+        {
+          type: "improvement",
+          text: "Les tests Jest avec SWC couvrent la synchronisation du buzzer, les états des salles et la sauvegarde des scores"
+        },
+        {
+          type: "improvement",
+          text: "Les trois vues utilisent une interface musicale commune. Spotify passe par un adaptateur qui facilite l’ajout d’autres fournisseurs"
+        },
+        {
+          type: "fix",
+          text: "Les admins, joueurs et spectateurs rejoignent automatiquement la salle après une coupure. Le score et l’état de pause sont restaurés"
+        },
+        {
+          type: "fix",
+          text: "Les scores sont conservés lorsque plusieurs salles se ferment en même temps"
+        },
+        {
+          type: "fix",
+          text: "Le classement renvoie une erreur explicite quand un filtre d’année ou de mois est répété"
+        }
+      ]
+    },
+    {
       version: "2.4.0",
       date: "2026-01-24",
       type: "minor",
