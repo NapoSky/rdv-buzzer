@@ -26,6 +26,10 @@ function Changelog() {
         },
         {
           type: "improvement",
+          text: "L’application repose désormais sur une base logicielle modernisée pour faciliter les mises à jour et l’ajout de nouvelles fonctionnalités."
+        },
+        {
+          type: "improvement",
           text: "La gestion de la musique a été revue pour préparer l’arrivée d’autres services aux côtés de Spotify."
         }
       ]
