@@ -54,7 +54,7 @@ function Changelog() {
         },
         {
           type: "improvement",
-          text: "Général : L’application repose désormais sur une base logicielle modernisée pour faciliter les mises à jour et l’ajout de nouvelles fonctionnalités."
+          text: "Général : L’application repose désormais sur une base logicielle modernisée pour faciliter les mises à jour et l’ajout de nouvelles fonctionnalités (TypeScript 7)."
         },
         {
           type: "improvement",
