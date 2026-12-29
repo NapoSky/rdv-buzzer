@@ -18,23 +18,23 @@ function Changelog() {
       changes: [
         {
           type: "feature",
-          text: "YouTube : L’admin peut animer une partie avec une playlist YouTube, sans compte obligatoire. La musique se met en pause au buzz et reprend après le jugement."
+          text: "Admin : Animation d’une partie avec une playlist YouTube, sans compte obligatoire. La musique se met en pause au buzz et reprend après le jugement."
         },
         {
           type: "feature",
-          text: "Commandes : Piste précédente, lecture/pause et piste suivante sont disponibles directement dans la salle admin, avec Spotify comme avec YouTube."
+          text: "Admin : Boutons piste précédente, lecture/pause et piste suivante directement dans la salle, avec Spotify comme avec YouTube."
         },
         {
           type: "improvement",
-          text: "Musique : Un seul bouton regroupe désormais Spotify et YouTube dans une bulle."
+          text: "Admin : Un seul bouton musique regroupe désormais Spotify et YouTube dans une bulle."
         },
         {
           type: "improvement",
-          text: "Tablette : Les fenêtres Spotify et YouTube tiennent à l’écran sans défilement et se ferment d’elles-mêmes au buzz."
+          text: "Admin : Les fenêtres Spotify et YouTube tiennent sur l’écran d’une tablette sans défilement et se ferment d’elles-mêmes au buzz."
         },
         {
           type: "fix",
-          text: "Buzz : Recharger la page admin pendant une pénalité ne rouvre plus la fenêtre de buzz d’un joueur déjà jugé."
+          text: "Admin : Recharger la page pendant une pénalité ne rouvre plus la fenêtre de buzz d’un joueur déjà jugé."
         }
       ]
     },
