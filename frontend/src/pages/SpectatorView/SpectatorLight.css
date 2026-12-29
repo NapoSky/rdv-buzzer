@@ -23,6 +23,12 @@
 }
 
 /* Foncés pour rester lisibles au projecteur */
+.spectator-view:not(.dark-mode) .game-status.spectator-paused {
+  background: #ffe9a8;
+  border-color: #d39e00;
+  color: #6f4e00;
+}
+
 .spectator-view:not(.dark-mode) .promo-line.session strong {
   color: #a14a00;
 }
