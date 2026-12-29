@@ -18,19 +18,19 @@ function Changelog() {
       changes: [
         {
           type: "fix",
-          text: "Après une coupure, les joueurs, les admins et les spectateurs retrouvent automatiquement leur salle, avec les scores et l’état de pause."
+          text: "Reconnexion — Après une coupure, les joueurs, les admins et les spectateurs retrouvent automatiquement leur salle, avec les scores et l’état de pause."
         },
         {
           type: "fix",
-          text: "Le classement enregistre les scores de chaque salle quand plusieurs salles ferment en même temps."
+          text: "Classement — Les scores de chaque salle sont enregistrés quand plusieurs salles ferment en même temps."
         },
         {
           type: "improvement",
-          text: "L’application repose désormais sur une base logicielle modernisée pour faciliter les mises à jour et l’ajout de nouvelles fonctionnalités."
+          text: "Technique — L’application repose désormais sur une base logicielle modernisée pour faciliter les mises à jour et l’ajout de nouvelles fonctionnalités."
         },
         {
           type: "improvement",
-          text: "La gestion de la musique a été revue pour préparer l’arrivée d’autres services aux côtés de Spotify."
+          text: "Musique — La gestion de la musique a été revue pour préparer l’arrivée d’autres services aux côtés de Spotify."
         }
       ]
     },
