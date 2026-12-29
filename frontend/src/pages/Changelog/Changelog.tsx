@@ -14,23 +14,31 @@ function Changelog() {
       version: "2.6.0",
       date: "2026-12-29",
       type: "minor",
-      title: "Playlists YouTube et commandes musicales pour l’admin",
+      title: "Nouvelle intégration : YouTube",
       changes: [
         {
           type: "feature",
-          text: "Admin : Animation d’une partie avec une playlist YouTube, sans compte obligatoire. La musique se met en pause au buzz et reprend après le jugement."
+          text: "Admin : YouTube rejoint Spotify. Il suffit de coller l’adresse d’une playlist pour lancer un blindtest, sans compte obligatoire (playlist publique ou non répertoriée, 200 titres maximum)."
         },
         {
           type: "feature",
-          text: "Admin : Boutons piste précédente, lecture/pause et piste suivante directement dans la salle, avec Spotify comme avec YouTube."
+          text: "Admin : Une partie YouTube se joue comme avec Spotify : pause automatique au buzz, reprise après le jugement, numéro de piste et révélation du titre et de l’artiste chez les joueurs."
+        },
+        {
+          type: "feature",
+          text: "Admin : Le lecteur YouTube se fait oublier : une fois sa fenêtre fermée, la musique continue et se pilote depuis la salle."
+        },
+        {
+          type: "feature",
+          text: "Admin : Les boutons piste précédente, lecture/pause et piste suivante accompagnent YouTube comme Spotify."
         },
         {
           type: "improvement",
-          text: "Admin : Un seul bouton musique regroupe désormais Spotify et YouTube dans une bulle."
+          text: "Admin : Un bouton musique unique permet de choisir entre Spotify et YouTube."
         },
         {
           type: "improvement",
-          text: "Admin : Les fenêtres Spotify et YouTube tiennent sur l’écran d’une tablette sans défilement et se ferment d’elles-mêmes au buzz."
+          text: "Admin : Les fenêtres musicales tiennent sur l’écran d’une tablette sans défilement et se ferment d’elles-mêmes au buzz."
         },
         {
           type: "fix",
