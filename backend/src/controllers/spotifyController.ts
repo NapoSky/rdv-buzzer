@@ -207,6 +207,20 @@ async function resumePlayback(req, res) {
   }
 }
 
+async function skipTrack(req, res, skip: typeof spotifyService.skipToNext) {
+  if (!verifyRoomAndSpotify(req, res)) return;
+
+  try {
+    res.json(await skip(req.params.roomCode));
+  } catch (error) {
+    logger.error('SPOTIFY', 'Erreur lors du changement de piste', error);
+    res.status(500).json({ error: 'Erreur lors du changement de piste', message: error.message });
+  }
+}
+
+const skipToNext = (req, res) => skipTrack(req, res, spotifyService.skipToNext);
+const skipToPrevious = (req, res) => skipTrack(req, res, spotifyService.skipToPrevious);
+
 // Exporter toutes les fonctions du contrôleur
 export = {
   getAuthUrl,
@@ -215,7 +229,9 @@ export = {
   disconnectSpotify,
   getDevices,
   pausePlayback,
-  resumePlayback
+  resumePlayback,
+  skipToNext,
+  skipToPrevious
 };
 
 /**

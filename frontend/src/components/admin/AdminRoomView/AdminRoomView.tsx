@@ -10,7 +10,8 @@ import { useRoomMusic } from '../../../hooks/useRoomMusic';
 import { youtubeProviderId } from '../../../services/music/youtube';
 import YouTubePanel from '../YouTubePanel/YouTubePanel';
 import MusicMenu from '../MusicMenu/MusicMenu';
-import YouTubeControls from '../YouTubePanel/YouTubeControls';
+import MusicControls from '../MusicControls/MusicControls';
+import { useNotification } from '../../../contexts/NotificationContext';
 import { getSocket, createRoom, joinRoom, on, off, resetBuzzer, togglePause, kickPlayer, closeRoom, judgeResponse, adjustScore, forceShowTitle, forceShowArtist, forceHideTitle, forceHideArtist } from '../../../services/socket/socketService';
 import { ExclamationTriangleIcon, CheckIcon } from '@radix-ui/react-icons'; 
 
@@ -80,7 +81,18 @@ function AdminRoomView() {
   const youtubeActive = roomMusicProviderId(currentRoomOptions) === youtubeProviderId;
   const activeMusicId = youtubeActive ? youtubeProviderId : musicConnected ? provider.id : null;
   const [youtubeOpen, setYoutubeOpen] = useState(false);
-  const [youtubePlaying, setYoutubePlaying] = useState(false);
+  const [musicPlaying, setMusicPlaying] = useState(false);
+  const { error: notifyError } = useNotification();
+
+  const runMusicCommand = async (command: (roomCode: string) => Promise<unknown>, playingAfter?: boolean) => {
+    const result = await command(roomCode) as { success?: boolean; message?: string; error?: string } | undefined;
+    if (result?.success === false) {
+      notifyError(result.message || result.error || 'Commande musicale refusée');
+    } else if (!youtubeActive && playingAfter !== undefined) {
+      // The YouTube player reports its own state; Spotify is only polled.
+      setMusicPlaying(playingAfter);
+    }
+  };
   const initializationAttempted = useRef(false);
   const joinedSocketId = useRef<string | undefined>(undefined);
   const joiningRoom = useRef(false);
@@ -454,6 +466,10 @@ function AdminRoomView() {
     }
   });
 
+  const onSpotifyStatus = useEffectEvent((data: { action: string }) => {
+    if (!youtubeActive) setMusicPlaying(data.action === 'playing');
+  });
+
   // Configuration des écouteurs d'événements
   useEffect(() => {
     console.log("[AdminRoomView] Configuration des event listeners...");
@@ -467,6 +483,7 @@ function AdminRoomView() {
     on('connect', onConnect);
     on('player_kicked', onPlayerKicked);
     on('room_options_updated', onRoomOptionsUpdated);
+    on('spotify_status', onSpotifyStatus);
     const stopTrackChanges = subscribeToTrackChanges(getSocket(), onMusicTrackChanged);
     on('judge_answer', onJudgeAnswerUpdate);
     on('next_question', onNextQuestion);
@@ -481,6 +498,7 @@ function AdminRoomView() {
       off('connect', onConnect);
       off('player_kicked', onPlayerKicked);
       off('room_options_updated', onRoomOptionsUpdated); 
+      off('spotify_status', onSpotifyStatus);
       stopTrackChanges();
       off('judge_answer', onJudgeAnswerUpdate);
       off('next_question', onNextQuestion);
@@ -1010,7 +1028,15 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
           <div className="d-flex justify-content-between align-items-center">
             <h3 className="mt-4">Liste des joueurs :</h3>
             <div className="d-flex align-items-center">
-              {youtubeActive && <YouTubeControls roomCode={roomCode} playing={youtubePlaying} disabled={!musicConnected} />}
+              {activeMusicId && (
+                <MusicControls
+                  playing={musicPlaying}
+                  disabled={!musicConnected}
+                  onPrevious={() => void runMusicCommand(provider.previous)}
+                  onToggle={() => void runMusicCommand(musicPlaying ? provider.pause : provider.play, !musicPlaying)}
+                  onNext={() => void runMusicCommand(provider.next)}
+                />
+              )}
               <MusicMenu
                 activeId={activeMusicId}
                 connected={musicConnected}
@@ -1201,7 +1227,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
           onForceHideArtist={handleForceHideArtist}
           onOpen={() => setYoutubeOpen(true)}
           onClose={() => setYoutubeOpen(false)}
-          onPlayingChange={setYoutubePlaying}
+          onPlayingChange={setMusicPlaying}
         />
       )}
 

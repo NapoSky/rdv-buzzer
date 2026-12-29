@@ -1,6 +1,6 @@
 import spotifyConnectedIcon from '../../assets/icons/spotify-connected.svg';
 import spotifyDisconnectedIcon from '../../assets/icons/spotify-disconnected.svg';
-import { authenticateSpotify, disconnectSpotify, isSpotifyAuthenticated, pausePlayback, resumePlayback } from '../api/spotifyService';
+import { authenticateSpotify, disconnectSpotify, isSpotifyAuthenticated, pausePlayback, resumePlayback, skipToNext, skipToPrevious } from '../api/spotifyService';
 import { youtubePlayback } from './youtube';
 
 export interface MusicStatus {
@@ -18,6 +18,8 @@ export interface MusicPlayback {
   status: (roomCode: string) => Promise<MusicStatus>;
   pause: (roomCode: string) => Promise<unknown>;
   play: (roomCode: string) => Promise<unknown>;
+  previous: (roomCode: string) => Promise<unknown>;
+  next: (roomCode: string) => Promise<unknown>;
 }
 
 /** A provider with an account to connect, managed through MusicConnectionModal. */
@@ -42,6 +44,8 @@ const spotify: MusicProvider = {
   disconnect: disconnectSpotify,
   pause: pausePlayback,
   play: resumePlayback,
+  previous: skipToPrevious,
+  next: skipToNext,
 };
 
 export const musicProviders = new Map<string, MusicPlayback | MusicProvider>([

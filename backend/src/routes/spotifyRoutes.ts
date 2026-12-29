@@ -16,5 +16,7 @@ router.post('/disconnect/:roomCode', verifyAdminAuth, spotifyController.disconne
 router.get('/devices/:roomCode', verifyAdminAuth, spotifyController.getDevices);
 router.post('/pause/:roomCode', verifyAdminAuth, spotifyController.pausePlayback);
 router.post('/play/:roomCode', verifyAdminAuth, spotifyController.resumePlayback);
+router.post('/next/:roomCode', verifyAdminAuth, spotifyController.skipToNext);
+router.post('/previous/:roomCode', verifyAdminAuth, spotifyController.skipToPrevious);
 
 export = router;

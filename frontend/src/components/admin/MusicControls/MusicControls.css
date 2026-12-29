@@ -1,10 +1,10 @@
-.youtube-controls {
+.music-controls {
   display: flex;
   gap: 4px;
   margin-right: 8px;
 }
 
-.youtube-controls button {
+.music-controls button {
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -21,21 +21,21 @@
   touch-action: manipulation;
 }
 
-.youtube-controls button.toggle {
+.music-controls button.toggle {
   background: #007bff;
   color: #fff;
 }
 
-.youtube-controls button:active:not(:disabled) {
+.music-controls button:active:not(:disabled) {
   transform: scale(0.92);
 }
 
-.youtube-controls button:disabled {
+.music-controls button:disabled {
   cursor: not-allowed;
   opacity: 0.4;
 }
 
-.youtube-controls svg {
+.music-controls svg {
   width: 20px;
   height: 20px;
 }

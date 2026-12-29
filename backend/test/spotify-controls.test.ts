@@ -1,0 +1,52 @@
+import roomModule = require('../src/models/Room');
+import logger = require('../src/utils/logger');
+import spotifyConfig = require('../src/config/spotify');
+import spotify = require('../src/services/spotifyService');
+import sockets = require('../src/socket');
+
+const { Room, defaultRoomOptions } = roomModule;
+const roomCode = 'SPTEST';
+const api = {
+  setAccessToken: () => {},
+  setRefreshToken: () => {},
+  getMe: jest.fn(async () => ({ body: { id: 'owner' } })),
+  skipToNext: jest.fn(async () => {}),
+  skipToPrevious: jest.fn(async () => {}),
+  getMyCurrentPlaybackState: jest.fn(async () => ({
+    body: { is_playing: true, currently_playing_type: 'track', item: { id: 't1', name: 'N', artists: [], album: { images: [] } } },
+  })),
+};
+
+beforeEach(async () => {
+  jest.spyOn(logger, 'info').mockImplementation(() => {});
+  jest.spyOn(logger, 'error').mockImplementation(() => {});
+  jest.spyOn(spotifyConfig, 'createApi').mockReturnValue(api as never);
+  Room.create(roomCode, 'admin', { ...defaultRoomOptions, musicProvider: 'spotify' });
+  await spotify.storeTokenForRoom(roomCode, { accessToken: 'a', refreshToken: 'r' });
+});
+
+afterEach(() => {
+  spotify.removeTokenForRoom(roomCode);
+  jest.restoreAllMocks();
+});
+
+test('skips both ways and reports a missing device', async () => {
+  await expect(spotify.skipToNext(roomCode)).resolves.toEqual({ success: true });
+  await expect(spotify.skipToPrevious(roomCode)).resolves.toEqual({ success: true });
+  expect(api.skipToNext).toHaveBeenCalledTimes(1);
+  expect(api.skipToPrevious).toHaveBeenCalledTimes(1);
+
+  api.skipToNext.mockRejectedValueOnce({ statusCode: 404 });
+  await expect(spotify.skipToNext(roomCode)).resolves.toMatchObject({ success: false, error: 'NO_ACTIVE_DEVICE' });
+});
+
+test('sends the playback state to the admin only', async () => {
+  const sent: unknown[][] = [];
+  jest.spyOn(sockets, 'getIO').mockReturnValue({
+    to: (target: string) => ({ emit: (event: string, data: unknown) => sent.push([target, event, data]) }),
+  } as never);
+
+  await spotify.checkAndNotifyTrackChange(roomCode);
+
+  expect(sent.filter(([, event]) => event === 'spotify_status')).toEqual([['admin', 'spotify_status', { action: 'playing' }]]);
+});
