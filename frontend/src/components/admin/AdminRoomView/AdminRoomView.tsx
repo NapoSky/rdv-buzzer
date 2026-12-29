@@ -5,8 +5,10 @@ import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { ThemeContext } from '../../../contexts/ThemeContext';
 import './AdminRoomView.css';
 import { roomMusicProviderId, subscribeToTrackChanges } from '../../../services/music/roomMusic';
-import { musicProviders } from '../../../services/music/providers';
+import { isConnectableProvider, musicProviders } from '../../../services/music/providers';
 import { useRoomMusic } from '../../../hooks/useRoomMusic';
+import { youtubeProviderId } from '../../../services/music/youtube';
+import YouTubePanel from '../YouTubePanel/YouTubePanel';
 import { getSocket, createRoom, joinRoom, on, off, resetBuzzer, togglePause, kickPlayer, closeRoom, judgeResponse, adjustScore, forceShowTitle, forceShowArtist, forceHideTitle, forceHideArtist } from '../../../services/socket/socketService';
 import { ExclamationTriangleIcon, CheckIcon } from '@radix-ui/react-icons'; 
 
@@ -67,6 +69,10 @@ function AdminRoomView() {
   const [isConnectedToRoom, setIsConnectedToRoom] = useState(false);
   const { provider, status, refreshStatus } = useRoomMusic(isConnectedToRoom ? roomCode : '', roomMusicProviderId(currentRoomOptions));
   const musicConnected = status.connected;
+  // Providers without an account (YouTube) have their own panel instead of the connection modal.
+  const connectableProvider = isConnectableProvider(provider) ? provider : undefined;
+  const youtubeActive = roomMusicProviderId(currentRoomOptions) === youtubeProviderId;
+  const [youtubeOpen, setYoutubeOpen] = useState(false);
   const initializationAttempted = useRef(false);
   const joinedSocketId = useRef<string | undefined>(undefined);
   const joiningRoom = useRef(false);
@@ -132,6 +138,7 @@ function AdminRoomView() {
         setIsConnectedToRoom(true);
         setPaused(joinResponse.paused);
         if (joinResponse.players) setPlayers(joinResponse.players);
+        setCurrentTrackInfo(joinResponse.currentTrack || null);
         if (reconnecting) {
           clearTimeout(clearBuzzTimeoutRef.current);
           forceModalRef.current = null;
@@ -141,7 +148,6 @@ function AdminRoomView() {
           setBuzzedPlayer(null);
           setFoundArtist(!!joinResponse.artistFound);
           setFoundTitle(!!joinResponse.titleFound);
-          setCurrentTrackInfo(joinResponse.currentTrack || null);
         }
 // !! IMPORTANT !! : Le backend devrait renvoyer les options de la salle
         // lors du join pour les récupérer en cas de reconnexion ou accès direct.
@@ -654,14 +660,14 @@ function AdminRoomView() {
   }, [isConnectedToRoom]); // Ne dépend que de la valeur de 'isConnectedToRoom'
 
   const handleConnectMusic = () => {
-    if (!isConnectedToRoom || !provider) return;
-    provider.connect(roomCode);
-    setCurrentRoomOptions(prev => ({ ...prev, musicProvider: provider.id }));
+    if (!isConnectedToRoom || !connectableProvider) return;
+    connectableProvider.connect(roomCode);
+    setCurrentRoomOptions(prev => ({ ...prev, musicProvider: connectableProvider.id }));
   };
 
   const handleDisconnectMusic = async () => {
     try {
-      const result = await provider?.disconnect(roomCode);
+      const result = await connectableProvider?.disconnect(roomCode);
       if (result?.success) {
         await refreshStatus();
         
@@ -995,21 +1001,33 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
           <div className="d-flex justify-content-between align-items-center">
             <h3 className="mt-4">Liste des joueurs :</h3>
             <div className="d-flex align-items-center">
-              {provider && <button
+              {connectableProvider && <button
                 className="btn btn-link p-0 me-3 spotify-button"
                 disabled={!isConnectedToRoom}
                 onClick={() => {
                   setShowMusicConnectionModal(true)
                 }}
-                title={musicConnected ? `${provider.name} connecté` : `Connecter ${provider.name}`}
+                title={musicConnected ? `${connectableProvider.name} connecté` : `Connecter ${connectableProvider.name}`}
                 style={{ marginTop: '-2px', display: 'flex', cursor: 'pointer', zIndex: 101 }}
               >
                 <img 
-                  src={musicConnected ? provider.connectedIcon : provider.disconnectedIcon}
-                  alt={`${provider.name} ${musicConnected ? 'Connecté' : 'Déconnecté'}`}
+                  src={musicConnected ? connectableProvider.connectedIcon : connectableProvider.disconnectedIcon}
+                  alt={`${connectableProvider.name} ${musicConnected ? 'Connecté' : 'Déconnecté'}`}
                   style={{ pointerEvents: 'none' }}
                 />
               </button>}
+              {!youtubeActive && !(connectableProvider && musicConnected) && (
+                <button
+                  type="button"
+                  className="btn btn-outline-danger me-3"
+                  disabled={!isConnectedToRoom}
+                  onClick={() => setYoutubeOpen(true)}
+                  title="Utiliser une playlist YouTube"
+                  aria-label="Utiliser une playlist YouTube"
+                >
+                  ▶ YouTube
+                </button>
+              )}
               
               <button className="btn btn-outline-secondary" onClick={handleSortByScore}>
                 {sortByScore ? (sortDescending ? '📊🔽' : '📊🔼') : '📊'}
@@ -1175,10 +1193,25 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
         />
       )}
 
-      {showMusicConnectionModal && provider && (
+      {isConnectedToRoom && !closeStatus.roomClosed && (youtubeActive || youtubeOpen) && (
+        <YouTubePanel
+          roomCode={roomCode}
+          track={currentTrackInfo}
+          buzzed={!!buzzedPlayer}
+          foundTitle={foundTitle}
+          foundArtist={foundArtist}
+          onForceShowTitle={handleForceShowTitle}
+          onForceShowArtist={handleForceShowArtist}
+          onForceHideTitle={handleForceHideTitle}
+          onForceHideArtist={handleForceHideArtist}
+          onClose={() => setYoutubeOpen(false)}
+        />
+      )}
+
+      {showMusicConnectionModal && connectableProvider && (
         <MusicConnectionModal
           show={showMusicConnectionModal}
-          provider={provider}
+          provider={connectableProvider}
           connected={musicConnected}
           user={status.user}
           hasDevices={status.hasDevices}

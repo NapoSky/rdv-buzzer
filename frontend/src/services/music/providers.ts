@@ -1,6 +1,7 @@
 import spotifyConnectedIcon from '../../assets/icons/spotify-connected.svg';
 import spotifyDisconnectedIcon from '../../assets/icons/spotify-disconnected.svg';
 import { authenticateSpotify, disconnectSpotify, isSpotifyAuthenticated, pausePlayback, resumePlayback } from '../api/spotifyService';
+import { youtubePlayback } from './youtube';
 
 export interface MusicStatus {
   connected: boolean;
@@ -8,18 +9,22 @@ export interface MusicStatus {
   user?: { name?: string; id?: string };
 }
 
-export interface MusicProvider {
+export interface MusicPlayback {
   id: string;
   name: string;
+  connectionMessage: string;
+  status: (roomCode: string) => Promise<MusicStatus>;
+  pause: (roomCode: string) => Promise<unknown>;
+  play: (roomCode: string) => Promise<unknown>;
+}
+
+/** A provider with an account to connect, managed through MusicConnectionModal. */
+export interface MusicProvider extends MusicPlayback {
   connectedIcon: string;
   disconnectedIcon: string;
   iconClass: string;
-  connectionMessage: string;
   connect: (roomCode: string) => void;
-  status: (roomCode: string) => Promise<MusicStatus>;
   disconnect: (roomCode: string) => Promise<{ success?: boolean }>;
-  pause: (roomCode: string) => Promise<unknown>;
-  play: (roomCode: string) => Promise<unknown>;
 }
 
 const spotify: MusicProvider = {
@@ -39,5 +44,12 @@ const spotify: MusicProvider = {
   play: resumePlayback,
 };
 
-export const musicProviders = new Map<string, MusicProvider>([[spotify.id, spotify]]);
+export const musicProviders = new Map<string, MusicPlayback | MusicProvider>([
+  [spotify.id, spotify],
+  [youtubePlayback.id, youtubePlayback],
+]);
 export const defaultMusicProvider = spotify;
+
+export function isConnectableProvider(provider?: MusicPlayback): provider is MusicProvider {
+  return !!provider && 'connect' in provider;
+}

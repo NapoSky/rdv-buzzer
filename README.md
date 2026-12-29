@@ -94,6 +94,16 @@ services:
 
 Les deux Dockerfiles ont besoin du `pnpm-workspace.yaml` et du `pnpm-lock.yaml` communs. Docker résout leurs chemins `COPY` depuis le contexte de build. L’ancien contexte `./frontend` empêche donc la copie de `frontend/nginx/default.conf`.
 
+## Playlist YouTube
+
+En alternative à Spotify, l’administrateur peut jouer une playlist YouTube : bouton **▶ YouTube** dans la salle, adresse de la playlist, **Charger**, puis un toucher sur la vidéo pour démarrer. Aucun compte, clé d’API ni variable d’environnement n’est requis.
+
+- Le navigateur de l’administrateur (PC ou tablette) joue le son. Les buzz le mettent en pause, les jugements relancent la lecture.
+- Le serveur récupère titres et nom de playlist via `https://www.youtube.com/oembed` : le conteneur backend doit avoir un accès HTTPS sortant.
+- Le titre et l’artiste sont déduits du titre de la vidéo (« Artiste - Titre »).
+- « Réduire » garde un lecteur de 200×200 à l’écran : YouTube [interdit la lecture par un lecteur non affiché](https://developers.google.com/youtube/terms/developer-policies).
+- La playlist doit être publique ou non répertoriée. Les « Mix » ne sont pas pris en charge et le lecteur intégré se limite à 200 titres.
+
 ## Architecture Globale
 1. **Frontend** gère l’interface utilisateur et communique avec le **Backend** via HTTP et WebSockets.  
 2. **Backend** assure la logique métier (buzzer, sessions de quiz, scores) et expose des routes API ainsi qu’un serveur WebSocket.

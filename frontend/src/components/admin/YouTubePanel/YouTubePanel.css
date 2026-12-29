@@ -1,0 +1,90 @@
+.youtube-panel {
+  position: fixed;
+  right: 8px;
+  bottom: 8px;
+  z-index: 900;
+  width: min(380px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  border-radius: 10px;
+  background: #fff;
+  color: #222;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
+}
+
+body.dark-mode .youtube-panel {
+  background: #222;
+  color: #eee;
+}
+
+/* 200x200 is the smallest player size YouTube allows. */
+.youtube-panel.collapsed {
+  width: 200px;
+}
+
+.youtube-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+}
+
+.youtube-player {
+  height: 220px;
+}
+
+.youtube-panel.collapsed .youtube-player {
+  height: 200px;
+}
+
+.youtube-player.empty {
+  display: none;
+}
+
+.youtube-player iframe {
+  display: block;
+}
+
+.youtube-message {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 0;
+  font-size: 0.85rem;
+}
+
+.youtube-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+
+.youtube-track {
+  display: flex;
+  flex-direction: column;
+}
+
+.youtube-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Wide screens: the admin view makes room for the panel instead of being covered. */
+@media (min-width: 900px) {
+  body:has(> .youtube-panel) .admin-container {
+    margin-right: 396px;
+  }
+
+  body:has(> .youtube-panel.collapsed) .admin-container {
+    margin-right: 216px;
+  }
+}
+
+/* Portrait: the retracted player sits below the admin view. */
+@media (max-width: 899px) {
+  body:has(> .youtube-panel.collapsed) .admin-container {
+    height: calc(100vh - 360px);
+    min-height: 420px;
+  }
+}
