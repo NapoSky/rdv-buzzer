@@ -10,9 +10,11 @@ Ce dépôt contient deux applications principales qui forment un système comple
 
 ## Développement local
 
-Depuis la racine du dépôt, avec Node.js 22.18+ et Corepack, exécuter `corepack enable`. La version de pnpm est définie dans `package.json`.
+Depuis la racine du dépôt, utilisez Node.js 26 et installez Corepack, désormais distribué séparément. Corepack sélectionne la version de pnpm définie dans `package.json`.
 
 ```bash
+npm install --global corepack@0.37.0
+corepack enable
 pnpm install --frozen-lockfile
 pnpm typecheck
 pnpm test
@@ -67,6 +69,8 @@ Démarrer Redis avant le backend et renseigner `REDIS_URL` si nécessaire.
 
 ## Utilisation "out-of-the-box"
 ### Déploiement via Docker Compose
+Les images de build Node.js 26 nécessitent un système 64 bits. Sur ARM, utilisez un système arm64.
+
 Pour une nouvelle installation, créez un fichier Compose depuis la racine du dépôt.
 
 ```bash

@@ -89,7 +89,7 @@ Avant de lancer l’application, configurez vos variables d’environnement. Vou
 
 ## 🛠 **Installation et démarrage**
 
-Dans le dossier `backend`, avec Node.js 22.18+ et Corepack activé (`corepack enable`).
+Installez Node.js 26 et activez Corepack en suivant le [guide à la racine](../README.md#développement-local), puis placez-vous dans le dossier `backend`.
 
 ### 1️⃣ Installer les dépendances  
 ```bash

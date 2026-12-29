@@ -1,6 +1,6 @@
 # Étape de build
-FROM node:22-alpine AS build
-RUN corepack enable
+FROM node:26-trixie-slim AS build
+RUN npm install --global corepack@0.37.0 && corepack enable
 
 # Déclaration des arguments de build
 ARG VITE_BACKEND_URL
