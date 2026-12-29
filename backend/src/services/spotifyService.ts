@@ -88,6 +88,32 @@ const resumePlayback = async (roomCode) => {
   }
 };
 
+// Piste suivante / précédente : le polling détecte ensuite la nouvelle piste et la publie
+const skipTrack = async (roomCode, direction: 'skipToNext' | 'skipToPrevious') => {
+  const spotifyApi = await initSpotifyApiForRoom(roomCode);
+  if (!spotifyApi) {
+    return { success: false, error: 'NOT_AUTHENTICATED' };
+  }
+
+  try {
+    await spotifyApi[direction]();
+    return { success: true };
+  } catch (error) {
+    logger.error('SPOTIFY', 'Erreur lors du changement de piste Spotify', error);
+
+    if (error.statusCode === 403) {
+      return { success: false, error: 'FORBIDDEN', message: 'Spotify refuse ce changement de piste.' };
+    } else if (error.statusCode === 404) {
+      return { success: false, error: 'NO_ACTIVE_DEVICE', message: 'Aucun appareil actif trouvé.' };
+    }
+
+    return { success: false, error: error.message || 'Erreur Spotify inconnue' };
+  }
+};
+
+const skipToNext = (roomCode) => skipTrack(roomCode, 'skipToNext');
+const skipToPrevious = (roomCode) => skipTrack(roomCode, 'skipToPrevious');
+
 // Générer l'URL d'authentification
 const getAuthorizationUrl = (roomCode) => {
   const scopes = [
@@ -581,6 +607,10 @@ async function checkAndNotifyTrackChange(roomCode) {
 
         // --- Logique principale ---
         const currentPlayback = await getCurrentPlayback(roomCode); // Maintenant enrichi !
+        // Synchronise le bouton lecture/pause de la console admin
+        if (room.adminId) {
+            io.to(room.adminId).emit('spotify_status', { action: currentPlayback?.is_playing ? 'playing' : 'paused' });
+        }
         const newTrack = currentPlayback?.item ? {
             id: currentPlayback.item.id,
             artist: (currentPlayback.item as SpotifyApi.TrackObjectFull).artists.map(a => a.name).join(', '),
@@ -698,6 +728,8 @@ async function pollActiveRooms() {
 export = {
   pausePlayback,
   resumePlayback,
+  skipToNext,
+  skipToPrevious,
   getAuthorizationUrl,
   storeTokenForRoom,
   isRoomConnected,

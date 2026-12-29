@@ -144,6 +144,9 @@ export const resumePlayback = async (roomCode?: string) => {
   return makeSpotifyRequest('/play', 'POST', null, roomCode);
 };
 
+export const skipToNext = (roomCode: string) => makeSpotifyRequest('/next', 'POST', null, roomCode);
+export const skipToPrevious = (roomCode: string) => makeSpotifyRequest('/previous', 'POST', null, roomCode);
+
 // Déconnecter Spotify
 export const disconnectSpotify = async (roomCode?: string) => {
   if (!roomCode) {

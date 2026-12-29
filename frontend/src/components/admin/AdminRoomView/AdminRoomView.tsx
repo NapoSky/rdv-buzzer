@@ -5,8 +5,13 @@ import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { ThemeContext } from '../../../contexts/ThemeContext';
 import './AdminRoomView.css';
 import { roomMusicProviderId, subscribeToTrackChanges } from '../../../services/music/roomMusic';
-import { musicProviders } from '../../../services/music/providers';
+import { isConnectableProvider, musicProviders } from '../../../services/music/providers';
 import { useRoomMusic } from '../../../hooks/useRoomMusic';
+import { youtubeProviderId } from '../../../services/music/youtube';
+import YouTubePanel from '../YouTubePanel/YouTubePanel';
+import MusicMenu from '../MusicMenu/MusicMenu';
+import MusicControls from '../MusicControls/MusicControls';
+import { useNotification } from '../../../contexts/NotificationContext';
 import { getSocket, createRoom, joinRoom, on, off, resetBuzzer, togglePause, kickPlayer, closeRoom, judgeResponse, adjustScore, forceShowTitle, forceShowArtist, forceHideTitle, forceHideArtist } from '../../../services/socket/socketService';
 import { ExclamationTriangleIcon, CheckIcon } from '@radix-ui/react-icons'; 
 
@@ -63,10 +68,31 @@ function AdminRoomView() {
   const clearBuzzTimeoutRef = useRef(null); // ✅ RÉFÉRENCE pour annuler les timeouts
   const lastProcessedBuzzRef = useRef(null); // ✅ RÉFÉRENCE pour éviter le spam de buzz
   const [showMusicConnectionModal, setShowMusicConnectionModal] = useState(false);
+  useEffect(() => {
+    // The judgment modal must not be covered.
+    if (buzzedPlayer) setShowMusicConnectionModal(false);
+  }, [buzzedPlayer]);
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [isConnectedToRoom, setIsConnectedToRoom] = useState(false);
   const { provider, status, refreshStatus } = useRoomMusic(isConnectedToRoom ? roomCode : '', roomMusicProviderId(currentRoomOptions));
   const musicConnected = status.connected;
+  // Providers without an account (YouTube) have their own modal instead of the connection one.
+  const connectableProvider = isConnectableProvider(provider) ? provider : undefined;
+  const youtubeActive = roomMusicProviderId(currentRoomOptions) === youtubeProviderId;
+  const activeMusicId = youtubeActive ? youtubeProviderId : musicConnected ? provider.id : null;
+  const [youtubeOpen, setYoutubeOpen] = useState(false);
+  const [musicPlaying, setMusicPlaying] = useState(false);
+  const { error: notifyError } = useNotification();
+
+  const runMusicCommand = async (command: (roomCode: string) => Promise<unknown>, playingAfter?: boolean) => {
+    const result = await command(roomCode) as { success?: boolean; message?: string; error?: string } | undefined;
+    if (result?.success === false) {
+      notifyError(result.message || result.error || 'Commande musicale refusée');
+    } else if (!youtubeActive && playingAfter !== undefined) {
+      // The YouTube player reports its own state; Spotify is only polled.
+      setMusicPlaying(playingAfter);
+    }
+  };
   const initializationAttempted = useRef(false);
   const joinedSocketId = useRef<string | undefined>(undefined);
   const joiningRoom = useRef(false);
@@ -132,6 +158,7 @@ function AdminRoomView() {
         setIsConnectedToRoom(true);
         setPaused(joinResponse.paused);
         if (joinResponse.players) setPlayers(joinResponse.players);
+        setCurrentTrackInfo(joinResponse.currentTrack || null);
         if (reconnecting) {
           clearTimeout(clearBuzzTimeoutRef.current);
           forceModalRef.current = null;
@@ -141,7 +168,6 @@ function AdminRoomView() {
           setBuzzedPlayer(null);
           setFoundArtist(!!joinResponse.artistFound);
           setFoundTitle(!!joinResponse.titleFound);
-          setCurrentTrackInfo(joinResponse.currentTrack || null);
         }
 // !! IMPORTANT !! : Le backend devrait renvoyer les options de la salle
         // lors du join pour les récupérer en cas de reconnexion ou accès direct.
@@ -154,10 +180,11 @@ function AdminRoomView() {
            setCurrentRoomOptions(DEFAULT_ROOM_OPTIONS);
         }
         
-        // ✅ RESTAURATION DU BUZZ : Vérifier si un joueur a buzzé
+        // ✅ RESTAURATION DU BUZZ : Vérifier si un joueur attend un jugement
+        // (le drapeau `buzzed` des joueurs désigne aussi les pénalités en cours)
         if (joinResponse.players) {
           const buzzedPlayerId = Object.keys(joinResponse.players).find(
-            id => joinResponse.players[id].buzzed === true && !joinResponse.players[id].isAdmin
+            id => joinResponse.players[id].pseudo === joinResponse.firstBuzzPlayer && !joinResponse.players[id].isAdmin
           );
           
           if (buzzedPlayerId) {
@@ -439,6 +466,10 @@ function AdminRoomView() {
     }
   });
 
+  const onSpotifyStatus = useEffectEvent((data: { action: string }) => {
+    if (!youtubeActive) setMusicPlaying(data.action === 'playing');
+  });
+
   // Configuration des écouteurs d'événements
   useEffect(() => {
     console.log("[AdminRoomView] Configuration des event listeners...");
@@ -452,6 +483,7 @@ function AdminRoomView() {
     on('connect', onConnect);
     on('player_kicked', onPlayerKicked);
     on('room_options_updated', onRoomOptionsUpdated);
+    on('spotify_status', onSpotifyStatus);
     const stopTrackChanges = subscribeToTrackChanges(getSocket(), onMusicTrackChanged);
     on('judge_answer', onJudgeAnswerUpdate);
     on('next_question', onNextQuestion);
@@ -466,6 +498,7 @@ function AdminRoomView() {
       off('connect', onConnect);
       off('player_kicked', onPlayerKicked);
       off('room_options_updated', onRoomOptionsUpdated); 
+      off('spotify_status', onSpotifyStatus);
       stopTrackChanges();
       off('judge_answer', onJudgeAnswerUpdate);
       off('next_question', onNextQuestion);
@@ -654,14 +687,14 @@ function AdminRoomView() {
   }, [isConnectedToRoom]); // Ne dépend que de la valeur de 'isConnectedToRoom'
 
   const handleConnectMusic = () => {
-    if (!isConnectedToRoom || !provider) return;
-    provider.connect(roomCode);
-    setCurrentRoomOptions(prev => ({ ...prev, musicProvider: provider.id }));
+    if (!isConnectedToRoom || !connectableProvider) return;
+    connectableProvider.connect(roomCode);
+    setCurrentRoomOptions(prev => ({ ...prev, musicProvider: connectableProvider.id }));
   };
 
   const handleDisconnectMusic = async () => {
     try {
-      const result = await provider?.disconnect(roomCode);
+      const result = await connectableProvider?.disconnect(roomCode);
       if (result?.success) {
         await refreshStatus();
         
@@ -995,21 +1028,25 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
           <div className="d-flex justify-content-between align-items-center">
             <h3 className="mt-4">Liste des joueurs :</h3>
             <div className="d-flex align-items-center">
-              {provider && <button
-                className="btn btn-link p-0 me-3 spotify-button"
-                disabled={!isConnectedToRoom}
-                onClick={() => {
-                  setShowMusicConnectionModal(true)
-                }}
-                title={musicConnected ? `${provider.name} connecté` : `Connecter ${provider.name}`}
-                style={{ marginTop: '-2px', display: 'flex', cursor: 'pointer', zIndex: 101 }}
-              >
-                <img 
-                  src={musicConnected ? provider.connectedIcon : provider.disconnectedIcon}
-                  alt={`${provider.name} ${musicConnected ? 'Connecté' : 'Déconnecté'}`}
-                  style={{ pointerEvents: 'none' }}
+              {activeMusicId && (
+                <MusicControls
+                  playing={musicPlaying}
+                  disabled={!musicConnected}
+                  onPrevious={() => void runMusicCommand(provider.previous)}
+                  onToggle={() => void runMusicCommand(musicPlaying ? provider.pause : provider.play, !musicPlaying)}
+                  onNext={() => void runMusicCommand(provider.next)}
                 />
-              </button>}
+              )}
+              <MusicMenu
+                activeId={activeMusicId}
+                connected={musicConnected}
+                disabled={!isConnectedToRoom}
+                buzzed={!!buzzedPlayer}
+                onSelect={providerId => {
+                  if (providerId === youtubeProviderId) setYoutubeOpen(true);
+                  else setShowMusicConnectionModal(true);
+                }}
+              />
               
               <button className="btn btn-outline-secondary" onClick={handleSortByScore}>
                 {sortByScore ? (sortDescending ? '📊🔽' : '📊🔼') : '📊'}
@@ -1175,10 +1212,29 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
         />
       )}
 
-      {showMusicConnectionModal && provider && (
+      {isConnectedToRoom && !closeStatus.roomClosed && (youtubeActive || youtubeOpen) && (
+        <YouTubePanel
+          roomCode={roomCode}
+          track={currentTrackInfo}
+          open={youtubeOpen}
+          active={youtubeActive}
+          buzzed={!!buzzedPlayer}
+          foundTitle={foundTitle}
+          foundArtist={foundArtist}
+          onForceShowTitle={handleForceShowTitle}
+          onForceShowArtist={handleForceShowArtist}
+          onForceHideTitle={handleForceHideTitle}
+          onForceHideArtist={handleForceHideArtist}
+          onOpen={() => setYoutubeOpen(true)}
+          onClose={() => setYoutubeOpen(false)}
+          onPlayingChange={setMusicPlaying}
+        />
+      )}
+
+      {showMusicConnectionModal && connectableProvider && (
         <MusicConnectionModal
           show={showMusicConnectionModal}
-          provider={provider}
+          provider={connectableProvider}
           connected={musicConnected}
           user={status.user}
           hasDevices={status.hasDevices}

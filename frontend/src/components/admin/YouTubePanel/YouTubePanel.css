@@ -1,0 +1,56 @@
+/* Not display:none, which would remove the player from rendering. */
+.youtube-modal.closed {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Global button transitions would otherwise leave ghost buttons fading out. */
+.youtube-modal.closed * {
+  transition: none !important;
+}
+
+.youtube-modal .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.youtube-player {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  /* Shrinks on short screens, down to the smallest size YouTube allows. */
+  max-height: max(200px, calc(100dvh - 520px));
+}
+
+.youtube-player.empty {
+  display: none;
+}
+
+.youtube-player iframe {
+  display: block;
+}
+
+.youtube-message {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.youtube-track {
+  display: flex;
+  flex-direction: column;
+}
+
+.youtube-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.youtube-modal .youtube-actions .btn {
+  flex: 1;
+}
+
+.youtube-modal form input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}

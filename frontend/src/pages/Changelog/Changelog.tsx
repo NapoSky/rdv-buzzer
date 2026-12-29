@@ -11,6 +11,38 @@ function Changelog() {
   // Données du changelog - vous pouvez les externaliser dans un fichier JSON plus tard
   const changelogEntries = [
     {
+      version: "2.6.0",
+      date: "2026-12-29",
+      type: "minor",
+      title: "Nouvelle intégration : YouTube",
+      changes: [
+        {
+          type: "feature",
+          text: "Admin : YouTube rejoint Spotify. Il suffit de coller l’adresse d’une playlist pour lancer un blindtest, sans compte obligatoire (playlist publique ou non répertoriée, 200 titres maximum)."
+        },
+        {
+          type: "feature",
+          text: "Admin : Une partie YouTube se joue comme avec Spotify : pause automatique au buzz, reprise après le jugement, numéro de piste et révélation du titre et de l’artiste chez les joueurs."
+        },
+        {
+          type: "feature",
+          text: "Admin : Les boutons piste précédente, lecture/pause et piste suivante accompagnent YouTube comme Spotify."
+        },
+        {
+          type: "improvement",
+          text: "Admin : Un bouton musique unique permet de choisir entre Spotify et YouTube."
+        },
+        {
+          type: "improvement",
+          text: "Admin : Les fenêtres musicales tiennent sur l’écran d’une tablette sans défilement et se ferment d’elles-mêmes au buzz."
+        },
+        {
+          type: "fix",
+          text: "Admin : Recharger la page pendant une pénalité ne rouvre plus la fenêtre de buzz d’un joueur déjà jugé."
+        }
+      ]
+    },
+    {
       version: "2.5.0",
       date: "2026-12-29",
       type: "minor",
@@ -18,19 +50,19 @@ function Changelog() {
       changes: [
         {
           type: "fix",
-          text: "Reconnexion — Après une coupure, les joueurs, les admins et les spectateurs retrouvent automatiquement leur salle, avec les scores et l’état de pause."
+          text: "Général : Après une coupure, les joueurs, les admins et les spectateurs retrouvent automatiquement leur salle, avec les scores et l’état de pause."
         },
         {
           type: "fix",
-          text: "Classement — Les scores de chaque salle sont enregistrés quand plusieurs salles ferment en même temps."
+          text: "Classement : Les scores de chaque salle sont enregistrés quand plusieurs salles ferment en même temps."
         },
         {
           type: "improvement",
-          text: "Technique — L’application repose désormais sur une base logicielle modernisée pour faciliter les mises à jour et l’ajout de nouvelles fonctionnalités."
+          text: "Général : L’application repose désormais sur une base logicielle modernisée pour faciliter les mises à jour et l’ajout de nouvelles fonctionnalités (TypeScript 7)."
         },
         {
           type: "improvement",
-          text: "Musique — La gestion de la musique a été revue pour préparer l’arrivée d’autres services aux côtés de Spotify."
+          text: "Admin : La gestion de la musique a été revue pour préparer l’arrivée d’autres services aux côtés de Spotify."
         }
       ]
     },
