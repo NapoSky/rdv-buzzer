@@ -109,7 +109,7 @@ En alternative à Spotify, l’administrateur peut jouer une playlist YouTube : 
 
 Avec Spotify ou YouTube, la vue spectateur affiche les paroles de [LRCLIB](https://lrclib.net) une fois le morceau entièrement trouvé (titre et artiste en mode Titre/Artiste, l’un des deux en mode Standard). Aucune clé n’est requise, seul un accès HTTPS sortant du backend vers `lrclib.net`.
 
-- La ligne en cours est mise en avant quand LRCLIB connaît une version synchronisée de même durée (à 3 secondes près). Sinon, les paroles défilent au prorata du morceau.
+- La ligne en cours est mise en avant quand LRCLIB connaît une version synchronisée de même durée (à 3 secondes près), et ses mots se colorent au fil du chant si la fiche est calée au mot. Quand les fiches ne s’accordent pas, le calage le plus partagé est retenu. Sinon, les paroles défilent au prorata du morceau.
 - L’administrateur peut couper les paroles avec l’interrupteur **Paroles** du menu musique de la salle.
 - Rien ne s’affiche pour un instrumental, un titre inconnu ou si LRCLIB est injoignable.
 - Avec YouTube, la synchronisation suit le lecteur de l’administrateur ; un clip avec introduction n’a généralement pas la durée de la version album.

@@ -269,6 +269,7 @@
 }
 
 .stage-lyrics {
+  --lyrics-sung: #d97706;
   width: 100%;
   height: 25vh;
   flex-shrink: 0;
@@ -302,8 +303,22 @@
 }
 
 .music-stage.complete .stage-lyrics {
+  --lyrics-sung: #fbbf24;
   color: #ffffff;
   text-shadow: 0 3px 12px rgba(0, 0, 0, 0.6);
+}
+
+/* Le mot se remplit au fil du chant ; l'ombre passe par un filtre car le texte est détouré */
+.stage-lyrics .word {
+  background-image: linear-gradient(90deg, var(--lyrics-sung) var(--sung), currentColor var(--sung));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+}
+
+.music-stage.complete .stage-lyrics p.current {
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
 }
 
 @keyframes cardSweep {

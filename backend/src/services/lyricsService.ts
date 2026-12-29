@@ -1,11 +1,18 @@
+import { parse as parseYaml } from 'yaml';
 import roomModule = require('../models/Room');
 import logger = require('../utils/logger');
 import { roomMusicProviderId } from '../types/music';
 import type { RoomState } from '../types/game';
 
+export interface LyricLine {
+  timeMs?: number;
+  text: string;
+  words?: { timeMs: number; endMs: number; text: string }[];
+}
+
 export interface Lyrics {
   synced: boolean;
-  lines: { timeMs?: number; text: string }[];
+  lines: LyricLine[];
 }
 
 interface LrclibRecord {
@@ -15,11 +22,23 @@ interface LrclibRecord {
   instrumental: boolean;
   plainLyrics: string | null;
   syncedLyrics: string | null;
+  hasWordSync?: boolean;
+  lyricsfile?: string;
+}
+
+interface Timed {
+  text: string;
+  start_ms: number;
+  end_ms?: number;
 }
 
 // Au-delà, les horodatages sont ceux d'une autre version du morceau (clip avec intro, edit radio...)
 const SYNC_TOLERANCE_S = 3;
-const CACHE_SIZE = 100;
+// Deux fiches qui commencent à moins d'une seconde d'écart partagent le même calage
+const SAME_TIMING_MS = 1000;
+// Un dernier mot sans fin connue ne doit pas se remplir pendant tout un pont instrumental
+const MAX_LAST_WORD_MS = 3000;
+const CACHE_SIZE = 50;
 const RETRY_DELAY_MS = 30000;
 
 const cache = new Map<string, Promise<LrclibRecord[]>>();
@@ -85,17 +104,57 @@ export function parseLrc(lrc: string) {
   }).sort((a, b) => a.timeMs - b.timeMs);
 }
 
+export function parseLyricsfile(source: string): LyricLine[] {
+  const { lines = [] } = parseYaml(source) as { lines?: (Timed & { words?: Timed[] })[] };
+  return lines.map(line => {
+    const words = line.words ?? [];
+    return {
+      timeMs: line.start_ms,
+      text: String(line.text).trim(),
+      words: words.map((word, index) => ({
+        timeMs: word.start_ms,
+        endMs: word.end_ms ?? words[index + 1]?.start_ms
+          ?? Math.min(line.end_ms ?? Infinity, word.start_ms + MAX_LAST_WORD_MS),
+        text: String(word.text),
+      })),
+    };
+  });
+}
+
+function wordLines(record: LrclibRecord) {
+  if (!record.hasWordSync || !record.lyricsfile) return null;
+  try {
+    const lines = parseLyricsfile(record.lyricsfile);
+    return lines.some(line => line.words.length) ? lines : null;
+  } catch (error) {
+    logger.warn('LYRICS', 'Lyricsfile illisible', { title: record.trackName, error: String(error) });
+    return null;
+  }
+}
+
 export function selectLyrics(records: LrclibRecord[], durationMs?: number): Lyrics | null {
   const gap = (record: LrclibRecord) => durationMs ? Math.abs(record.duration - durationMs / 1000) : 0;
-  // Des fiches recopient les horodatages d'une version plus longue : leurs paroles débordent leur propre durée
-  const overruns = (record: LrclibRecord) =>
-    parseLrc(record.syncedLyrics ?? '').filter(line => line.text).at(-1)?.timeMs > (record.duration + SYNC_TOLERANCE_S) * 1000;
-  const closest = [...records].sort((a, b) => Number(overruns(a)) - Number(overruns(b)) || gap(a) - gap(b));
+  const parsed = records.map(record => {
+    const sung = parseLrc(record.syncedLyrics ?? '').filter(line => line.text);
+    // Des fiches recopient les horodatages d'une version plus longue : leurs paroles débordent leur propre durée
+    const overruns = sung.at(-1)?.timeMs > (record.duration + SYNC_TOLERANCE_S) * 1000;
+    return { record, start: sung[0]?.timeMs, overruns };
+  });
 
-  const synced = closest.find(record => record.syncedLyrics && !overruns(record) && gap(record) <= SYNC_TOLERANCE_S);
-  if (synced) return { synced: true, lines: parseLrc(synced.syncedLyrics) };
+  // Les fiches d'une même durée ne s'accordent pas toujours : le calage le plus partagé l'emporte
+  const usable = parsed.filter(({ record, start, overruns }) =>
+    start !== undefined && !overruns && gap(record) <= SYNC_TOLERANCE_S);
+  const agree = (a: number, b: number) => Math.abs(a - b) <= SAME_TIMING_MS;
+  const support = new Map(usable.map(entry => [entry, usable.filter(other => agree(other.start, entry.start)).length]));
+  usable.sort((a, b) => support.get(b) - support.get(a) || gap(a.record) - gap(b.record));
 
-  const fallback = closest[0];
+  if (usable.length) {
+    const agreeing = usable.filter(entry => agree(entry.start, usable[0].start));
+    const { record } = agreeing.find(entry => entry.record.hasWordSync) ?? usable[0];
+    return { synced: true, lines: wordLines(record) ?? parseLrc(record.syncedLyrics) };
+  }
+
+  const fallback = parsed.sort((a, b) => Number(a.overruns) - Number(b.overruns) || gap(a.record) - gap(b.record))[0]?.record;
   if (!fallback) return null;
   const lines = fallback.plainLyrics
     ? fallback.plainLyrics.split('\n').map(text => ({ text: text.trim() }))

@@ -58,6 +58,29 @@ test('drops the timestamps of a version with a different length', () => {
     .toEqual({ synced: true, lines: [{ timeMs: 1000, text: 'edit' }] });
 });
 
+test('keeps the timing most records agree on, with its word timings', () => {
+  const lyricsfile = `version: '1.0'
+lines:
+- text: un deux
+  start_ms: 13400
+  end_ms: 15000
+  words:
+  - text: 'un '
+    start_ms: 13400
+  - text: deux
+    start_ms: 14100
+`;
+  const at = (stamp: string, extra = {}) => record(200, { syncedLyrics: `[${stamp}] un deux`, ...extra });
+  const outlier = at('00:03.00', { hasWordSync: true, lyricsfile: lyricsfile.replace(/13400/g, '3000') });
+  const agreeing = [at('00:13.50'), at('00:13.40', { hasWordSync: true, lyricsfile })];
+
+  expect(selectLyrics([outlier, ...agreeing], 200000).lines).toEqual([{
+    timeMs: 13400,
+    text: 'un deux',
+    words: [{ timeMs: 13400, endMs: 14100, text: 'un ' }, { timeMs: 14100, endMs: 15000, text: 'deux' }],
+  }]);
+});
+
 test('skips timestamps copied from a longer version under the right duration', () => {
   const copied = record(200, { syncedLyrics: '[00:10.00] trop tard\n[04:10.00] bien après la fin' });
   expect(selectLyrics([copied, record(201, { syncedLyrics: '[00:05.00] juste' })], 200000))

@@ -6,10 +6,22 @@ const REFRESH_MS = 2000;
 const LEAD_MS = 300;
 
 type LyricsState = {
-  lyrics: { synced: boolean; lines: { timeMs?: number; text: string }[] } | null;
+  lyrics: {
+    synced: boolean;
+    lines: { timeMs?: number; text: string; words?: { timeMs: number; endMs: number; text: string }[] }[];
+  } | null;
   playback: { positionMs: number; durationMs: number; playing: boolean } | null;
   receivedAt: number;
 };
+
+// Les relevés oscillent de quelques dixièmes : on les lisse, sinon la couleur recule dans un mot
+function smooth(previous: LyricsState | null, next: LyricsState): LyricsState {
+  if (!previous?.playback?.playing || !next.playback?.playing) return next;
+  const expected = previous.playback.positionMs + next.receivedAt - previous.receivedAt;
+  const drift = next.playback.positionMs - expected;
+  if (Math.abs(drift) > 500) return next;
+  return { ...next, playback: { ...next.playback, positionMs: expected + drift / 4 } };
+}
 
 export function useRoomLyrics(roomCode: string, found: boolean) {
   const socket = useContext(SocketContext)?.socket;
@@ -22,7 +34,10 @@ export function useRoomLyrics(roomCode: string, found: boolean) {
     const request = () => {
       socket.timeout(20000).emit('spectator_lyrics', { roomCode }, (error: Error | null, response) => {
         if (disposed) return;
-        if (!error) setState({ ...response, receivedAt: Date.now() });
+        if (!error) {
+          const next = { ...response, receivedAt: Date.now() };
+          setState(previous => smooth(previous, next));
+        }
         timeout = setTimeout(request, REFRESH_MS);
       });
     };
@@ -41,8 +56,11 @@ function SpectatorLyrics({ lyrics, playback, receivedAt }: LyricsState) {
   const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 200);
-    return () => clearInterval(interval);
+    let frame = requestAnimationFrame(function tick() {
+      setNow(Date.now());
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   const { synced, lines } = lyrics!;
@@ -53,12 +71,24 @@ function SpectatorLyrics({ lyrics, playback, receivedAt }: LyricsState) {
   const current = synced
     ? lines.filter(line => line.timeMs! <= position + LEAD_MS).length - 1
     : Math.min(lines.length - 1, Math.floor(position / (playback?.durationMs || Infinity) * lines.length));
+  const sung = (word: { timeMs: number; endMs: number }) =>
+    Math.min(1, Math.max(0, (position - word.timeMs) / Math.max(1, word.endMs - word.timeMs))) * 100;
 
   return (
     <div className={`stage-lyrics ${synced ? 'synced' : ''}`}>
       {[current - 1, current, current + 1].map(index => (
         <p key={index} className={index === current ? 'current' : ''}>
-          {lines[index]?.text || (index === current ? '♪' : '\u00a0')}
+          {index === current && lines[index]?.words?.length
+            ? lines[index].words.map((word, rank) => (
+              <span
+                key={rank}
+                className="word"
+                style={{ '--sung': `${sung(word)}%` } as React.CSSProperties}
+              >
+                {word.text}
+              </span>
+            ))
+            : lines[index]?.text || (index === current ? '♪' : '\u00a0')}
         </p>
       ))}
     </div>
