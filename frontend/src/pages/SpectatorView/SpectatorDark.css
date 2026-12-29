@@ -34,17 +34,11 @@
 }
 
 .dark-mode.spectator-view .spectator-badge,
-.dark-mode.spectator-view .game-status,
 .dark-mode.spectator-view .player-count {
   background: var(--surface-raised);
   border-color: transparent;
   box-shadow: none;
   color: var(--text-dark, #e0e0e0);
-}
-
-/* La pause doit rester repérable */
-.dark-mode.spectator-view .game-status.spectator-paused {
-  color: #ffc107;
 }
 
 .dark-mode.spectator-view .spectator-ranking-header {
