@@ -33,6 +33,8 @@ import { useSocketError } from '../../../hooks/useSocketError';
 import { useSocketStatus } from '../../../hooks/useSocketStatus';
 
 import './ClientView.css';
+import './ClientDark.css';
+import './ClientLight.css';
 
 function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | null) => void }) {
   // Contextes
@@ -1303,8 +1305,15 @@ const handleBuzz = (e) => {
                 />
               </svg>
             )}
+            {/* Même gabarit que les autres anneaux */}
+            {gamePaused && (
+              <svg className="countdown-circle pause-circle" viewBox="0 0 220 220">
+                <circle className="countdown-circle-bg" cx="110" cy="110" r="105" />
+              </svg>
+            )}
             <button
-              className={`buzz-button ${buzzerDisabled ? 'disabled' : gamePaused ? 'paused' : isBuzzing ? 'buzzing' : trackChangeCountdown !== null ? 'countdown' : 'active'}`}
+              // L'ordre ne sert qu'à la couleur : la pause et le décompte priment sur « bloqué »
+              className={`buzz-button ${gamePaused ? 'paused' : isBuzzing ? 'buzzing' : trackChangeCountdown !== null ? 'countdown' : buzzerDisabled ? 'disabled' : 'active'}`}
               onClick={handleBuzz}
               onTouchStart={handleBuzz}
               disabled={gamePaused || buzzerDisabled || isBuzzing}
@@ -1411,9 +1420,7 @@ const handleBuzz = (e) => {
                     className={`${player.pseudo === pseudo ? 'current-player' : ''} ${player.buzzed ? 'buzzed-player' : ''}`}
                   >
                     <td className="position-cell">
-                      {index === 0 ? <span className="position-medal gold">1</span> :
-                       index === 1 ? <span className="position-medal silver">2</span> :
-                       index === 2 ? <span className="position-medal bronze">3</span> :
+                      {index < 3 ? <span className="position-medal">{['🥇', '🥈', '🥉'][index]}</span> :
                        <span className="position-number">{index + 1}</span>}
                     </td>
                     <td className="pseudo-cell">{player.pseudo}</td>

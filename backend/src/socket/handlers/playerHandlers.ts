@@ -89,7 +89,8 @@ function handleJudgeAnswer(socket, io, data) {
       // Appliquer la pénalité pour jugement incorrect
       scoreChange = options.pointsWrong > 0 ? -options.pointsWrong : 0;
     }
-    const newScore = Math.max(0, (player.score || 0) + scoreChange);
+    const previousScore = player.score || 0;
+    const newScore = Math.max(0, previousScore + scoreChange);
     player.score = newScore;
     // --- FIN MODIFICATION SCORE ---
 
@@ -178,7 +179,9 @@ console.log('Envoi judge_answer avec:', {
         // judgment: judgment, // Le client n'en a peut-être pas besoin directement ici
         trackInfo: room.currentTrack, // Envoyer l'info de la piste
         artistFound: room.artistFound,
-        titleFound: room.titleFound
+        titleFound: room.titleFound,
+        // Absent des révélations forcées : seul un vrai jugement anime la vue spectateur
+        verdict: { pseudo: player.pseudo, judgment, points: newScore - previousScore }
     });
     logger.info('PLAYERS', 'Événement judge_answer émis avec état Spotify', {
         roomCode, artistFound: room.artistFound, titleFound: room.titleFound, judgment

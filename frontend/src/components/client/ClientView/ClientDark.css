@@ -1,0 +1,56 @@
+/* Thème sombre de la vue joueur : fond et panneaux gris, le bleu garde les repères (salle, score, rang) */
+
+body.dark-mode:has(.client-view) {
+  background: #0e0e11;
+}
+
+body.dark-mode:has(.client-view) .modern-header {
+  background: #0e0e11;
+  box-shadow: none;
+}
+
+.client-view.dark-mode {
+  --surface: #19191d;
+  --surface-raised: #232328;
+  --hairline: #33333b;
+  --muted: #8b8b94;
+  --accent: #40c9ff;
+}
+
+.client-view.dark-mode .player-info,
+.client-view.dark-mode .spotifyDisplayContainer {
+  background: var(--surface);
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.client-view.dark-mode .playlist-badge {
+  background: var(--surface-raised);
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--muted);
+}
+
+/* Le classement se détache du fond par un ton plus clair et un liseré bleu */
+.client-view.dark-mode .footer-zone {
+  background: var(--surface-raised);
+  border-top: 2px solid var(--accent);
+  box-shadow: 0 -6px 20px rgba(64, 201, 255, 0.18);
+}
+
+.client-view.dark-mode .ranking-header,
+.client-view.dark-mode .ranking-table th {
+  background: var(--surface-raised);
+  box-shadow: none;
+}
+
+.client-view.dark-mode .ranking-header,
+.client-view.dark-mode .ranking-table th,
+.client-view.dark-mode .ranking-table td {
+  border-bottom-color: var(--hairline);
+}
+
+.client-view.dark-mode .ranking-header h3 {
+  color: #ffffff;
+}

@@ -3,13 +3,18 @@ import React, { useState, useEffect, useContext, useEffectEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { SocketContext } from '../../contexts/SocketContext';
 import { ThemeContext } from '../../contexts/ThemeContext';
-import MusicTrackDisplay from '../../components/client/MusicTrackDisplay/MusicTrackDisplay';
+import SpectatorMusicStage from './SpectatorMusicStage';
 import { roomMusicProviderId, subscribeToTrackChanges } from '../../services/music/roomMusic';
 import { EyeOpenIcon } from '@radix-ui/react-icons';
 import { QRCodeSVG } from 'qrcode.react';
 import { brand, brandAssets, getWifiQRString } from '../../config/brand';
 import wifiIcon from '../../assets/icons/wifi-icon.svg';
+import BuzzOverlay, { type BuzzVerdict } from './BuzzOverlay';
+import CountdownOverlay from './CountdownOverlay';
+import FadeOut from './FadeOut';
 import './SpectatorView.css';
+import './SpectatorDark.css';
+import './SpectatorLight.css';
 
 function SpectatorView() {
   const { roomCode } = useParams();
@@ -18,9 +23,11 @@ function SpectatorView() {
   const [roomData, setRoomData] = useState(null);
   const [players, setPlayers] = useState<Players>({});
   const [buzzedBy, setBuzzedBy] = useState('');
+  const [verdict, setVerdict] = useState<BuzzVerdict | null>(null);
   const [musicTrackInfo, setMusicTrackInfo] = useState<Track | null>(null);
   const [foundArtist, setFoundArtist] = useState(false);
   const [foundTitle, setFoundTitle] = useState(false);
+  const [announced, setAnnounced] = useState({ artist: false, title: false });
   const [roomOptions, setRoomOptions] = useState<RoomOptions | null>(null);
   const [gameStatus, setGameStatus] = useState('waiting');
   const [scoreChanges, setScoreChanges] = useState({}); // Pour tracker les changements de score
@@ -177,6 +184,7 @@ function SpectatorView() {
     //console.log('🔴 Buzz reçu:', data);
     const buzzedPlayer = data.buzzedBy || '';
     setBuzzedBy(buzzedPlayer);
+    setVerdict(null);
   });
 
   const handleBuzzCleared = useEffectEvent(() => {
@@ -193,6 +201,7 @@ function SpectatorView() {
     setFoundTitle(false);
     // Clear le buzz car nouvelle piste
     setBuzzedBy('');
+    setVerdict(null);
 
     // ✅ Lancer le décompte de 3 secondes pour les spectateurs
     setTrackChangeCountdown(3);
@@ -219,8 +228,31 @@ function SpectatorView() {
     //console.log('⚖️ Judge answer:', data);
     setFoundArtist(data.artistFound || false);
     setFoundTitle(data.titleFound || false);
-    // Clear le buzz après jugement
-    setBuzzedBy('');
+    const right = data.verdict?.judgment !== 'incorrect';
+    // Dernière réponse attendue sur ce morceau : en Standard, une seule suffit
+    const complete = Boolean(roomOptions?.roomType === 'Titre/Artiste'
+      ? data.artistFound && data.titleFound
+      : data.artistFound || data.titleFound);
+    const track = data.trackInfo;
+    const answer = right && track ? {
+      artist: complete || data.artistFound ? track.artist : undefined,
+      title: complete || data.titleFound ? track.title : undefined,
+      artworkUrl: complete ? track.artworkUrl : undefined
+    } : null;
+
+    if (data.verdict) {
+      // Clear le buzz après jugement
+      setBuzzedBy('');
+      setVerdict({ ...data.verdict, id: Date.now(), final: right && complete, answer });
+      return;
+    }
+
+    // Sans verdict, c'est l'admin qui dévoile (ou masque) lui-même. Un buzz en attente garde l'écran,
+    // sauf si tout est dévoilé : le serveur l'annule alors avec reset_buzzer
+    const revealed = (data.artistFound && !foundArtist) || (data.titleFound && !foundTitle);
+    if (revealed && answer && (complete || !buzzedBy)) {
+      setVerdict({ id: Date.now(), pseudo: '', judgment: 'reveal', points: 0, final: complete, answer });
+    }
   });
 
   const handleGamePaused = useEffectEvent((data) => {
@@ -276,6 +308,7 @@ function SpectatorView() {
   const handleNextQuestion = useEffectEvent((data) => {
     //console.log('⏭️ Next question:', data);
     setBuzzedBy('');
+    setVerdict(null);
     setFoundArtist(false);
     setFoundTitle(false);
     if (data.currentTrack) {
@@ -345,6 +378,21 @@ function SpectatorView() {
       socket.off('spectator_error', handleSpectatorError);
     };
   }, [socket, roomCode]);
+
+  useEffect(() => {
+    if (!verdict) return;
+    // Un peu plus long quand il y a une réponse à lire, encore plus pour la solution complète
+    const duration = verdict.final ? 4500 : verdict.answer ? 3800 : 2800;
+    const timeout = setTimeout(() => setVerdict(null), duration);
+    return () => clearTimeout(timeout);
+  }, [verdict]);
+
+  // Les bandeaux ne se retournent qu'une fois l'écran de buzz ou de verdict refermé
+  useEffect(() => {
+    if (!verdict && !buzzedBy) {
+      setAnnounced({ artist: foundArtist, title: foundTitle });
+    }
+  }, [verdict, buzzedBy, foundArtist, foundTitle]);
 
   // AJOUTE ce useEffect pour gérer le nettoyage automatique des animations :
   useEffect(() => {
@@ -441,6 +489,7 @@ useEffect(() => {
   }, [players]);
 
   const totalPlayers = sortedPlayers.length;
+  const spotlightIndex = sortedPlayers.findIndex(player => player.pseudo === (verdict?.pseudo || buzzedBy));
 
   // Fonction pour revenir à l'accueil
   const navigateToHome = () => {
@@ -504,9 +553,18 @@ useEffect(() => {
     window.dispatchEvent(new Event('toggleSpectatorHeader'));
   };
 
+  const hasTrack = Boolean(roomMusicProviderId(roomOptions) && musicTrackInfo);
+  // Un masquage est immédiat (jamais de réponse qui fuit), une révélation attend `announced`
+  const artistShown = foundArtist && announced.artist;
+  const titleShown = foundTitle && announced.title;
+  const isStandard = (roomOptions?.roomType || 'Standard') === 'Standard';
+  const artistRevealed = isStandard ? artistShown || titleShown : artistShown;
+  const titleRevealed = isStandard ? artistShown || titleShown : titleShown;
+
+  const hiddenCount = totalPlayers - 11;
+
   return (
     <div className={`spectator-view ${isDarkMode ? 'dark-mode' : ''}`}>
-      {/* Bouton pour faire apparaître/disparaître le HeaderMenu */}
       <button 
         className="spectator-header-toggle"
         onClick={toggleHeaderMenu}
@@ -552,49 +610,22 @@ useEffect(() => {
       </div>
 
       {/* NOUVEAU LAYOUT - 3 zones principales */}
-      <div className="spectator-content-grid">
+      <div className={`spectator-content-grid ${hasTrack ? 'music-live' : ''}`}>
         
-        {/* ZONE VERTE - Spotify Display agrandi */}
+        {/* ZONE VERTE - Scène musicale ou attente */}
         <div className="spectator-spotify-big-zone">
-          {roomMusicProviderId(roomOptions) && musicTrackInfo ? (
-            <>
-              {/* En-tête avec jaquette et nom de playlist */}
-              {(musicTrackInfo.playlistInfo?.artworkUrl || musicTrackInfo.playlistInfo?.name) && (
-                <div className="spectator-spotify-header">
-                  {musicTrackInfo.playlistInfo?.artworkUrl && (
-                    <div className="spectator-album-art">
-                      <img 
-                        src={musicTrackInfo.playlistInfo.artworkUrl}
-                        alt="Jaquette de la playlist"
-                        onError={(e) => { (e.target as HTMLImageElement).src = '/default-album-art.png'; }}
-                      />
-                    </div>
-                  )}
-                  {musicTrackInfo.playlistInfo?.name && (
-                    <div className="spectator-playlist-info">
-                      <span className="playlist-icon">📀</span>
-                      <span className="playlist-name">{musicTrackInfo.playlistInfo.name}</span>
-                    </div>
-                  )}
-                </div>
-              )}
-              
-              <div className="spotify-display-wrapper">
-                <MusicTrackDisplay
-                  trackInfo={musicTrackInfo ? {
-                    ...musicTrackInfo,
-                    title: musicTrackInfo.title?.length > 60
-                      ? musicTrackInfo.title.substring(0, 60) + '...'
-                      : musicTrackInfo.title
-                  } : null}
-                  foundArtist={foundArtist}
-                  foundTitle={foundTitle}
-                  roomType={roomOptions.roomType}
-                />
-              </div>
-            </>
+          {hasTrack ? (
+            <SpectatorMusicStage
+              key={musicTrackInfo.id || `${musicTrackInfo.artist}-${musicTrackInfo.title}`}
+              track={musicTrackInfo}
+              artistRevealed={artistRevealed}
+              titleRevealed={titleRevealed}
+              spinning={gameStatus !== 'paused' && !buzzedBy}
+              waiting={trackChangeCountdown !== null}
+            />
           ) : (
             <div className="spectator-status-big">
+              <img className="spectator-idle-logo" src={brandAssets.logo} alt={`Logo ${brand.name}`} />
               <div className="status-card-big">
                 <h2>🎵 Blindtest en cours</h2>
                 <p>
@@ -677,13 +708,12 @@ useEffect(() => {
                   );
                 })}
                 
-                {/* Indication s'il y a plus de 10 joueurs */}
-                {sortedPlayers.length > 10 && (
+                {hiddenCount > 0 && (
                   <tr className="more-players-indicator">
                     <td colSpan={4} className="more-players-text">
                       <div className="more-players-content">
                         <span className="more-players-icon">⋯</span>
-                        <span>et {sortedPlayers.length - 10} autre{sortedPlayers.length - 10 > 1 ? 's' : ''} joueur{sortedPlayers.length - 10 > 1 ? 's' : ''}</span>
+                        <span>et {hiddenCount} autre{hiddenCount > 1 ? 's' : ''} joueur{hiddenCount > 1 ? 's' : ''}</span>
                       </div>
                     </td>
                   </tr>
@@ -696,13 +726,6 @@ useEffect(() => {
         {/* ZONE VIOLETTE - Promo établissement */}
         <div className="spectator-ad-zone">
           <div className="ad-content">
-            <div className="rdv-logo-container">
-              <img 
-                src={brandAssets.logo} 
-                alt={`Logo ${brand.name}`} 
-                className="rdv-logo"
-              />
-            </div>
             <div className="rdv-promo-text">
               <p 
                 className="promo-line session"
@@ -755,10 +778,10 @@ useEffect(() => {
                       excavate: true,
                     }}
                   />
-                  <p className="qr-code-label">QR Code de la salle</p>
+                  <p className="qr-code-label">Rejoindre la partie</p>
                 </div>
                 {!isWifiQRHidden && (
-                  <div className="qr-code-item">
+                  <div className="qr-code-item wifi">
                     <QRCodeSVG 
                       value={getWifiQRString()}
                       size={512}
@@ -773,7 +796,7 @@ useEffect(() => {
                         excavate: true,
                       }}
                     />
-                    <p className="qr-code-label">QR Code WiFi</p>
+                    <p className="qr-code-label">Se connecter au Wi-Fi</p>
                   </div>
                 )}
               </div>
@@ -785,15 +808,21 @@ useEffect(() => {
         </div>
       )}
 
+      <FadeOut>
+        {verdict || buzzedBy ? (
+          <BuzzOverlay
+            buzzedBy={buzzedBy}
+            verdict={verdict}
+            rank={spotlightIndex + 1}
+            score={sortedPlayers[spotlightIndex]?.score}
+          />
+        ) : null}
+      </FadeOut>
+
       {/* ✅ COUNTDOWN OVERLAY - Décompte changement de piste */}
-      {trackChangeCountdown !== null && (
-        <div className="countdown-overlay">
-          <div className="countdown-content">
-            <div className="countdown-message">🎵 Préparez-vous...</div>
-            <div className="countdown-number">{trackChangeCountdown}</div>
-          </div>
-        </div>
-      )}
+      <FadeOut>
+        {trackChangeCountdown !== null ? <CountdownOverlay count={trackChangeCountdown} /> : null}
+      </FadeOut>
     </div>
   );
 }

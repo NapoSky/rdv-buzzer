@@ -31,6 +31,29 @@
     background: radial-gradient(circle at top center, rgba(var(--primary-rgb), 0.1), transparent 70%);
   }
   
+  .home-logo {
+    align-self: center;
+    height: clamp(96px, 16vh, 180px);
+    object-fit: contain;
+    margin-bottom: calc(-1 * clamp(0.75rem, 2vw, 1.5rem));
+  }
+  
+  .admin-toggle {
+    align-self: center;
+    background: none;
+    border: none;
+    padding: 0.5rem 1rem;
+    font-size: 0.9rem;
+    color: inherit;
+    opacity: 0.55;
+    cursor: pointer;
+  }
+  
+  .admin-toggle:hover {
+    opacity: 1;
+    text-decoration: underline;
+  }
+  
   /* Titre principal avec typographie moderne et animation subtile */
   .home-title {
     font-size: clamp(2rem, 5vw, 3.2rem);
@@ -510,4 +533,16 @@
   
   .dark-mode .text-danger {
     color: #e74c3c;
+  }
+  
+  /* Sur téléphone, « Rejoindre » doit rester visible sans défiler malgré le logo */
+  @media (max-width: 600px) {
+    .home-logo {
+      height: 84px;
+    }
+  
+    .home-title {
+      font-size: 1.3rem;
+      margin-bottom: 1rem;
+    }
   }

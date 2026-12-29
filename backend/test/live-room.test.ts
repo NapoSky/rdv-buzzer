@@ -167,7 +167,9 @@ test('publishes ordered pause, judgment, penalty and reset transitions to the th
       const judged = event(spectator, 'judge_answer');
       await step(() => admin.emit('judge_response', { roomCode, playerId: player.id, judgment }),
         'reset_buzzer', views.map(() => roomJudgment));
-      expect(await judged).toMatchObject({ artistFound, titleFound });
+      expect(await judged).toMatchObject({
+        artistFound, titleFound, verdict: { pseudo: 'Aline', judgment, points: 10 },
+      });
     }
 
     const solved = await player.timeout(3_000).emitWithAck('buzz', { roomCode });

@@ -127,6 +127,11 @@
     transition: transform 0.2s ease, box-shadow 0.2s ease;
   }
   
+  /* La ligne de l'artiste s'arrête avant le badge, posé par-dessus le coin */
+  .playlist-badge ~ .trackInfo .artist {
+    margin-right: 5rem;
+  }
+
   .playlist-badge:hover {
     background: rgba(40, 167, 69, 0.15);
     transform: translateY(-1px);
@@ -205,6 +210,9 @@
         border-width: 1px;
         border-radius: 10px;
       }
+    .playlist-badge ~ .trackInfo .artist {
+        margin-right: 4.25rem;
+    }
 }
 
 /* Très petits écrans (ex: 300px) (max-width: 320px) */

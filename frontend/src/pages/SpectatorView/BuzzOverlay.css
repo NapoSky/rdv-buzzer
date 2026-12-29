@@ -1,0 +1,269 @@
+.buzz-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: #ffffff;
+  text-align: center;
+  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  animation: buzzFlash 0.35s ease-out;
+}
+
+.buzz-overlay.pending {
+  background: radial-gradient(circle at center, #ff9800, #6f2d14);
+}
+
+.buzz-overlay.right {
+  background: radial-gradient(circle at center, #2fbe5a, #0a4628);
+}
+
+.buzz-overlay.wrong {
+  background: radial-gradient(circle at center, #e13746, #500a19);
+}
+
+.buzz-overlay.countdown {
+  z-index: 10000;
+  background: radial-gradient(circle at center, #a24bd1, #2d1456);
+}
+
+.buzz-overlay.reveal {
+  background: radial-gradient(circle at center, #2a7fd6, #0b2545);
+}
+
+.buzz-overlay.reveal .buzz-overlay-mascot img {
+  animation: buzzPop 0.6s cubic-bezier(0.34, 1.8, 0.64, 1), buzzWiggle 1.2s ease-in-out 0.6s infinite;
+}
+
+.overlay-slot {
+  display: contents;
+}
+
+.overlay-slot.leaving > .buzz-overlay {
+  pointer-events: none;
+  animation: overlayFadeOut 1s ease-in forwards;
+}
+
+.overlay-slot.leaving > .buzz-overlay.countdown {
+  animation-duration: 1.2s;
+}
+
+@keyframes overlayFadeOut {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.08); }
+}
+
+.buzz-overlay.countdown .buzz-overlay-mascot {
+  height: 24vh;
+}
+
+.buzz-overlay.countdown .buzz-overlay-mascot img {
+  animation: buzzPop 0.6s cubic-bezier(0.34, 1.8, 0.64, 1), buzzWiggle 1s ease-in-out 0.6s infinite;
+}
+
+.buzz-overlay.countdown .buzz-ring {
+  animation: buzzRing 1s ease-out infinite;
+}
+
+.buzz-overlay.countdown .buzz-ring + .buzz-ring {
+  animation-delay: 0.5s;
+}
+
+.buzz-overlay.countdown .vinyl {
+  height: 46vh;
+}
+
+.countdown-digit {
+  font-size: 22vh;
+  font-weight: 900;
+  line-height: 1;
+  color: #2b1a10;
+  text-shadow: none;
+  animation: buzzSlam 0.45s cubic-bezier(0.34, 1.6, 0.64, 1) both;
+}
+
+/* La solution s'affiche avec le verdict : le pseudo lui laisse de la place */
+.buzz-overlay.final .buzz-confetti span {
+  animation-iteration-count: infinite;
+}
+
+.buzz-overlay.answered .buzz-overlay-pseudo {
+  font-size: clamp(2rem, 8vh, 6rem);
+}
+
+.buzz-overlay-media {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5vw;
+}
+
+.buzz-overlay.final .buzz-overlay-mascot {
+  height: 32vh;
+}
+
+.buzz-overlay-artwork {
+  height: 32vh;
+  width: 32vh;
+  object-fit: cover;
+  border: 6px solid #ffffff;
+  border-radius: 20px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  animation: buzzPop 0.6s cubic-bezier(0.34, 1.8, 0.64, 1) 0.2s both;
+}
+
+.buzz-overlay-answer {
+  font-size: clamp(1.8rem, 7vh, 5rem);
+  font-weight: 900;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  animation: buzzSlam 0.45s cubic-bezier(0.34, 1.6, 0.64, 1) 0.35s both;
+}
+
+.buzz-overlay-answer.title {
+  font-size: clamp(1.5rem, 5.5vh, 4rem);
+  color: #ffe066;
+  animation-delay: 0.5s;
+}
+
+.buzz-overlay-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5vh;
+  padding: 0 4vw;
+  max-width: 100%;
+}
+
+.buzz-overlay.wrong .buzz-overlay-content {
+  animation: buzzShake 0.6s ease-in-out;
+}
+
+.buzz-overlay-mascot {
+  position: relative;
+  height: 30vh;
+  aspect-ratio: 1;
+}
+
+.buzz-overlay-mascot img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: buzzPop 0.6s cubic-bezier(0.34, 1.8, 0.64, 1);
+}
+
+.buzz-overlay.pending .buzz-overlay-mascot img {
+  animation: buzzPop 0.6s cubic-bezier(0.34, 1.8, 0.64, 1), buzzWiggle 1.2s ease-in-out 0.6s infinite;
+}
+
+.buzz-overlay.right .buzz-overlay-mascot img {
+  animation: buzzJump 0.8s ease-in-out infinite;
+}
+
+.buzz-overlay.wrong .buzz-overlay-mascot img {
+  animation: buzzSulk 0.8s ease-out forwards;
+}
+
+.buzz-ring {
+  position: absolute;
+  inset: 10%;
+  border: 6px solid rgba(255, 255, 255, 0.7);
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.buzz-overlay.pending .buzz-ring {
+  animation: buzzRing 1.5s ease-out infinite;
+}
+
+.buzz-overlay.pending .buzz-ring + .buzz-ring {
+  animation-delay: 0.75s;
+}
+
+.buzz-overlay-title {
+  font-size: clamp(2rem, 8vh, 6rem);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  animation: buzzSlam 0.45s cubic-bezier(0.34, 1.6, 0.64, 1) both;
+}
+
+.buzz-overlay-pseudo {
+  font-size: clamp(2.5rem, 13vh, 10rem);
+  font-weight: 900;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+  animation: buzzSlam 0.45s cubic-bezier(0.34, 1.6, 0.64, 1) 0.12s both;
+}
+
+.buzz-overlay-points {
+  font-size: clamp(2.5rem, 10vh, 8rem);
+  font-weight: 900;
+  line-height: 1;
+  color: #ffe066;
+  animation: buzzPop 0.6s cubic-bezier(0.34, 1.8, 0.64, 1) 0.3s both;
+}
+
+.buzz-overlay-rank,
+.buzz-overlay-timer {
+  font-size: clamp(1.1rem, 3.5vh, 2.5rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.9;
+}
+
+.buzz-confetti span {
+  position: absolute;
+  top: -5vh;
+  width: 0.9rem;
+  height: 1.6rem;
+  animation: buzzConfetti linear both;
+}
+
+@keyframes buzzFlash {
+  from { opacity: 0; filter: brightness(3); }
+  to { opacity: 1; filter: brightness(1); }
+}
+
+@keyframes buzzPop {
+  from { transform: scale(0) rotate(-25deg); }
+  to { transform: scale(1) rotate(0); }
+}
+
+@keyframes buzzSlam {
+  from { opacity: 0; transform: scale(2.5); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes buzzWiggle {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-6deg); }
+  75% { transform: rotate(6deg); }
+}
+
+@keyframes buzzJump {
+  0%, 100% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-4vh) scale(1.06); }
+}
+
+@keyframes buzzSulk {
+  to { transform: translateY(3vh) rotate(-14deg); filter: grayscale(0.7); }
+}
+
+@keyframes buzzShake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-3vw); }
+  40%, 80% { transform: translateX(3vw); }
+}
+
+@keyframes buzzRing {
+  from { opacity: 1; transform: scale(0.6); }
+  to { opacity: 0; transform: scale(2); }
+}
+
+@keyframes buzzConfetti {
+  to { transform: translateY(115vh) rotate(720deg); }
+}

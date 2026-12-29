@@ -7,7 +7,7 @@ import { ThemeContext } from '../../contexts/ThemeContext';
 import './HomePage.css';  // Import du CSS local
 import { useNotification } from '../../contexts/NotificationContext';
 import { storage } from '../../utils/storage';
-import { brand } from '../../config/brand';
+import { brand, brandAssets } from '../../config/brand';
 
 const ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD;
 const OPERATOR_PASSWORD = import.meta.env.VITE_OPERATOR_PASSWORD;
@@ -64,6 +64,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     warn?: (message: string) => void;
   };
   const [showCreateRoomDialog, setShowCreateRoomDialog] = useState(false);
+  const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [roomOptions, setRoomOptions] = useState({
     roomType: 'Titre/Artiste',
     pointsCorrect: 10,
@@ -313,6 +314,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
 
   return (
     <div className={`home-container ${isDarkMode ? 'dark-mode' : ''}`}>
+      <img className="home-logo" src={brandAssets.logo} alt={`Logo ${brand.name}`} />
       <h1 className="home-title">Prêt(e) pour un blindtest ? 😏</h1>
       
       <div className="card">
@@ -388,6 +390,11 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
         )}
       </div>
 
+      {!isAdminAuthenticated && !showAdminLogin ? (
+        <button type="button" className="admin-toggle" onClick={() => setShowAdminLogin(true)}>
+          🔑 La cave du patron
+        </button>
+      ) : (
       <div className="card admin-card">
         <h2>La cave du patron</h2>
         {!isAdminAuthenticated ? (
@@ -413,6 +420,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
                 onChange={(e) => setAdminPassword(e.target.value)}
                 className="form-control my-2"
                 autoComplete="current-password"
+                autoFocus
               />
               <button type="submit" className="btn btn-secondary">
                 Se connecter en tant qu'admin
@@ -428,6 +436,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
           </div>
         )}
       </div>
+      )}
 
       <footer className="page-footer">
         {/* Lien Instagram ajouté */}

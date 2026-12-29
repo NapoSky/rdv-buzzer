@@ -4,7 +4,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { AdminAuthContext } from '../../../contexts/AdminAuthContext';
 import { ThemeContext } from '../../../contexts/ThemeContext';
-import { brand } from '../../../config/brand';
+import { brand, brandAssets } from '../../../config/brand';
 import './HeaderMenu.css';
 
 function HeaderMenu({ activeRoomCode }: { activeRoomCode: string | null; adminAuthenticated?: boolean }) {
@@ -50,7 +50,7 @@ function HeaderMenu({ activeRoomCode }: { activeRoomCode: string | null; adminAu
         {/* Groupe logo + navigation principale */}
         <div className="brand-nav-group">
           <Link className="brand" to="/">
-            <span className="brand-emoji">🎙️</span>
+            <img className="brand-logo" src={brandAssets.logo} alt="" />
             <span className="brand-text">{brand.name}</span>
           </Link>
 

@@ -11,6 +11,38 @@ function Changelog() {
   // Données du changelog - vous pouvez les externaliser dans un fichier JSON plus tard
   const changelogEntries = [
     {
+      version: "2.7.0",
+      date: "2026-12-29",
+      type: "minor",
+      title: "Des buzz qui en jettent",
+      changes: [
+        {
+          type: "feature",
+          text: "Spectateur : Buzz, verdicts et décompte s’affichent en plein écran animé."
+        },
+        {
+          type: "feature",
+          text: "Spectateur : Pendant la musique, un vinyle tourne et des cartes dévoilent l’artiste et le titre."
+        },
+        {
+          type: "improvement",
+          text: "Admin : La connexion de l’accueil est repliée derrière « La cave du patron »."
+        },
+        {
+          type: "improvement",
+          text: "Client : Buzzer plus grand avec une couleur par état, et classement déplié bien plus fourni."
+        },
+        {
+          type: "improvement",
+          text: "Spectateur : Thèmes épurés et QR codes plus grands."
+        },
+        {
+          type: "fix",
+          text: "Client : Plus rien ne se chevauche sur les petits écrans."
+        }
+      ]
+    },
+    {
       version: "2.6.1",
       date: "2026-12-29",
       type: "patch",

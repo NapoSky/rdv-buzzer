@@ -368,13 +368,13 @@
 
 .countdown-circle-bg {
   fill: none;
-  stroke: rgba(255, 255, 255, 0.2);
+  stroke: rgba(127, 127, 127, 0.25); /* Visible sur fond clair comme sombre */
   stroke-width: 8;
 }
 
 .countdown-circle-progress {
   fill: none;
-  stroke: #10b981; /* Vert vif pour light mode */
+  stroke: #a24bd1; /* Violet, comme le bouton pendant le décompte */
   stroke-width: 8;
   stroke-linecap: round;
   stroke-dasharray: 659.73; /* Circonférence du cercle (2 * PI * 105) */
@@ -382,9 +382,13 @@
   animation: countdown-fill 2.95s linear forwards;
 }
 
-/* Cyan pour dark mode */
+/* Plus clair pour le dark mode */
 .dark-mode .countdown-circle-progress {
-  stroke: #06b6d4;
+  stroke: #c084fc;
+}
+
+.countdown-circle.pause-circle .countdown-circle-bg {
+  stroke: var(--warning);
 }
 
 /* Pénalité : le même anneau, en filigrane pour que l'état désactivé prédomine */
@@ -452,10 +456,21 @@
   animation: pulse-buzzing 1s infinite ease-in-out;
 }
 
+/* Mêmes codes que le grand écran : violet pour « Préparez-vous », orange pour le buzz */
 .buzz-button.countdown {
-  background: linear-gradient(145deg, #ff8c42, #ff6b1a);
+  background: linear-gradient(145deg, #a24bd1, #5b21b6);
   cursor: not-allowed;
-  box-shadow: 0 4px 12px rgba(255, 140, 66, 0.4);
+  box-shadow: 0 4px 12px rgba(162, 75, 209, 0.4);
+}
+
+/* Le halo rouge n'a de sens que quand on peut buzzer */
+.client-view .buzz-button:not(.active)::after {
+  display: none;
+}
+
+.client-view.dark-mode .buzz-button.disabled,
+.client-view.dark-mode .buzz-button.paused {
+  background: linear-gradient(145deg, #3a3a42, #2a2a30);
 }
 
 .buzz-button-content {
@@ -979,22 +994,12 @@ body:has(.client-view .ranking-header) .Toastify__close-button {
   font-weight: 600;
 }
 
-.position-medal.gold {
-  background: linear-gradient(145deg, #ffd700, #ffb700);
-  color: #7d5700;
-  box-shadow: 0 2px 4px rgba(255, 215, 0, 0.3);
-}
-
-.position-medal.silver {
-  background: linear-gradient(145deg, #c0c0c0, #a0a0a0);
-  color: #505050;
-  box-shadow: 0 2px 4px rgba(192, 192, 192, 0.3);
-}
-
-.position-medal.bronze {
-  background: linear-gradient(145deg, #cd7f32, #a05a20);
-  color: #fff;
-  box-shadow: 0 2px 4px rgba(205, 127, 50, 0.3);
+/* Mêmes médailles que sur le grand écran */
+.client-view .ranking-table .position-medal {
+  width: 30px;
+  height: 30px;
+  font-size: 1.5rem;
+  line-height: 1;
 }
 
 .position-number {
@@ -1208,7 +1213,7 @@ tr.buzzed-player {
 
 /* Lorsque c'est un autre utilisateur qui a buzzé */
 .dialog-content.other-buzzed .dialog-title .buzz-icon {
-  color: var(--danger) !important;
+  color: #ff8c1a !important;
   animation: pulse-buzz-icon 2s infinite ease-in-out;
 }
 
@@ -1217,7 +1222,7 @@ tr.buzzed-player {
 }
 
 .buzzed-dialog.other-buzzed {
-  border: 3px solid var(--danger);
+  border: 3px solid #ff8c1a;
 }
 
 .buzzed-message {
@@ -1230,7 +1235,7 @@ tr.buzzed-player {
 }
 
 .buzzed-message.other {
-  color: var(--danger);
+  color: #ff8c1a;
 }
 
 .admin-missing-dialog {
@@ -2492,4 +2497,197 @@ tr.buzzed-player {
 @keyframes pulse-text {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.7; }
+}
+
+/* Taille du buzzer, au-dessus des réglages par écran : il grandit avec le téléphone */
+.client-view {
+  --buzzer: clamp(200px, min(62vw, 32vh), 250px);
+}
+
+.client-view .buzz-button-wrapper {
+  width: calc(var(--buzzer) * 1.12);
+  height: calc(var(--buzzer) * 1.12);
+}
+
+/* Le buzzer ne « respire » que lorsqu'on peut appuyer : immobile, il reste calé dans ses anneaux */
+.client-view .buzz-button:not(.active):not(.buzzing) {
+  animation: none;
+}
+
+.client-view .buzz-button {
+  width: var(--buzzer);
+  height: var(--buzzer);
+}
+
+.client-view .buzz-button .buzz-icon {
+  width: calc(var(--buzzer) * 0.26);
+  height: calc(var(--buzzer) * 0.26);
+}
+
+.client-view .buzz-button .buzz-text {
+  font-size: calc(var(--buzzer) * 0.23);
+}
+
+.client-view .buzz-button.countdown .buzz-text {
+  font-size: calc(var(--buzzer) * 0.3);
+}
+
+/* Colonnes du classement : seul le pseudo se tronque, « Score » et « Statut » gardent leur largeur */
+.client-view .ranking-table {
+  table-layout: fixed;
+}
+
+.client-view .ranking-table th {
+  white-space: nowrap;
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
+  letter-spacing: normal;
+}
+
+.client-view .ranking-table td {
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
+}
+
+.client-view .ranking-table th:nth-child(1),
+.client-view .ranking-table td.position-cell {
+  width: 3.5rem;
+  max-width: none;
+}
+
+.client-view .ranking-table th:nth-child(2),
+.client-view .ranking-table td.pseudo-cell {
+  width: auto;
+  max-width: none;
+}
+
+.client-view .ranking-table th:nth-child(3),
+.client-view .ranking-table td.score-cell {
+  width: 4.5rem;
+  max-width: none;
+  text-align: right;
+}
+
+.client-view .ranking-table th:nth-child(4),
+.client-view .ranking-table td.status-cell {
+  width: 4.5rem;
+  max-width: none;
+  text-align: center;
+}
+
+/* Déplié, le classement monte jusque sous le buzzer, en lignes serrées pour montrer un maximum de joueurs */
+.client-view .footer-zone.expanded {
+  max-height: max(180px, calc(100dvh - var(--buzzer) - 205px));
+}
+
+.client-view .ranking-table-container {
+  min-height: 0;
+  margin-bottom: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.client-view .ranking-table th {
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+  font-size: 0.7rem;
+}
+
+.client-view .ranking-table td {
+  height: auto;
+  padding-top: 0.2rem;
+  padding-bottom: 0.2rem;
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+
+.client-view .ranking-table .position-medal {
+  height: 22px;
+  font-size: 1.15rem;
+}
+
+.client-view .ranking-table .position-number,
+.client-view .ranking-table .player-status {
+  height: 22px;
+  width: 22px;
+}
+
+/* Petits écrans : le buzzer et les marges se resserrent pour que le morceau reste au-dessus du classement */
+@media (max-height: 600px) {
+  .client-view {
+    --buzzer: 160px;
+  }
+
+  .client-view .header-zone {
+    padding: 0;
+  }
+
+  .client-view .room-info {
+    gap: 0.35rem;
+  }
+
+  .client-view .room-code h2 {
+    font-size: 1.2rem;
+    padding: 0.4rem 1rem;
+  }
+
+  .client-view .player-info {
+    padding: 0.4rem 0.75rem;
+  }
+
+  .client-view .buzz-zone {
+    flex: none;
+    margin: 0.25rem 0;
+    padding: 0;
+    min-height: 0;
+  }
+
+  .client-view .spotifyDisplayContainer {
+    margin: 0.25rem auto;
+  }
+}
+
+/* La barre du classement doit tenir entière, y compris avec « Partie en pause » */
+@media (max-width: 480px) {
+  .client-view .ranking-header-right:has(.game-status.paused) .time-sync-status.synced {
+    display: none;
+  }
+
+  .client-view .ranking-header {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+
+  .client-view .ranking-header-left,
+  .client-view .ranking-header-right {
+    gap: 0.3rem;
+  }
+
+  .client-view .ranking-header h3 {
+    font-size: 1rem;
+  }
+
+  .client-view .current-rank-indicator {
+    margin-left: 0;
+    padding: 0.15rem 0.35rem;
+    font-size: 0.75rem;
+  }
+
+  .client-view .ranking-header .game-status {
+    padding: 0.2rem 0.45rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+}
+
+/* Écrans étroits : replié, le classement ne montre que sa barre */
+@media (max-width: 350px) {
+  .client-view .footer-zone:not(.expanded) {
+    max-height: 50px;
+  }
+
+  /* L'horloge ne reste que tant qu'elle se synchronise */
+  .client-view .time-sync-status.synced {
+    display: none;
+  }
 }

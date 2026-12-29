@@ -1,0 +1,92 @@
+/* Thème sombre épuré : des gris neutres, sans bordures ni ombres ; la couleur est réservée au jeu */
+
+.dark-mode.spectator-view {
+  --surface: #19191d;
+  --surface-raised: #232328;
+  --hairline: #26262c;
+  --muted: #8b8b94;
+  --bg-secondary: var(--surface);
+  background: #0e0e11;
+}
+
+.dark-mode.spectator-view .spectator-spotify-big-zone,
+.dark-mode.spectator-view .spectator-ranking-compact,
+.dark-mode.spectator-view .spectator-ad-zone {
+  background: var(--surface);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.dark-mode.spectator-view .spectator-room-info {
+  padding: 0.5rem 0.5rem;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.dark-mode.spectator-view .spectator-room-code h2 {
+  font-size: 1.8rem;
+}
+
+.dark-mode.spectator-view .spectator-icon {
+  color: var(--muted);
+}
+
+.dark-mode.spectator-view .spectator-badge,
+.dark-mode.spectator-view .game-status,
+.dark-mode.spectator-view .player-count {
+  background: var(--surface-raised);
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text-dark, #e0e0e0);
+}
+
+/* La pause doit rester repérable */
+.dark-mode.spectator-view .game-status.spectator-paused {
+  color: #ffc107;
+}
+
+.dark-mode.spectator-view .spectator-ranking-header {
+  border-bottom-color: transparent;
+}
+
+.dark-mode.spectator-view .spectator-ranking-table th,
+.dark-mode.spectator-view .spectator-ranking-table td {
+  border-bottom-color: var(--hairline);
+}
+
+.dark-mode.spectator-view .spectator-ranking-table th,
+.dark-mode.spectator-view .spectator-ranking-table th:nth-child(3) {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dark-mode.spectator-view .spectator-ranking-table .score-cell,
+.dark-mode.spectator-view .spectator-ranking-table .player-score {
+  color: #ffffff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.dark-mode.spectator-view .position-number {
+  background: transparent;
+  color: var(--muted);
+}
+
+.dark-mode.spectator-view .more-players-text {
+  color: var(--muted);
+}
+
+.dark-mode.spectator-view .promo-line {
+  background: var(--surface-raised);
+  border-color: transparent;
+}
+
+.dark-mode.spectator-view .status-card-big {
+  background: transparent;
+  border-color: transparent;
+}

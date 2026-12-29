@@ -56,8 +56,10 @@ body.dark-mode .modern-header {
  text-decoration: none;
 }
 
-.brand-emoji {
- font-size: 1.5rem;
+.brand-logo {
+ width: 2.5rem;
+ height: 2.5rem;
+ object-fit: contain;
 }
 
 /* Brand et navigation principale */
