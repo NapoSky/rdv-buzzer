@@ -11,6 +11,34 @@ function Changelog() {
   // Données du changelog - vous pouvez les externaliser dans un fichier JSON plus tard
   const changelogEntries = [
     {
+      version: "2.6.0",
+      date: "2026-12-29",
+      type: "minor",
+      title: "Playlists YouTube et commandes musicales pour l’admin",
+      changes: [
+        {
+          type: "feature",
+          text: "YouTube : L’admin peut animer une partie avec une playlist YouTube, sans compte obligatoire. La musique se met en pause au buzz et reprend après le jugement."
+        },
+        {
+          type: "feature",
+          text: "Commandes : Piste précédente, lecture/pause et piste suivante sont disponibles directement dans la salle admin, avec Spotify comme avec YouTube."
+        },
+        {
+          type: "improvement",
+          text: "Musique : Un seul bouton regroupe désormais Spotify et YouTube dans une bulle."
+        },
+        {
+          type: "improvement",
+          text: "Tablette : Les fenêtres Spotify et YouTube tiennent à l’écran sans défilement et se ferment d’elles-mêmes au buzz."
+        },
+        {
+          type: "fix",
+          text: "Buzz : Recharger la page admin pendant une pénalité ne rouvre plus la fenêtre de buzz d’un joueur déjà jugé."
+        }
+      ]
+    },
+    {
       version: "2.5.0",
       date: "2026-12-29",
       type: "minor",
@@ -18,19 +46,19 @@ function Changelog() {
       changes: [
         {
           type: "fix",
-          text: "Reconnexion — Après une coupure, les joueurs, les admins et les spectateurs retrouvent automatiquement leur salle, avec les scores et l’état de pause."
+          text: "Reconnexion : Après une coupure, les joueurs, les admins et les spectateurs retrouvent automatiquement leur salle, avec les scores et l’état de pause."
         },
         {
           type: "fix",
-          text: "Classement — Les scores de chaque salle sont enregistrés quand plusieurs salles ferment en même temps."
+          text: "Classement : Les scores de chaque salle sont enregistrés quand plusieurs salles ferment en même temps."
         },
         {
           type: "improvement",
-          text: "Technique — L’application repose désormais sur une base logicielle modernisée pour faciliter les mises à jour et l’ajout de nouvelles fonctionnalités."
+          text: "Technique : L’application repose désormais sur une base logicielle modernisée pour faciliter les mises à jour et l’ajout de nouvelles fonctionnalités."
         },
         {
           type: "improvement",
-          text: "Musique — La gestion de la musique a été revue pour préparer l’arrivée d’autres services aux côtés de Spotify."
+          text: "Musique : La gestion de la musique a été revue pour préparer l’arrivée d’autres services aux côtés de Spotify."
         }
       ]
     },
