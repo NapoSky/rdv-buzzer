@@ -52,6 +52,10 @@ export function useRoomLyrics(roomCode: string, found: boolean) {
   return found && state?.lyrics?.lines.length ? state : null;
 }
 
+function WaitingNotes() {
+  return <>{['♪', '♫', '♪'].map((note, rank) => <span key={rank} className="note">{note}</span>)}</>;
+}
+
 function SpectatorLyrics({ lyrics, playback, receivedAt }: LyricsState) {
   const [now, setNow] = useState(Date.now);
 
@@ -75,7 +79,7 @@ function SpectatorLyrics({ lyrics, playback, receivedAt }: LyricsState) {
     Math.min(1, Math.max(0, (position - word.timeMs) / Math.max(1, word.endMs - word.timeMs))) * 100;
 
   return (
-    <div className={`stage-lyrics ${synced ? 'synced' : ''}`}>
+    <div className={`stage-lyrics ${synced ? 'synced' : ''} ${playback?.playing ? '' : 'paused'}`}>
       {[current - 1, current, current + 1].map(index => (
         <p key={index} className={index === current ? 'current' : ''}>
           {index === current && lines[index]?.words?.length
@@ -88,7 +92,7 @@ function SpectatorLyrics({ lyrics, playback, receivedAt }: LyricsState) {
                 {word.text}
               </span>
             ))
-            : lines[index]?.text || (index === current ? '♪' : '\u00a0')}
+            : lines[index]?.text || (index === current ? <WaitingNotes /> : '\u00a0')}
         </p>
       ))}
     </div>

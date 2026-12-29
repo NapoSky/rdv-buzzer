@@ -125,7 +125,10 @@ function wordLines(record: LrclibRecord) {
   if (!record.hasWordSync || !record.lyricsfile) return null;
   try {
     const lines = parseLyricsfile(record.lyricsfile);
-    return lines.some(line => line.words.length) ? lines : null;
+    if (!lines.some(line => line.words.length)) return null;
+    // Le Lyricsfile ne marque pas les ponts instrumentaux, contrairement aux lignes vides du LRC
+    const breaks = parseLrc(record.syncedLyrics).filter(line => !line.text);
+    return [...lines.filter(line => line.text), ...breaks].sort((a, b) => a.timeMs - b.timeMs);
   } catch (error) {
     logger.warn('LYRICS', 'Lyricsfile illisible', { title: record.trackName, error: String(error) });
     return null;

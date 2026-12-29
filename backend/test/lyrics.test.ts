@@ -70,7 +70,7 @@ lines:
   - text: deux
     start_ms: 14100
 `;
-  const at = (stamp: string, extra = {}) => record(200, { syncedLyrics: `[${stamp}] un deux`, ...extra });
+  const at = (stamp: string, extra = {}) => record(200, { syncedLyrics: `[${stamp}] un deux\n[00:15.00]`, ...extra });
   const outlier = at('00:03.00', { hasWordSync: true, lyricsfile: lyricsfile.replace(/13400/g, '3000') });
   const agreeing = [at('00:13.50'), at('00:13.40', { hasWordSync: true, lyricsfile })];
 
@@ -78,7 +78,7 @@ lines:
     timeMs: 13400,
     text: 'un deux',
     words: [{ timeMs: 13400, endMs: 14100, text: 'un ' }, { timeMs: 14100, endMs: 15000, text: 'deux' }],
-  }]);
+  }, { timeMs: 15000, text: '' }]);
 });
 
 test('skips timestamps copied from a longer version under the right duration', () => {
