@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './YouTubePanel.css';
+import '../../shared/modals/admin/MusicModal.css';
 import { getSocket } from '../../../services/socket/socketService';
 import { loadYouTubeApi, parsePlaylistId, setActiveYouTubePlayer, type YouTubePlayer } from '../../../services/music/youtube';
 import type { Track } from '../../../types/game';
@@ -162,7 +163,7 @@ const YouTubePanel = ({
     // Closing only hides the modal: the player stays mounted so the music keeps playing.
     // Rendered in <body>: the admin container clips and repositions fixed descendants.
     <div
-      className={`modal show youtube-modal ${open ? '' : 'closed'}`}
+      className={`modal show music-modal youtube-modal ${open ? '' : 'closed'}`}
       role="dialog"
       aria-label="Lecteur YouTube"
       aria-hidden={!open}

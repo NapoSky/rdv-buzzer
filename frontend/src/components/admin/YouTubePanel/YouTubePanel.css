@@ -18,6 +18,8 @@
 .youtube-player {
   aspect-ratio: 16 / 9;
   width: 100%;
+  /* Shrinks on short screens, down to the smallest size YouTube allows. */
+  max-height: max(200px, calc(100dvh - 520px));
 }
 
 .youtube-player.empty {
@@ -43,14 +45,6 @@
   gap: 8px;
 }
 
-/* Overrides the full-width, stacked buttons of the admin view so the modal fits on a tablet. */
-.youtube-modal .btn {
-  width: auto;
-  min-height: 44px;
-  margin: 0;
-  padding-block: 6px;
-}
-
 .youtube-modal .youtube-actions .btn {
   flex: 1;
 }
@@ -59,9 +53,4 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-}
-
-.youtube-modal .modal-footer {
-  justify-content: space-between;
-  gap: 8px;
 }

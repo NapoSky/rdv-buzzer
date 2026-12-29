@@ -1,4 +1,6 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
+import './MusicModal.css';
 import type { MusicProvider } from '../../../../services/music/providers';
 import type { Track } from '../../../../types/game';
 
@@ -39,11 +41,12 @@ const MusicConnectionModal = ({
 }) => {
   if (!show) return null;
 
-  return (
-    <div className="modal show">
+  return createPortal(
+    // Rendered in <body>: inside the admin container the modal is limited to its height and scrolls.
+    <div className="modal show music-modal">
       <div className="modal-dialog modal-dialog-centered">
         <div className="modal-content">
-          <div className="modal-header">
+          <div className="modal-header d-flex">
             <h5 className="modal-title">
               <i className={`${provider.iconClass} me-2`}></i>
               {provider.name} {connected ? 'connecté' : 'non connecté'}
@@ -146,7 +149,8 @@ const MusicConnectionModal = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 

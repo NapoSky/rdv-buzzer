@@ -67,6 +67,10 @@ function AdminRoomView() {
   const clearBuzzTimeoutRef = useRef(null); // ✅ RÉFÉRENCE pour annuler les timeouts
   const lastProcessedBuzzRef = useRef(null); // ✅ RÉFÉRENCE pour éviter le spam de buzz
   const [showMusicConnectionModal, setShowMusicConnectionModal] = useState(false);
+  useEffect(() => {
+    // The judgment modal must not be covered.
+    if (buzzedPlayer) setShowMusicConnectionModal(false);
+  }, [buzzedPlayer]);
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [isConnectedToRoom, setIsConnectedToRoom] = useState(false);
   const { provider, status, refreshStatus } = useRoomMusic(isConnectedToRoom ? roomCode : '', roomMusicProviderId(currentRoomOptions));
@@ -164,10 +168,11 @@ function AdminRoomView() {
            setCurrentRoomOptions(DEFAULT_ROOM_OPTIONS);
         }
         
-        // ✅ RESTAURATION DU BUZZ : Vérifier si un joueur a buzzé
+        // ✅ RESTAURATION DU BUZZ : Vérifier si un joueur attend un jugement
+        // (le drapeau `buzzed` des joueurs désigne aussi les pénalités en cours)
         if (joinResponse.players) {
           const buzzedPlayerId = Object.keys(joinResponse.players).find(
-            id => joinResponse.players[id].buzzed === true && !joinResponse.players[id].isAdmin
+            id => joinResponse.players[id].pseudo === joinResponse.firstBuzzPlayer && !joinResponse.players[id].isAdmin
           );
           
           if (buzzedPlayerId) {
