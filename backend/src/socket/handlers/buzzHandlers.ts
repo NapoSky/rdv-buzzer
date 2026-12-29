@@ -12,6 +12,8 @@ const buzzerGracePeriods = {};
 // Stockage des latences moyennes par joueur
 const playerLatencies = {};
 
+const PENALTY_TICK_MS = 100;
+
 /**
  * Attache les événements de buzz au socket
  * @param {Socket} socket - Socket client
@@ -305,6 +307,11 @@ function handleBuzz(socket, io, data, callback) {
     // Vérifier si la partie est en pause
     if (room.paused) {
       return callback({ error: 'La partie est en pause' });
+    }
+
+    const penalty = room.players[socket.id]?.penalty;
+    if (penalty) {
+      return callback({ error: 'Pénalité en cours, veuillez patienter', remainingMs: penalty.remainingMs });
     }
 
     // ✅ VALIDATION SERVEUR : Vérifier le délai de 3 secondes après changement de track Spotify
@@ -689,6 +696,8 @@ function handleResetBuzzer(socket, io, data) {
     for (let id in room.players) {
       if (room.players[id]) { // Vérification de sécurité
         room.players[id].buzzed = false;
+        // Seul le bouton "Reset Buzzer" de l'admin lève les pénalités
+        if (data.liftPenalties === true) delete room.players[id].penalty;
       }
     }
 
@@ -744,52 +753,73 @@ function handleDisableBuzzer(socket, io, data) {
     }
 
     // Marquer le joueur comme buzzed (pour le bloquer visuellement/logiquement)
-    room.players[playerId].buzzed = true;
+    const player = room.players[playerId];
+    const durationMs = penaltyDurationSeconds * 1000;
+    // Un délai personnalisé suit une bonne réponse partielle : ce n'est pas une pénalité
+    const penalty = { remainingMs: durationMs, duration: durationMs, isPenalty: customDelay === undefined, frozen: false };
+    // Stockée sur le joueur : elle le suit à la reconnexion et survit aux jugements suivants
+    player.penalty = penalty;
+    player.buzzed = true;
     
     // Informer tous les joueurs de la salle (pour màj UI)
     io.to(roomCode).emit('update_players', room.players);
     
     // Notifier le joueur concerné de la désactivation temporaire (pour l'UI)
-    const durationMs = penaltyDurationSeconds * 1000;
-    io.to(playerId).emit('buzzer_disabled', { duration: durationMs });
+    io.to(playerId).emit('buzzer_disabled', { duration: durationMs, isPenalty: penalty.isPenalty });
     
     logger.info('DISABLE_BUZZER', 'Buzzer temporairement désactivé', {
       roomCode,
       playerId,
       duration: penaltyDurationSeconds,
-      pseudo: room.players[playerId].pseudo
+      pseudo: player.pseudo
     });
 
-    // Réactiver après la durée spécifiée
-    setTimeout(() => {
+    // Le décompte n'avance que si personne n'a la main. L'état est relu à chaque pas plutôt que
+    // branché sur chaque événement : une reprise oubliée bloquerait le joueur pour de bon.
+    let lastTick = Date.now();
+    const ticker = setInterval(() => {
       try {
-        // Re-vérifier l'existence de la salle et du joueur
-        const currentRoom = Room.get(roomCode);
-        if (currentRoom && currentRoom.players[playerId]) {
-          // Ne réactiver que si le joueur est toujours marqué comme 'buzzed' (évite conflits)
-          if (currentRoom.players[playerId].buzzed) {
-              currentRoom.players[playerId].buzzed = false;
-              
-              // AJOUT ICI: Si c'est ce joueur qui avait le firstBuzz, le réinitialiser
-              if (currentRoom.firstBuzz === playerId) {
-                  Room.resetBuzz(roomCode); // Réinitialiser firstBuzz et lastBuzz
-              }
-              
-              io.to(roomCode).emit('update_players', currentRoom.players);
-              io.to(playerId).emit('buzzer_enabled'); // Informer le joueur qu'il est réactivé
-              
-              logger.info('DISABLE_BUZZER', 'Buzzer réactivé après délai', {
-                roomCode,
-                playerId,
-                duration: penaltyDurationSeconds,
-                pseudo: currentRoom.players[playerId].pseudo
-              });
+        // Le joueur a pu changer de socket entre-temps ; la pénalité a aussi pu être levée
+        const currentId = Room.get(roomCode) === room
+          && Object.keys(room.players).find(id => room.players[id].penalty === penalty);
+        if (!currentId) return clearInterval(ticker);
+
+        const now = Date.now();
+        if (!penalty.frozen) penalty.remainingMs -= now - lastTick;
+        lastTick = now;
+
+        const currentPlayer = room.players[currentId];
+        if (penalty.remainingMs > 0) {
+          const frozen = !!room.players[room.firstBuzz]?.buzzed;
+          if (frozen !== penalty.frozen) {
+            penalty.frozen = frozen;
+            io.to(currentId).emit('penalty_state', { ...penalty });
           }
+          return;
         }
+
+        clearInterval(ticker);
+        delete currentPlayer.penalty;
+        currentPlayer.buzzed = false;
+        
+        // AJOUT ICI: Si c'est ce joueur qui avait le firstBuzz, le réinitialiser
+        if (room.firstBuzz === currentId) {
+            Room.resetBuzz(roomCode); // Réinitialiser firstBuzz et lastBuzz
+        }
+        
+        io.to(roomCode).emit('update_players', room.players);
+        io.to(currentId).emit('buzzer_enabled'); // Informer le joueur qu'il est réactivé
+        
+        logger.info('DISABLE_BUZZER', 'Buzzer réactivé après délai', {
+          roomCode,
+          playerId: currentId,
+          duration: penaltyDurationSeconds,
+          pseudo: currentPlayer.pseudo
+        });
       } catch (timeoutError) {
         logger.error('DISABLE_BUZZER', 'Erreur dans le timeout de réactivation', timeoutError);
       }
-    }, durationMs);
+    }, PENALTY_TICK_MS);
     
   } catch (error) {
     logger.error('DISABLE_BUZZER', 'Erreur lors de la désactivation', error);

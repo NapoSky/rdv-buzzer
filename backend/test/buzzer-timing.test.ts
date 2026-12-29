@@ -209,7 +209,7 @@ describe.each(versions)('$title buzzer timing', ({ room: { Room }, buzz, players
     expect(press(alice)).toEqual({ received: true });
   });
 
-  test('keeps another player eligible after an incorrect judgment and preserves their win when the penalty expires', () => {
+  test('keeps another player eligible after an incorrect judgment and freezes the penalty while they hold the hand', () => {
     const admin = addPlayer('admin', true);
     const alice = addPlayer('Alice');
     const bob = addPlayer('Bob');
@@ -218,14 +218,76 @@ describe.each(versions)('$title buzzer timing', ({ room: { Room }, buzz, players
     expect(Room.get(code).firstBuzz).toBe(alice.id);
     admin.send('judge_response', { roomCode: code, playerId: alice.id, judgment: 'incorrect' });
     expect(Room.isJudgmentInProgress(code)).toBe(false);
-    expect(events).toContainEqual({ target: alice.id, name: 'buzzer_disabled', payload: { duration: 300 } });
+    expect(events).toContainEqual({ target: alice.id, name: 'buzzer_disabled', payload: { duration: 300, isPenalty: true } });
     expect(press(bob)).toEqual({ received: true });
     jest.advanceTimersByTime(150);
     expect(Room.get(code).firstBuzz).toBe(bob.id);
-    jest.advanceTimersByTime(150);
+    jest.advanceTimersByTime(1000);
+    const frozen = Room.get(code).players[alice.id].penalty.remainingMs;
+    expect(frozen).toBeGreaterThan(0);
+    jest.advanceTimersByTime(1000);
+    expect(Room.get(code).players[alice.id].penalty.remainingMs).toBe(frozen);
+    expect(events).toContainEqual({ target: alice.id, name: 'penalty_state', payload: expect.objectContaining({ frozen: true }) });
     expect(Room.get(code).firstBuzz).toBe(bob.id);
-    expect(Room.get(code).players[alice.id].buzzed).toBe(false);
     expect(Room.get(code).players[bob.id].buzzed).toBe(true);
+
+    admin.send('judge_response', { roomCode: code, playerId: bob.id, judgment: 'incorrect' });
+    jest.advanceTimersByTime(frozen + 100);
+    expect(Room.get(code).players[alice.id]).not.toHaveProperty('penalty');
+    expect(Room.get(code).players[alice.id].buzzed).toBe(false);
+  });
+
+  test('drops penalties on the next question or track', () => {
+    const admin = addPlayer('admin', true);
+    const alice = addPlayer('Alice');
+    for (const next of [
+      () => admin.send('next_question', { roomCode: code }),
+      () => Room.resetMusicTrack(code, null),
+    ]) {
+      press(alice);
+      jest.advanceTimersByTime(150);
+      admin.send('judge_response', { roomCode: code, playerId: alice.id, judgment: 'incorrect' });
+      next();
+      expect(Room.get(code).players[alice.id]).not.toHaveProperty('penalty');
+      expect(press(alice)).toEqual({ received: true });
+      admin.send('reset_buzzer', { roomCode: code });
+    }
+  });
+
+  test('keeps a penalty through later judgments, a pass and a reconnection until it expires', () => {
+    const admin = addPlayer('admin', true);
+    const alice = addPlayer('Alice');
+    const bob = addPlayer('Bob');
+    const judgeWrong = (player: ReturnType<typeof socket>) => {
+      press(player);
+      jest.advanceTimersByTime(150);
+      admin.send('judge_response', { roomCode: code, playerId: player.id, judgment: 'incorrect' });
+    };
+    judgeWrong(alice);
+    judgeWrong(bob);
+    const penalised = { error: expect.stringMatching(/Pénalité/) };
+    expect(press(alice)).toMatchObject(penalised);
+    admin.send('reset_buzzer', { roomCode: code });
+    expect(press(alice)).toMatchObject(penalised);
+
+    const reconnected = socket('Alice-again');
+    Room.addPlayer(code, reconnected.id, { ...Room.get(code).players[alice.id] });
+    Room.removePlayer(code, alice.id);
+    expect(press(reconnected)).toMatchObject(penalised);
+    jest.advanceTimersByTime(300);
+    expect(Room.get(code).players[reconnected.id]).not.toHaveProperty('penalty');
+    expect(events).toContainEqual({ target: reconnected.id, name: 'buzzer_enabled', payload: undefined });
+    expect(press(reconnected)).toEqual({ received: true });
+  });
+
+  test('lifts penalties when the admin uses the reset buzzer button', () => {
+    const admin = addPlayer('admin', true);
+    const alice = addPlayer('Alice');
+    press(alice);
+    jest.advanceTimersByTime(150);
+    admin.send('judge_response', { roomCode: code, playerId: alice.id, judgment: 'incorrect' });
+    admin.send('reset_buzzer', { roomCode: code, liftPenalties: true });
+    expect(press(alice)).toEqual({ received: true });
   });
 
   test('clears a pending round when the admin resets the buzzer without an immediate restart', () => {

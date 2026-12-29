@@ -9,7 +9,7 @@ const BuzzReceivedModal = ({ show, pseudo, roomType, onJudgeResponse, onPass, fo
       <p><b>{pseudo}</b> a buzzé !</p>
       <p><i>Type de jeu : {roomType}</i></p>
 
-      <div className="modal-footer d-flex flex-wrap justify-content-center"> {/* Utiliser flex-wrap pour les petits écrans */}
+      <div className="modal-footer judge-actions d-flex flex-wrap justify-content-center"> {/* Utiliser flex-wrap pour les petits écrans */}
         {roomType === 'Standard' ? (
           <>
             <button
@@ -27,34 +27,28 @@ const BuzzReceivedModal = ({ show, pseudo, roomType, onJudgeResponse, onPass, fo
           </>
         ) : ( // Cas 'Titre/Artiste'
           <>
-            {/* Afficher "Bon titre" seulement si le titre n'est PAS trouvé */}
-            {!foundTitle && (
-              <button
-                className="btn btn-info m-1" // Couleur différente pour titre/artiste
-                onClick={() => onJudgeResponse('correct_title')}
-              >
-                Bon titre
-              </button>
-            )}
-            {/* Afficher "Bon artiste" seulement si l'artiste n'est PAS trouvé */}
-            {!foundArtist && (
-              <button
-                className="btn btn-info m-1"
-                onClick={() => onJudgeResponse('correct_artist')}
-              >
-                Bon artiste
-              </button>
-            )}
-            {/* Afficher "Tout est bon" seulement si NI titre NI artiste ne sont trouvés */}
-            {!foundArtist && !foundTitle && (
-              <button
-                className="btn btn-success m-1"
-                onClick={() => onJudgeResponse('correct_both')} // Jugement pour les deux corrects
-              >
-                Tout est bon
-              </button>
-            )}
-            {/* "Mauvaise réponse" s'affiche toujours */}
+            {/* Les boutons sont grisés plutôt que masqués pour garder leur place */}
+            <button
+              className="btn btn-info m-1" // Couleur différente pour titre/artiste
+              onClick={() => onJudgeResponse('correct_title')}
+              disabled={foundTitle}
+            >
+              Bon titre
+            </button>
+            <button
+              className="btn btn-info m-1"
+              onClick={() => onJudgeResponse('correct_artist')}
+              disabled={foundArtist}
+            >
+              Bon artiste
+            </button>
+            <button
+              className="btn btn-success m-1"
+              onClick={() => onJudgeResponse('correct_both')} // Jugement pour les deux corrects
+              disabled={foundArtist || foundTitle}
+            >
+              Tout est bon
+            </button>
             <button
               className="btn btn-danger m-1"
               onClick={() => onJudgeResponse('incorrect')}

@@ -51,9 +51,16 @@ test('publishes the track once, so resuming after a buzz keeps the buzzers', asy
   });
 
   Room.get(roomCode).firstBuzz = 'player';
+  const penalty = { remainingMs: 4000, duration: 5000, isPenalty: true, frozen: false };
+  Room.addPlayer(roomCode, 'other', { pseudo: 'Bob', score: 0, isAdmin: false, buzzed: true, disconnected: false, penalty });
   await admin('youtube_track', track('bbbbbbbbbbb', 2));
   expect(published()).toHaveLength(1);
   expect(Room.get(roomCode).firstBuzz).toBe('player');
+  expect(Room.get(roomCode).players.other.penalty).toBe(penalty);
+
+  await admin('youtube_track', track('ccccccccccc', 3));
+  expect(published()).toHaveLength(2);
+  expect(Room.get(roomCode).players.other).not.toHaveProperty('penalty');
 });
 
 test('drops a slow lookup overtaken by a skip', async () => {

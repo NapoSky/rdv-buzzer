@@ -171,8 +171,11 @@ class Room {
     room.firstBuzz = null;
     room.lastBuzz = null;
 
-    // Réinitialiser l'état buzzed de tous les joueurs
-    Object.values(room.players).forEach(p => p.buzzed = false);
+    // Réinitialiser l'état buzzed de tous les joueurs ; une pénalité ne survit pas à la question
+    Object.values(room.players).forEach(p => {
+      p.buzzed = false;
+      delete p.penalty;
+    });
     return true;
   }
 
@@ -201,11 +204,12 @@ class Room {
     room.firstBuzz = null;
     room.lastBuzz = null;
     
-    // Réinitialiser l'état buzzed de tous les joueurs
+    // Réinitialiser l'état buzzed de tous les joueurs ; une pénalité ne survit pas à la piste
     Object.values(room.players).forEach(player => {
       if (player.buzzed) {
         player.buzzed = false;
       }
+      delete player.penalty;
     });
     
     return true;

@@ -200,7 +200,8 @@ function handleJoinRoom(socket, io, data, callback) {
             //logger.info('JOIN_ROOM_DEBUG', `Préparation de la réponse pour client RECONNECTÉ ${socket.id} dans ${roomCode}`, {
             //    clientStatePayload: JSON.stringify(clientState) // Logguer le payload complet
             //});
-            return callback(clientState); // Envoyer l'état complet
+            const penalty = room.players[socket.id]?.penalty;
+            return callback(penalty ? { ...clientState, penalty: { ...penalty } } : clientState); // Envoyer l'état complet
         } else {
             // Sécurité : si getClientState échoue, renvoyer une erreur
             //logger.error('JOIN_ROOM_DEBUG', `Erreur: clientState est null pour ${roomCode} lors de la RECONNEXION de ${socket.id}`);

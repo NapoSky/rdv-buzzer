@@ -2,7 +2,6 @@ import type { Server, Socket } from 'socket.io';
 import type { RoomOptions } from '../types/game';
 import { roomMusicProviderId } from '../types/music';
 import spotify = require('./spotifyService');
-import spotifySockets = require('../socket/handlers/spotifyIntegrationHandler');
 import { youtubeProvider, youtubeProviderId } from './youtubeService';
 
 export interface MusicProvider {
@@ -17,7 +16,6 @@ export const musicProviders = new Map<string, MusicProvider>([
     isConnected: spotify.isRoomConnected,
     startMonitoring: spotify.startSpotifyPolling,
     stopMonitoring: spotify.stopSpotifyPolling,
-    attachSocketHandlers: spotifySockets.attachSpotifyIntegration,
   }],
   [youtubeProviderId, youtubeProvider],
 ]);

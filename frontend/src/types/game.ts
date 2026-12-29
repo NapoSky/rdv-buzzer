@@ -17,6 +17,7 @@ export interface Player {
   isAdmin: boolean;
   buzzed: boolean;
   disconnected: boolean;
+  penalty?: { remainingMs: number; duration: number; isPenalty: boolean; frozen: boolean };
   connected?: boolean;
 }
 
@@ -65,6 +66,7 @@ export interface JoinRoomResponse extends RoomSnapshot, RoomAcknowledgement {
   roomCode?: string;
   closed?: boolean;
   buzzedBy?: string;
+  penalty?: { remainingMs: number; duration: number; isPenalty: boolean; frozen: boolean };
 }
 
 export interface BuzzResponse extends RoomAcknowledgement {

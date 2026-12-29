@@ -108,6 +108,9 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
           setShowAdminMissingDialog(!response.adminPresent);
         }
 
+        // Reprendre une pénalité en cours (rechargement ou reconnexion)
+        setPenalty(response.penalty ? { ...response.penalty, since: Date.now() } : null);
+
         // --- Initialisation Spotify à la connexion ---
         const receivedOptions = response.options || {};
         setRoomOptions(receivedOptions);
@@ -200,6 +203,8 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
   const [isBuzzing, setIsBuzzing] = useState(false); // ✅ ANTISPAM STATE
   const [adminPresent, setAdminPresent] = useState(true);
   const [trackChangeCountdown, setTrackChangeCountdown] = useState(null); // ✅ Décompte changement de piste (en secondes)
+  const [penalty, setPenalty] = useState<{ remainingMs: number; duration: number; isPenalty: boolean; frozen: boolean; since: number } | null>(null);
+  const [penaltySecondsLeft, setPenaltySecondsLeft] = useState(0);
   
   // États pour les modales et erreurs
   const [showAdminMissingDialog, setShowAdminMissingDialog] = useState(false);
@@ -243,6 +248,9 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
     navigate('/', { replace: true });
   };
 
+  // La pénalité prime sur tout ce qui réactive le buzzer (reprise, jugement d'un autre) ; seul le serveur la lève
+  const buzzerDisabled = isDisabled || penalty !== null;
+
   // Fonction pour buzzer (CORRIGÉE avec support touch optimisé)
 const handleBuzz = (e) => {
   // ✅ Sur mobile/tactile : empêcher le click émulé (évite double déclenchement)
@@ -269,7 +277,7 @@ const handleBuzz = (e) => {
   // ----------------------------------------------------------------
 
   // 2. Vérifier si le bouton est désactivé pour une AUTRE raison (pénalité, autre joueur a buzzé, jeu en pause)
-  if (isDisabled || gamePaused) {
+  if (buzzerDisabled || gamePaused) {
     // Si désactivé pour une autre raison, ne rien faire (le bouton est juste inactif)
     // Le cas trackFullyFound est déjà géré au-dessus.
     // Le cas gamePaused est aussi implicitement géré ici et dans l'attribut 'disabled' du bouton.
@@ -363,6 +371,21 @@ const handleBuzz = (e) => {
     }
   };
 
+  useEffect(() => {
+    if (!penalty) {
+      setPenaltySecondsLeft(0);
+      return;
+    }
+    const tick = () => {
+      const elapsed = penalty.frozen ? 0 : Date.now() - penalty.since;
+      setPenaltySecondsLeft(Math.max(0, Math.ceil((penalty.remainingMs - elapsed) / 1000)));
+    };
+    tick();
+    if (penalty.frozen) return;
+    const interval = setInterval(tick, 200);
+    return () => clearInterval(interval);
+  }, [penalty]);
+
   // Scroll en haut de page au montage du composant
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -433,26 +456,30 @@ const handleBuzz = (e) => {
       }
     };
   
-    const onBuzzerDisabled = ({ duration }) => {
+    const onBuzzerDisabled = ({ duration, isPenalty }) => {
       setIsDisabled(true);
       resetBuzzerState(false);
+      setPenalty({ remainingMs: duration, duration, isPenalty, frozen: false, since: Date.now() });
       
-      onError(`Le buzzer sera réactivé dans ${duration/1000} secondes`);
+      onError(`Buzzer désactivé pendant ${duration/1000} secondes`);
+    };
+
+    // Le serveur fige le décompte tant qu'un joueur a la main
+    const onPenaltyState = (state) => {
+      setPenalty({ ...state, since: Date.now() });
+    };
+
+    const onBuzzerEnabled = () => {
+      setPenalty(null);
+      const trackFullyFound = 
+        (roomOptions?.roomType === 'Standard' && (foundArtist || foundTitle)) ||
+        (roomOptions?.roomType === 'Titre/Artiste' && foundArtist && foundTitle);
       
-      setTimeout(() => {
-        // AVANT de réactiver le buzzer, vérifier si d'autres conditions l'empêchent
-        const trackFullyFound = 
-          (roomOptions?.roomType === 'Standard' && (foundArtist || foundTitle)) ||
-          (roomOptions?.roomType === 'Titre/Artiste' && foundArtist && foundTitle);
-        
-        // Ne réactiver que si la piste n'est pas trouvée et le jeu n'est pas en pause
-        if (!trackFullyFound && !gamePaused) {
-          setIsDisabled(false);
-          onSuccess('Le buzzer est à nouveau disponible');
-        } else {
-          //console.log("Buzzer reste désactivé après pénalité car piste trouvée ou jeu en pause");
-        }
-      }, duration); // ✅ FIX: duration est déjà en millisecondes, pas besoin de * 1000
+      // Ne réactiver que si la piste n'est pas trouvée et le jeu n'est pas en pause
+      if (!trackFullyFound && !gamePaused) {
+        setIsDisabled(false);
+        onSuccess('Le buzzer est à nouveau disponible');
+      }
     };
   
     const onUpdatePlayers = (updatedPlayers: Players) => {
@@ -462,6 +489,9 @@ const handleBuzz = (e) => {
       // Vérifier si le score du joueur a changé
       const currentPlayer = Object.values(updatedPlayers).find(player => player.pseudo === pseudo);
       const currentScore = currentPlayer?.score || 0;
+
+      // Le serveur retire la pénalité à son terme ou sur "Reset Buzzer"
+      if (!currentPlayer?.penalty) setPenalty(null);
       
       if (prevScore.current !== currentScore) {
         setScoreIncreased(currentScore > prevScore.current);
@@ -712,6 +742,8 @@ const handleBuzz = (e) => {
     on('disconnect', onDisconnect);
     on('kicked', onKicked);
     on('buzzer_disabled', onBuzzerDisabled);
+    on('penalty_state', onPenaltyState);
+    on('buzzer_enabled', onBuzzerEnabled);
     on('judge_answer', handleJudgeAnswer);
     const stopTrackChanges = subscribeToTrackChanges(socket, handleMusicTrackChanged);
     on('room_options_updated', handleRoomOptionsUpdated);
@@ -744,6 +776,8 @@ const handleBuzz = (e) => {
       off('kicked');
       off('game_paused');
       off('buzzer_disabled');
+      off('penalty_state');
+      off('buzzer_enabled');
       off('judge_answer');
       stopTrackChanges();
       off('room_options_updated');
@@ -1231,6 +1265,28 @@ const handleBuzz = (e) => {
 
         <div className="buzz-zone">
           <div className="buzz-button-wrapper">
+            {/* Reste monté tant que la pénalité court, pour que l'anneau suive le temps réel */}
+            {penalty?.isPenalty && penaltySecondsLeft > 0 && (
+              <svg
+                key={penalty.since}
+                className="countdown-circle penalty-circle"
+                style={{ visibility: buzzerDisabled && !gamePaused && trackChangeCountdown === null ? 'visible' : 'hidden' }}
+                viewBox="0 0 220 220"
+              >
+                <circle className="countdown-circle-bg" cx="110" cy="110" r="105" />
+                <circle
+                  className="countdown-circle-progress"
+                  style={{
+                    animationDuration: `${penalty.duration}ms`,
+                    animationDelay: `-${penalty.duration - penalty.remainingMs}ms`,
+                    animationPlayState: penalty.frozen ? 'paused' : 'running'
+                  }}
+                  cx="110"
+                  cy="110"
+                  r="105"
+                />
+              </svg>
+            )}
             {trackChangeCountdown !== null && !gamePaused && !isBuzzing && (
               <svg className="countdown-circle" viewBox="0 0 220 220">
                 <circle
@@ -1248,10 +1304,10 @@ const handleBuzz = (e) => {
               </svg>
             )}
             <button
-              className={`buzz-button ${isDisabled ? 'disabled' : gamePaused ? 'paused' : isBuzzing ? 'buzzing' : trackChangeCountdown !== null ? 'countdown' : 'active'}`}
+              className={`buzz-button ${buzzerDisabled ? 'disabled' : gamePaused ? 'paused' : isBuzzing ? 'buzzing' : trackChangeCountdown !== null ? 'countdown' : 'active'}`}
               onClick={handleBuzz}
               onTouchStart={handleBuzz}
-              disabled={gamePaused || isDisabled || isBuzzing}
+              disabled={gamePaused || buzzerDisabled || isBuzzing}
             >
               <div className="buzz-button-content">
                 <LightningBoltIcon className="buzz-icon" />
@@ -1275,10 +1331,15 @@ const handleBuzz = (e) => {
                   (roomOptions?.roomType === 'Standard' && (foundArtist || foundTitle)) ||
                   (roomOptions?.roomType === 'Titre/Artiste' && foundArtist && foundTitle);
                 
-                if (isDisabled && !gamePaused && !isBuzzing && trackChangeCountdown === null) {
+                if (buzzerDisabled && !gamePaused && !isBuzzing && trackChangeCountdown === null) {
                   return (
                     <div className="button-status disabled-status">
                       {trackFullyFound ? 'Piste trouvée !' : 'Buzzer désactivé'}
+                      {!trackFullyFound && penaltySecondsLeft > 0 && (
+                        <span className="penalty-countdown">
+                          {penaltySecondsLeft} s{penalty?.frozen ? ' · en attente' : ''}
+                        </span>
+                      )}
                     </div>
                   );
                 }

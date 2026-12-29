@@ -1204,4 +1204,17 @@ body.dark-mode .table-hover tbody tr:hover {
   }
 }
 
+/* Réponse déjà trouvée : le bouton garde sa place mais ne ressemble plus à un choix.
+   Le contour est un outline pour ne pas changer sa taille. */
+.judge-actions .btn:disabled {
+  background: transparent;
+  border-color: transparent;
+  outline: 2px dashed rgba(128, 128, 128, 0.55);
+  outline-offset: -2px;
+  color: rgba(128, 128, 128, 0.85);
+  box-shadow: none;
+  text-shadow: none;
+  opacity: 1;
+}
+
 

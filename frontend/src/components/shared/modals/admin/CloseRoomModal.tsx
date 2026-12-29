@@ -14,11 +14,11 @@ const CloseRoomModal = ({ show, onConfirm, onCancel }) => {
             <p>Êtes-vous sûr de vouloir fermer la salle ?</p>
           </div>
           <div className="modal-footer">
-            <button className="btn btn-success" onClick={onConfirm}>
-              Oui
+            <button className="btn btn-secondary me-2" onClick={onCancel}>
+              Annuler
             </button>
-            <button className="btn btn-danger" onClick={onCancel}>
-              Non
+            <button className="btn btn-danger" onClick={onConfirm}>
+              Fermer la salle
             </button>
           </div>
         </div>

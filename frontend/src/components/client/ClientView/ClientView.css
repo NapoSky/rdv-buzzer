@@ -387,6 +387,15 @@
   stroke: #06b6d4;
 }
 
+/* Pénalité : le même anneau, en filigrane pour que l'état désactivé prédomine */
+.countdown-circle.penalty-circle .countdown-circle-bg {
+  stroke: rgba(255, 140, 66, 0.12);
+}
+
+.countdown-circle.penalty-circle .countdown-circle-progress {
+  stroke: rgba(255, 140, 66, 0.5);
+}
+
 @keyframes countdown-fill {
   0% {
     stroke-dashoffset: 659.73;
@@ -499,6 +508,67 @@
   font-weight: 500;
   background-color: rgba(0, 0, 0, 0.2);
   text-align: center;
+}
+
+.button-status:has(.penalty-countdown) {
+  padding: 4px 0 8px;
+  line-height: 1.25;
+}
+
+.penalty-countdown {
+  display: block;
+  font-size: 0.8rem;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Notifications au-dessus de la barre de classement, empilées en escalier : la plus ancienne devant */
+body:has(.client-view .ranking-header) .Toastify__toast-container {
+  display: grid;
+  align-items: end;
+  bottom: calc(60px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+body:has(.client-view .ranking-header) .Toastify__toast {
+  grid-area: 1 / 1;
+  z-index: 3;
+  transform-origin: top center;
+  transition: translate 0.3s ease, scale 0.3s ease;
+  /* Les appuis traversent les notifications pour atteindre le buzzer */
+  pointer-events: none;
+}
+
+/* Les suivantes prennent la hauteur de la première et dépassent derrière elle */
+body:has(.client-view .ranking-header) .Toastify__toast:nth-child(n + 2) {
+  contain: size;
+  align-self: stretch;
+  z-index: 2;
+  translate: 0 -8px;
+  scale: 0.95;
+}
+
+body:has(.client-view .ranking-header) .Toastify__toast:nth-child(n + 3) {
+  z-index: 1;
+  translate: 0 -16px;
+  scale: 0.9;
+}
+
+body:has(.client-view .ranking-header) .Toastify__toast:nth-child(n + 4) {
+  visibility: hidden;
+}
+
+body:has(.client-view .ranking-header) .Toastify__toast:nth-child(n + 2) > * {
+  opacity: 0;
+}
+
+/* Le minuteur ne démarre qu'une fois la notification au premier plan */
+body:has(.client-view .ranking-header) .Toastify__toast:nth-child(n + 2) .Toastify__progress-bar {
+  animation-play-state: paused !important;
+}
+
+body:has(.client-view .ranking-header) .Toastify__close-button {
+  display: none;
 }
 
 .button-status.countdown-status {

@@ -7,7 +7,6 @@ export interface RoomOptions {
   saveRoom: boolean;
   spotifyEnabled: boolean;
   musicProvider?: string | null;
-  autoNextTrack?: boolean;
 }
 
 export interface Player {
@@ -16,6 +15,7 @@ export interface Player {
   isAdmin: boolean;
   buzzed: boolean;
   disconnected: boolean;
+  penalty?: { remainingMs: number; duration: number; isPenalty: boolean; frozen: boolean };
 }
 
 export type SavedPlayer = Pick<Player, 'pseudo' | 'score' | 'isAdmin'>;

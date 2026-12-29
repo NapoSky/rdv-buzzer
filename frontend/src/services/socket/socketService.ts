@@ -159,10 +159,10 @@ export const buzz = (roomCode, pseudo, callback: (response: BuzzResponse) => voi
   }, callback);
 };
 
-export const resetBuzzer = (roomCode) => {
+export const resetBuzzer = (roomCode, liftPenalties = false) => {
   const socket = getSocket();
   console.log(`Émission de reset_buzzer pour ${roomCode}`);
-  socket.emit('reset_buzzer', { roomCode });
+  socket.emit('reset_buzzer', { roomCode, liftPenalties });
 };
 
 export const togglePause = (roomCode, pauseState) => {

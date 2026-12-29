@@ -65,7 +65,8 @@ export function NotificationProvider({ children }: React.PropsWithChildren) {
     // Configuration commune pour toutes les notifications
     const options: ToastOptions = {
       position: isMobile ? "bottom-center" : "bottom-right", 
-      autoClose: 4000,
+      // Sur l'écran joueur elles s'affichent une par une : un minuteur court limite le retard de la pile
+      autoClose: window.location.pathname === '/client' ? 2200 : 4000,
       hideProgressBar: true, 
       closeOnClick: true,
       pauseOnHover: true,

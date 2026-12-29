@@ -3,6 +3,7 @@ import spotifyService = require('../services/spotifyService');
 import modelsRoomModule = require('../models/Room');
 const { Room } = modelsRoomModule;
 import logger = require('../utils/logger');
+import { publishMusicTrack } from '../services/musicTrack';
 import SpotifyWebApi = require('spotify-web-api-node'); // Assurez-vous que c'est importé
 const spotifyConfig = require('../config/spotify').config; // Assurez-vous que c'est importé
 import socketIndexModule = require('../socket/index');
@@ -85,8 +86,8 @@ async function handleCallback(req, res) {
             playlistInfo: initialPlayback.playlistInfo || null
         } : null;
 
-        // Mettre à jour l'état initial dans la Room
-        Room.resetMusicTrack(roomCode, initialTrack);
+        // Même chemin que tout changement de piste, quel que soit le fournisseur
+        if (initialTrack || room.currentTrack) publishMusicTrack(getIO(), roomCode, initialTrack);
 
         if (initialTrack) {
             logger.info('SPOTIFY_INIT', `État initial avec piste défini pour ${roomCode}`, {

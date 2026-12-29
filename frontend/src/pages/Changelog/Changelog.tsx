@@ -11,6 +11,46 @@ function Changelog() {
   // Données du changelog - vous pouvez les externaliser dans un fichier JSON plus tard
   const changelogEntries = [
     {
+      version: "2.6.1",
+      date: "2026-12-29",
+      type: "patch",
+      title: "Pénalités fiabilisées et confort de jeu",
+      changes: [
+        {
+          type: "feature",
+          text: "Client : Le temps de pénalité s’affiche sur le buzzer avec un anneau orangé. Il se fige tant qu’un autre joueur attend son jugement et la pénalité est annulée à la piste ou question suivante."
+        },
+        {
+          type: "feature",
+          text: "Spectateur : Le QR Code WiFi peut être masqué depuis la fenêtre des QR codes."
+        },
+        {
+          type: "improvement",
+          text: "Admin : L’expulsion d’un joueur demande une confirmation et la fermeture de salle propose « Annuler » ou « Fermer la salle »."
+        },
+        {
+          type: "improvement",
+          text: "Admin : Les boutons de jugement gardent leur place, les réponses déjà trouvées apparaissent en pointillés."
+        },
+        {
+          type: "improvement",
+          text: "Admin : « Reset Buzzer » lève les pénalités en cours, « Passer / Annuler » les conserve."
+        },
+        {
+          type: "improvement",
+          text: "Client : Les notifications s’empilent au-dessus du classement, disparaissent plus vite et ne bloquent plus le buzzer."
+        },
+        {
+          type: "fix",
+          text: "Admin : Ouvrir l’adresse d’une salle admin sans être connecté ne retire plus la main à l’administrateur."
+        },
+        {
+          type: "fix",
+          text: "Client : La pénalité ne se contourne plus en rechargeant la page, avec une pause ou grâce à la mauvaise réponse d’un autre joueur."
+        }
+      ]
+    },
+    {
       version: "2.6.0",
       date: "2026-12-29",
       type: "minor",

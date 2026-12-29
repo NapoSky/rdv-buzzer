@@ -505,15 +505,6 @@ function AdminRoomView() {
     };
   }, [roomCode]);
 
-  // Vérification de l'authentification admin
-  useEffect(() => {
-    const adminAuth = localStorage.getItem("localAdminAuthenticated") === "true";
-    if (!adminAuth) {
-      alert("Accès refusé. Veuillez revenir sur l'accueil.");
-      navigate('/');
-    }
-  }, [navigate]);
-
   // Logique de création ou jointure de salle
   useEffect(() => {
     // Éviter les multiples tentatives d'initialisation
@@ -730,7 +721,7 @@ const handleKick = async (playerId) => {
 
   const handleResetBuzzer = () => {
     if (roomCode) {
-      resetBuzzer(roomCode);
+      resetBuzzer(roomCode, true);
       setBuzzedPlayer(null);
       // ✅ Nettoyer la référence forcée
       forceModalRef.current = null;
@@ -1264,5 +1255,21 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
   );
 }
 
-export default AdminRoomView;
+// La vue n'est montée qu'une fois l'accès vérifié : la monter suffit à prendre la main sur la salle.
+// Contrôle côté navigateur uniquement, le serveur n'authentifie pas encore les admins.
+function AdminRoomGuard() {
+  const navigate = useNavigate();
+  const [allowed] = useState(() => localStorage.getItem('localAdminAuthenticated') === 'true');
+
+  useEffect(() => {
+    if (!allowed) {
+      alert("Accès refusé. Veuillez revenir sur l'accueil.");
+      navigate('/');
+    }
+  }, []);
+
+  return allowed ? <AdminRoomView /> : null;
+}
+
+export default AdminRoomGuard;
 

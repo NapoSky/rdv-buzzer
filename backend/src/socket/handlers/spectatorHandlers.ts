@@ -94,13 +94,6 @@ function syncSpectatorsAfterScoreUpdate(io, roomCode, room) {
 }
 
 /**
- * Fonction utilitaire pour synchroniser les spectateurs après un changement Spotify
- */
-function syncSpectatorsAfterSpotifyUpdate(io, roomCode, room) {
-  broadcastSpectatorUpdate(io, roomCode, room);
-}
-
-/**
  * Attache les événements de spectateur au socket
  */
 function attachEvents(socket, io) {
@@ -110,6 +103,5 @@ function attachEvents(socket, io) {
 export = {
   attachEvents,
   broadcastSpectatorUpdate,
-  syncSpectatorsAfterScoreUpdate,
-  syncSpectatorsAfterSpotifyUpdate
+  syncSpectatorsAfterScoreUpdate
 };
