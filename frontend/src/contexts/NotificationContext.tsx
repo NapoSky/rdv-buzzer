@@ -4,10 +4,10 @@ import { ThemeContext } from './ThemeContext';
 import { cn } from '../components/ui/cn';
 
 type NotificationType = 'success' | 'error' | 'info' | 'warning';
-type Notify = (message: string) => Id | null;
+type Notify = (message: string, options?: ToastOptions) => Id | null;
 
 const NotificationContext = createContext<{
-  showNotification: (type: NotificationType, message: string) => Id | null;
+  showNotification: (type: NotificationType, message: string, options?: ToastOptions) => Id | null;
   success: Notify;
   error: Notify;
   info: Notify;
@@ -38,7 +38,7 @@ export function NotificationProvider({ children }: React.PropsWithChildren) {
   const recentNotificationsRef = useRef<Record<string, number>>({});
   
   // Méthodes de notification avec style moderne 2025 et dédoublonnage
-  const showNotification = (type: NotificationType, message: string) => {
+  const showNotification = (type: NotificationType, message: string, overrides?: ToastOptions) => {
     // Vérifier si une notification identique a été envoyée récemment
     const notificationKey = `${type}-${message}`;
     const now = Date.now();
@@ -89,14 +89,14 @@ export function NotificationProvider({ children }: React.PropsWithChildren) {
     };
     
     // Utilise les méthodes existantes de react-toastify avec un ID stable basé sur le contenu
-    return toast[type](message, options);
+    return toast[type](message, { ...options, ...overrides });
   };
 
   // Fonctions d'aide
-  const success = (message) => showNotification('success', message);
-  const error = (message) => showNotification('error', message);
-  const info = (message) => showNotification('info', message);
-  const warning = (message) => showNotification('warning', message);
+  const success: Notify = (message, options) => showNotification('success', message, options);
+  const error: Notify = (message, options) => showNotification('error', message, options);
+  const info: Notify = (message, options) => showNotification('info', message, options);
+  const warning: Notify = (message, options) => showNotification('warning', message, options);
 
   return (
     <NotificationContext.Provider value={{ 

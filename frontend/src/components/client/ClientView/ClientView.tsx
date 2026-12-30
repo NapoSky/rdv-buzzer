@@ -922,31 +922,49 @@ const handleBuzz = (e) => {
   useEffect(() => {
     let wakeLock = null;
     let wakeLockInterval = null;
+    let pending = false;
+    let disposed = false;
     
-    const enableWakeLock = async () => {
-      // 1. Essayer l'API Wake Lock standard d'abord
-      if ('wakeLock' in navigator) {
-        try {
-          wakeLock = await navigator.wakeLock.request('screen');
-          console.log('Wake Lock activé via API standard');
-          
-          // Gérer la libération automatique (onglet caché, etc.)
-          wakeLock.addEventListener('release', () => {
-            console.log('Wake Lock libéré automatiquement');
-          });
-          
-          return true;
-        } catch (err) {
-          console.log('Wake Lock API échoué:', err.message);
-          // Continuer vers le fallback
+    const requestWakeLock = async (gesture?: Event) => {
+      if (pending || (wakeLock && !wakeLock.released)) return;
+      pending = true;
+      try {
+        const lock = await navigator.wakeLock.request('screen');
+        if (disposed) {
+          lock.release();
+          return;
         }
+        wakeLock = lock;
+        stopNoSleepFallback();
+        toast.dismiss('wake-lock');
+        console.log('Wake Lock activé via API standard');
+        
+        // Gérer la libération automatique (onglet caché, etc.)
+        lock.addEventListener('release', () => {
+          console.log('Wake Lock libéré automatiquement');
+        });
+      } catch (err) {
+        console.log('Wake Lock API échoué:', err.message);
+        if (disposed) return;
+        enableNoSleepFallback();
+        // Refusé malgré un appui : la cause est ailleurs, inutile de le redemander au joueur
+        if (gesture) toast.dismiss('wake-lock');
+        else info('Touchez l\'écran pour qu\'il reste allumé', { toastId: 'wake-lock', autoClose: false });
+      } finally {
+        pending = false;
       }
-      
-      // 2. Fallback pour Safari iOS - Méthode NoSleep améliorée
-      return enableNoSleepFallback();
+    };
+    
+    const stopNoSleepFallback = () => {
+      if (!wakeLockInterval) return;
+      clearInterval(wakeLockInterval);
+      wakeLockInterval = null;
+      document.getElementById('wake-lock-video')?.remove();
+      console.log('Wake Lock fallback désactivé');
     };
     
     const enableNoSleepFallback = () => {
+      if (wakeLockInterval) return;
       // Créer une vidéo très courte et silencieuse - Version optimisée iOS 16+
       const video = document.createElement('video');
       video.style.cssText = 'position:fixed;top:-1px;left:-1px;width:1px;height:1px;opacity:0;pointer-events:none;';
@@ -1004,42 +1022,37 @@ const handleBuzz = (e) => {
       // Intervalle optimisé pour iOS récent (1.2 secondes)
       wakeLockInterval = setInterval(keepAwake, 1200);
       console.log('Wake Lock fallback activé (WebM + backup renforcé pour iOS 16+)');
-      return true;
     };
    
-    const handleVisibilityChange = async () => {
-      if (document.visibilityState === 'visible' && joined) {
-        // Réactiver le wake lock quand on revient sur la page
-        if ('wakeLock' in navigator && (!wakeLock || wakeLock.released)) {
-          try {
-            wakeLock = await navigator.wakeLock.request('screen');
-            console.log('Wake Lock réactivé après retour sur la page');
-          } catch (err) {
-            console.log('Impossible de réactiver le Wake Lock:', err.message);
-          }
-        }
-      }
+    const handleVisibilityChange = () => {
+      // Réactiver le wake lock quand on revient sur la page
+      if (document.visibilityState === 'visible' && 'wakeLock' in navigator) requestWakeLock();
     };
     
     // Activer le wake lock quand l'utilisateur rejoint
     if (joined) {
-      enableWakeLock();
+      if ('wakeLock' in navigator) {
+        requestWakeLock();
+        // Safari le refuse sans appui préalable (rechargement de la page) : on redemande au toucher
+        window.addEventListener('pointerup', requestWakeLock, true);
+      } else {
+        enableNoSleepFallback();
+      }
       document.addEventListener('visibilitychange', handleVisibilityChange);
     }
     
     // Nettoyage
     return () => {
+      disposed = true;
       if (wakeLock && !wakeLock.released) {
         wakeLock.release()
           .then(() => console.log('Wake Lock libéré'))
           .catch(e => console.log('Erreur libération Wake Lock:', e));
       }
       
-      if (wakeLockInterval) {
-        clearInterval(wakeLockInterval);
-        console.log('Wake Lock fallback désactivé');
-      }
-      
+      stopNoSleepFallback();
+      toast.dismiss('wake-lock');
+      window.removeEventListener('pointerup', requestWakeLock, true);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [joined]);
