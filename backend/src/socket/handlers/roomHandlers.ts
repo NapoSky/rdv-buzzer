@@ -1,4 +1,5 @@
 // src/socket/handlers/roomHandlers.js
+import { randomUUID } from 'node:crypto';
 import modelsRoomModule = require('../../models/Room');
 const { Room, defaultRoomOptions } = modelsRoomModule;
 import utilsHelpersModule = require('../../utils/helpers');
@@ -9,9 +10,22 @@ import type { RoomOptions } from '../../types/game';
 import { getRoomMusicProvider, musicProviders } from '../../services/musicProviders';
 import analyticsService = require('../../services/analyticsService');
 import { lyricsDetail } from '../../services/lyricsService';
-import { ownsPseudo, playerToken, verifyToken } from '../../services/authService';
+import { verifyToken } from '../../services/authService';
 
 const unauthorized = { error: 'Session administrateur expirée, reconnectez-vous', unauthorized: true };
+
+// Sans réponse dans ce délai, le téléphone est considéré comme parti (batterie vide, réseau coupé)
+const SEAT_CHECK_MS = 2000;
+
+const checkSeat = (holder, roomCode: string): Promise<boolean> =>
+  holder.timeout(SEAT_CHECK_MS).emitWithAck('seat_check', { roomCode }).then(Boolean, () => false);
+
+/** Clé remise au téléphone qui tient un pseudo. Renouvelée à chaque reprise, pour que l'ancien ne puisse pas la reprendre. */
+function seatKey(room, pseudo: string, kept?: string) {
+  const key = kept || randomUUID();
+  (room.seatKeys ??= new Map<string, string>()).set(pseudo, key);
+  return key;
+}
 
 /**
  * Attache les événements de salle au socket
@@ -101,8 +115,9 @@ function handleCreateRoom(socket, { token, ...options }, callback) {
 
 /**
  * Gère la connexion d'un joueur à une salle
+ * @param {string} [gone] - socket qui occupait la place et n'a pas répondu à la vérification
  */
-function handleJoinRoom(socket, io, data, callback) {
+function handleJoinRoom(socket, io, data, callback, gone?: string) {
   const { roomCode, pseudo, isAdmin, forceOwnership, token, playerToken: claim } = data; // Assurez-vous que ces variables sont bien extraites
 
   try {
@@ -200,8 +215,30 @@ function handleJoinRoom(socket, io, data, callback) {
 
       if (existingPlayer) {
         const [existingPlayerId, playerData] = existingPlayer;
-        // Le pseudo seul ne prouve rien, et reprendre l'entrée de l'admin donnerait son statut
-        if (playerData.isAdmin || !ownsPseudo(roomCode, pseudo, claim)) return callback({ error: 'Ce pseudo est déjà pris' });
+        // Reprendre l'entrée de l'admin donnerait son statut
+        if (playerData.isAdmin) return callback({ error: 'Ce pseudo est déjà pris' });
+
+        const provesSeat = !!claim && room.seatKeys?.get(pseudo) === claim;
+        const holder = io.sockets.sockets.get(existingPlayerId);
+        // Une place n'est gardée que tant que son téléphone répond, sauf s'il prouve être le même
+        if (!provesSeat && existingPlayerId !== socket.id && !playerData.disconnected && holder && existingPlayerId !== gone) {
+          checkSeat(holder, roomCode).then(present => {
+            if (!socket.connected) return;
+            if (present) return callback({ error: 'Ce pseudo est déjà pris' });
+            handleJoinRoom(socket, io, data, callback, existingPlayerId);
+          });
+          return;
+        }
+        if (existingPlayerId !== socket.id) {
+          io.to(existingPlayerId).emit('seat_taken');
+          io.in(existingPlayerId).socketsLeave(roomCode);
+          if (room.firstBuzz === existingPlayerId) {
+            Room.resetBuzz(roomCode);
+            playerData.buzzed = false;
+            io.to(roomCode).emit('reset_buzzer');
+          }
+        }
+
         // Supprimer l'ancienne entrée socket
         Room.removePlayer(roomCode, existingPlayerId);
         // Ajouter la nouvelle entrée socket avec les données existantes
@@ -218,7 +255,7 @@ function handleJoinRoom(socket, io, data, callback) {
             //    clientStatePayload: JSON.stringify(clientState) // Logguer le payload complet
             //});
             const penalty = room.players[socket.id]?.penalty;
-            return callback({ ...clientState, playerToken: playerToken(roomCode, pseudo), ...(penalty && { penalty: { ...penalty } }) });
+            return callback({ ...clientState, playerToken: seatKey(room, pseudo, provesSeat && claim), ...(penalty && { penalty: { ...penalty } }) });
         } else {
             // Sécurité : si getClientState échoue, renvoyer une erreur
             //logger.error('JOIN_ROOM_DEBUG', `Erreur: clientState est null pour ${roomCode} lors de la RECONNEXION de ${socket.id}`);
@@ -236,7 +273,6 @@ function handleJoinRoom(socket, io, data, callback) {
     if (room._persistedPlayers && Array.isArray(room._persistedPlayers)) {
       const persistedIndex = room._persistedPlayers.findIndex(p => p.pseudo === pseudo && !p.isAdmin);
       if (persistedIndex !== -1) {
-        if (!ownsPseudo(roomCode, pseudo, claim)) return callback({ error: 'Ce pseudo est déjà pris' });
         const persistedPlayer = room._persistedPlayers[persistedIndex];
         initialScore = persistedPlayer.score || 0;
         // Retirer ce joueur de la liste des joueurs persistés
@@ -274,7 +310,7 @@ function handleJoinRoom(socket, io, data, callback) {
         //logger.info('JOIN_ROOM_DEBUG', `Préparation de la réponse pour client standard ${socket.id} dans ${roomCode}`, {
         //    clientStatePayload: JSON.stringify(clientState) // Logguer le payload complet
         //});
-        callback({ ...clientState, playerToken: playerToken(roomCode, pseudo) });
+        callback({ ...clientState, playerToken: seatKey(room, pseudo) });
     } else {
         //logger.error('JOIN_ROOM_DEBUG', `Erreur: clientState est null pour ${roomCode} lors de la réponse à ${socket.id}`);
         callback({ error: 'Erreur interne lors de la récupération de l\'état de la salle' }); // Sécurité

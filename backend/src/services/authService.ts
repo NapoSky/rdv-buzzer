@@ -34,10 +34,3 @@ export function verifyToken(token: unknown): AdminRole | null {
   if (!password || !signature || rest.length || !(Number(expires) > Date.now())) return null;
   return same(signature, sign(`${role}.${expires}`, password)) ? knownRole : null;
 }
-
-/** Preuve remise au joueur qui prend un pseudo : elle seule permet de le reprendre, avec son score. */
-export const playerToken = (roomCode: string, pseudo: string) =>
-  createHmac('sha256', process.env.APP_SECRET ?? '').update(JSON.stringify(['player', roomCode, pseudo])).digest('base64url');
-
-export const ownsPseudo = (roomCode: string, pseudo: string, token: unknown) =>
-  typeof token === 'string' && same(token, playerToken(roomCode, pseudo));
