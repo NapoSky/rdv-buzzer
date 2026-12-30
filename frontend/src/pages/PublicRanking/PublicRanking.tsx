@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import * as Collapsible from '@radix-ui/react-collapsible';
 import * as Tabs from '@radix-ui/react-tabs';
@@ -13,13 +13,35 @@ import {
   CaretSortIcon,
   StarFilledIcon,
 } from '@radix-ui/react-icons';
-import { ThemeContext } from '../../contexts/ThemeContext';
-import './PublicRanking.css';
+import Button from '../../components/ui/Button';
+import { cardClass } from '../../components/ui/Card';
+import { inputClass } from '../../components/ui/Field';
+import { cn } from '../../components/ui/cn';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
 
+const filterTabClass = 'tw:flex tw:cursor-pointer tw:items-center tw:border-0 tw:border-b-2 tw:border-solid tw:border-transparent tw:bg-transparent tw:px-4 tw:py-3 tw:text-[0.95rem] tw:text-inherit tw:transition tw:data-[state=active]:border-brand tw:data-[state=active]:text-brand tw:dark:data-[state=active]:border-ranking-neon tw:dark:data-[state=active]:text-ranking-neon tw:max-[577px]:px-3';
+const formRowClass = 'tw:mb-5 tw:flex tw:gap-4 tw:max-[769px]:flex-col';
+const formGroupClass = 'tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-2';
+const labelClass = 'tw:m-0 tw:text-[0.9rem] tw:font-medium';
+const fieldClass = cn(inputClass, 'tw:min-w-0 tw:dark:scheme-dark');
+const headCellClass = 'tw:border-0 tw:border-b tw:border-solid tw:border-black/10 tw:p-4 tw:text-left tw:text-[0.9rem] tw:font-semibold tw:uppercase tw:tracking-wider tw:text-[#666] tw:dark:border-white/10 tw:dark:text-[#aaa] tw:max-[577px]:px-2 tw:max-[577px]:py-3 tw:max-[577px]:text-xs tw:print:border-black';
+const cellClass = 'tw:border-0 tw:border-b tw:border-solid tw:border-black/5 tw:p-4 tw:text-left tw:align-middle tw:break-words tw:dark:border-white/5 tw:max-[577px]:px-2 tw:max-[577px]:py-3 tw:max-[577px]:text-[0.85rem] tw:print:border-black';
+const podiumClasses = [
+  'tw:font-medium tw:bg-[linear-gradient(to_bottom,rgb(255_215_0/0.1),transparent)] tw:dark:bg-[linear-gradient(to_bottom,rgb(255_215_0/0.15),transparent)]',
+  'tw:font-medium tw:bg-[linear-gradient(to_bottom,rgb(192_192_192/0.1),transparent)] tw:dark:bg-[linear-gradient(to_bottom,rgb(192_192_192/0.15),transparent)]',
+  'tw:font-medium tw:bg-[linear-gradient(to_bottom,rgb(205_127_50/0.1),transparent)] tw:dark:bg-[linear-gradient(to_bottom,rgb(205_127_50/0.15),transparent)]',
+];
+const medalClass = "tw:relative tw:flex tw:items-center tw:justify-center tw:overflow-hidden tw:text-2xl tw:transition-transform tw:hover:-translate-y-0.5 tw:max-[577px]:text-xl tw:after:pointer-events-none tw:after:absolute tw:after:-top-1/2 tw:after:-left-1/2 tw:after:h-[200%] tw:after:w-[200%] tw:after:animate-shine tw:after:bg-[linear-gradient(to_bottom_right,rgb(255_255_255/0)_0%,rgb(255_255_255/0.4)_50%,rgb(255_255_255/0)_100%)] tw:after:content-['']";
+const pageButtonClass = 'tw:flex tw:h-10 tw:cursor-pointer tw:items-center tw:justify-center tw:rounded-lg tw:border tw:border-solid tw:font-medium tw:transition tw:hover:-translate-y-0.5 tw:disabled:cursor-not-allowed tw:disabled:opacity-50 tw:disabled:hover:translate-y-0 tw:max-[769px]:h-9 tw:max-[769px]:text-[0.9rem]';
+const pageIdleClass = 'tw:border-black/10 tw:bg-white/70 tw:text-ink tw:hover:bg-brand/10 tw:dark:border-white/10 tw:dark:bg-[rgb(40_40_50/0.5)] tw:dark:text-ink-dark tw:dark:hover:bg-ranking-neon/10';
+const pageActiveClass = 'tw:border-brand tw:bg-brand tw:text-white tw:dark:border-ranking-neon tw:dark:bg-ranking-neon';
+const pageNumberClass = 'tw:w-10 tw:p-0 tw:max-[769px]:w-9';
+const pageNavClass = cn(pageButtonClass, pageIdleClass, 'tw:px-4 tw:max-[577px]:px-3');
+const statClass = 'tw:flex tw:items-center tw:gap-[0.4rem] tw:max-[577px]:basis-full tw:max-[577px]:justify-center';
+const statValueClass = 'tw:font-semibold tw:text-brand tw:dark:text-ranking-neon';
+
 function PublicRanking() {
-  const { isDarkMode } = useContext(ThemeContext);
   const [globalRanking, setGlobalRanking] = useState([]);
   const [filterMonth, setFilterMonth] = useState('');
   const [filterYear, setFilterYear] = useState('');
@@ -215,13 +237,13 @@ const formatDate = (dateString) => {
 };
 
   return (
-    <div className={`ranking-container ${isDarkMode ? 'dark-mode' : ''}`}>
+    <div className="tw:mx-auto tw:max-w-[1100px] tw:px-6 tw:py-8 tw:print:max-w-full tw:print:p-0">
       {/* Header section avec le slogan */}
-      <div className="ranking-header-section">
-        <h1 className="ranking-title">Classement Général</h1>
-        <p className="ranking-quote">
-          Le classement est là... Mais le <span className="quote-emphasis">vrai challenge</span>, c'est d'y rester
-          <span className="quote-emoji">🏆</span>
+      <div className="tw:mb-10 tw:text-center tw:print:hidden">
+        <h1 className="tw:m-0 tw:mb-2 tw:inline-block tw:bg-[linear-gradient(135deg,#007bff,#6610f2)] tw:bg-clip-text tw:text-[2.5rem] tw:font-bold tw:text-transparent tw:dark:bg-none tw:dark:text-ink-dark tw:max-[769px]:text-[2rem] tw:max-[577px]:text-[1.75rem]">Classement Général</h1>
+        <p className="tw:mx-auto tw:my-0 tw:max-w-[600px] tw:p-3 tw:text-[1.1rem] tw:italic tw:opacity-85 tw:max-[577px]:text-[0.95rem]">
+          Le classement est là... Mais le <span className="tw:font-semibold tw:text-brand tw:dark:text-ranking-neon">vrai challenge</span>, c'est d'y rester
+          <span className="tw:ml-1 tw:inline-block tw:align-middle tw:text-[1.2em]">🏆</span>
         </p>
       </div>
       
@@ -229,63 +251,63 @@ const formatDate = (dateString) => {
       <Collapsible.Root 
         open={showFilters} 
         onOpenChange={setShowFilters}
-        className="filter-collapsible"
+        className={cn(cardClass, 'tw:mb-8 tw:overflow-hidden tw:print:hidden')}
       >
-        <div className="filter-trigger-container">
+        <div className="tw:flex tw:items-center tw:justify-between tw:px-2 tw:max-[577px]:flex-col tw:max-[577px]:gap-2 tw:max-[577px]:pb-3">
           <Collapsible.Trigger asChild>
-            <button className="filter-trigger">
-              <span className="filter-icon">
+            <button className="tw:flex tw:cursor-pointer tw:items-center tw:border-0 tw:bg-transparent tw:p-4 tw:text-base tw:font-medium tw:text-inherit tw:transition-opacity tw:hover:opacity-85">
+              <span className="tw:mr-3 tw:flex">
                 <MagnifyingGlassIcon />
               </span>
               Filtrer le classement
-              <span className={`filter-chevron ${showFilters ? 'open' : ''}`}>
+              <span className={cn('tw:ml-3 tw:flex tw:transition-transform tw:duration-300', showFilters && 'tw:rotate-180')}>
                 <ChevronDownIcon />
               </span>
             </button>
           </Collapsible.Trigger>
           
-          <div className="ranking-stats">
-            <div className="stats-item">
+          <div className="tw:flex tw:gap-6 tw:text-[0.9rem] tw:opacity-85 tw:max-[769px]:flex-wrap tw:max-[769px]:justify-center">
+            <div className={statClass}>
               <CaretSortIcon />
-              <span>Entrées: <span className="stats-value">{totalEntries}</span></span>
+              <span>Entrées: <span className={statValueClass}>{totalEntries}</span></span>
             </div>
-            <div className="stats-item">
+            <div className={statClass}>
               <StarFilledIcon />
-              <span>Joueurs: <span className="stats-value">{uniquePlayers}</span></span>
+              <span>Joueurs: <span className={statValueClass}>{uniquePlayers}</span></span>
             </div>
-            <div className="stats-item">
+            <div className={statClass}>
               <ClockIcon />
               <span>Au {statsDate}</span>
             </div>
           </div>
         </div>
         
-        <Collapsible.Content className="filter-content">
+        <Collapsible.Content className="tw:overflow-hidden tw:px-4 tw:pb-6 tw:animate-slide-down">
           <Tabs.Root 
             defaultValue="monthly" 
             value={filterType}
             onValueChange={setFilterType}
-            className="filter-tabs"
+            className="tw:w-full"
           >
-            <Tabs.List className="filter-tab-list">
-              <Tabs.Trigger value="monthly" className="filter-tab">
-                <span className="tab-icon"><CalendarIcon /></span>
+            <Tabs.List className="tw:mb-6 tw:flex tw:flex-wrap tw:gap-4 tw:border-0 tw:border-b tw:border-solid tw:border-black/10 tw:dark:border-white/10 tw:max-[577px]:gap-1">
+              <Tabs.Trigger value="monthly" className={filterTabClass}>
+                <span className="tw:mr-2 tw:flex"><CalendarIcon /></span>
                 Par mois
               </Tabs.Trigger>
-              <Tabs.Trigger value="dateRange" className="filter-tab">
-                <span className="tab-icon"><ClockIcon /></span>
+              <Tabs.Trigger value="dateRange" className={filterTabClass}>
+                <span className="tw:mr-2 tw:flex"><ClockIcon /></span>
                 Plage de dates
               </Tabs.Trigger>
             </Tabs.List>
             
-            <Tabs.Content value="monthly" className="filter-tab-content">
-              <form onSubmit={handleFilterRanking} className="filter-form">
-                <div className="form-row">
-                  <div className="form-group">
-                    <label htmlFor="month-select">Mois</label>
+            <Tabs.Content value="monthly" className="tw:pt-2">
+              <form onSubmit={handleFilterRanking} className="tw:m-0 tw:w-full">
+                <div className={formRowClass}>
+                  <div className={formGroupClass}>
+                    <label className={labelClass} htmlFor="month-select">Mois</label>
                     <select
                       id="month-select"
-                      className="form-select"
+                      className={fieldClass}
                       value={filterMonth}
                       onChange={(e) => setFilterMonth(e.target.value)}
                     >
@@ -305,11 +327,11 @@ const formatDate = (dateString) => {
                     </select>
                   </div>
                   
-                  <div className="form-group">
-                    <label htmlFor="year-select">Année</label>
+                  <div className={formGroupClass}>
+                    <label className={labelClass} htmlFor="year-select">Année</label>
                     <select
                       id="year-select"
-                      className="form-select"
+                      className={fieldClass}
                       value={filterYear}
                       onChange={(e) => setFilterYear(e.target.value)}
                     >
@@ -321,66 +343,62 @@ const formatDate = (dateString) => {
                   </div>
                 </div>
                 
-                <div className="form-actions">
-                  <button 
+                <div className="tw:flex tw:gap-4">
+                  <Button 
                     type="submit" 
-                    className="btn-apply"
                     disabled={!filterMonth || !filterYear}
                   >
                     Appliquer
-                  </button>
-                  <button 
-                    type="button" 
-                    className="btn-reset"
+                  </Button>
+                  <Button 
+                    variant="outline"
                     onClick={handleResetFilters}
                   >
                     Réinitialiser
-                  </button>
+                  </Button>
                 </div>
               </form>
             </Tabs.Content>
             
-            <Tabs.Content value="dateRange" className="filter-tab-content">
-              <form onSubmit={handleFilterRanking} className="filter-form">
-                <div className="form-row">
-                  <div className="form-group">
-                    <label htmlFor="date-from">Du</label>
+            <Tabs.Content value="dateRange" className="tw:pt-2">
+              <form onSubmit={handleFilterRanking} className="tw:m-0 tw:w-full">
+                <div className={formRowClass}>
+                  <div className={formGroupClass}>
+                    <label className={labelClass} htmlFor="date-from">Du</label>
                     <input
                       id="date-from"
                       type="date"
-                      className="form-input"
+                      className={fieldClass}
                       value={filterFrom}
                       onChange={(e) => setFilterFrom(e.target.value)}
                     />
                   </div>
                   
-                  <div className="form-group">
-                    <label htmlFor="date-to">Au</label>
+                  <div className={formGroupClass}>
+                    <label className={labelClass} htmlFor="date-to">Au</label>
                     <input
                       id="date-to"
                       type="date"
-                      className="form-input"
+                      className={fieldClass}
                       value={filterTo}
                       onChange={(e) => setFilterTo(e.target.value)}
                     />
                   </div>
                 </div>
                 
-                <div className="form-actions">
-                  <button 
+                <div className="tw:flex tw:gap-4">
+                  <Button 
                     type="submit" 
-                    className="btn-apply"
                     disabled={!filterFrom || !filterTo}
                   >
                     Appliquer
-                  </button>
-                  <button 
-                    type="button" 
-                    className="btn-reset"
+                  </Button>
+                  <Button 
+                    variant="outline"
                     onClick={handleResetFilters}
                   >
                     Réinitialiser
-                  </button>
+                  </Button>
                 </div>
               </form>
             </Tabs.Content>
@@ -391,62 +409,57 @@ const formatDate = (dateString) => {
      
       {/* Affichage du classement */}
       {isLoading ? (
-        <div className="ranking-loading">
-          <div className="loading-spinner"></div>
-          <p>Chargement du classement...</p>
+        <div className="tw:flex tw:flex-col tw:items-center tw:justify-center tw:gap-4 tw:py-12">
+          <div className="tw:size-10 tw:animate-spin tw:rounded-full tw:border-3 tw:border-solid tw:border-black/10 tw:border-t-brand tw:dark:border-white/10 tw:dark:border-t-ranking-neon"></div>
+          <p className="tw:m-0">Chargement du classement...</p>
         </div>
       ) : globalRanking.length === 0 ? (
-        <div className="empty-ranking">
-          <div className="empty-icon">🏅</div>
-          <h2>Aucune entrée trouvée</h2>
-          <p className="empty-subtitle">
+        <div className={cn(cardClass, 'tw:flex tw:flex-col tw:items-center tw:justify-center tw:px-8 tw:py-16 tw:text-center')}>
+          <div className="tw:mb-6 tw:text-[4rem] tw:opacity-70">🏅</div>
+          <h2 className="tw:m-0 tw:text-[clamp(1.5rem,1.325rem+0.9vw,2rem)] tw:font-medium">Aucune entrée trouvée</h2>
+          <p className="tw:mt-2 tw:mb-0 tw:opacity-70">
             Aucun résultat ne correspond à votre recherche ou le classement est vide
           </p>
         </div>
       ) : (
         <>
-          <div className="ranking-table-container">
-            <table className="ranking-table">
+          <div className={cn(cardClass, 'tw:mb-8 tw:overflow-x-auto tw:p-2 tw:print:bg-transparent tw:print:shadow-none')}>
+            <table className="tw:w-full tw:table-fixed tw:border-collapse">
               <thead>
                 <tr>
-                  <th className="rank-column">Rang</th>
-                  <th className="pseudo-column">Pseudo</th>
-                  <th className="score-column">Score</th>
+                  <th className={cn(headCellClass, 'tw:w-[18%] tw:text-center tw:max-[577px]:w-14')}>Rang</th>
+                  <th className={cn(headCellClass, 'tw:w-[52%] tw:max-[577px]:w-auto')}>Pseudo</th>
+                  <th className={cn(headCellClass, 'tw:max-[577px]:w-[6.5rem]')}>Score</th>
                 </tr>
               </thead>
               <tbody>
                 {currentEntries.map((entry, index) => {
                   const actualRank = indexOfFirstEntry + index + 1;
-                  let rowClass = '';
-                  
-                  if (actualRank === 1) rowClass = 'top-1';
-                  else if (actualRank === 2) rowClass = 'top-2';
-                  else if (actualRank === 3) rowClass = 'top-3';
                   
                   return (
-                    <tr key={index} className={`ranking-row ${rowClass}`}>
-                      <td>
+                    <tr key={index} className={cn('tw:hover:bg-black/[0.02] tw:dark:hover:bg-white/5', podiumClasses[actualRank - 1])}>
+                      <td className={cellClass}>
                         {actualRank <= 3 ? (
-                          <div className="rank-medal">
+                          <div className={medalClass}>
                             {actualRank === 1 ? '🥇' : actualRank === 2 ? '🥈' : '🥉'}
                           </div>
                         ) : (
-                          <div className="rank-number">
-                            <span className="rank-badge">{actualRank}</span>
+                          <div className="tw:flex tw:items-center tw:justify-center tw:text-[#666] tw:opacity-80 tw:dark:text-[#aaa]">
+                            <span className="tw:flex tw:size-7 tw:items-center tw:justify-center tw:rounded-full tw:bg-[linear-gradient(135deg,#f0f0f0,#e0e0e0)] tw:text-[0.9rem] tw:font-semibold tw:text-[#555] tw:shadow-[0_2px_4px_rgb(0_0_0/0.1)] tw:transition-transform tw:hover:-translate-y-0.5 tw:dark:bg-[linear-gradient(135deg,#3a3a45,#2a2a35)] tw:dark:text-[#ccc]">{actualRank}</span>
                           </div>
                         )}
                       </td>
-                      <td>{entry.pseudo}</td>
-                      <td>
+                      <td className={cellClass}>{entry.pseudo}</td>
+                      <td className={cellClass}>
                         <Tooltip.Provider>
                           <Tooltip.Root>
                             <Tooltip.Trigger asChild>
-                              <span className="score-value">{entry.score}</span>
+                              <span className="tw:cursor-help tw:rounded tw:bg-brand/10 tw:px-2 tw:py-1 tw:font-semibold tw:text-brand tw:dark:bg-ranking-neon/20 tw:dark:text-ranking-neon">{entry.score}</span>
                             </Tooltip.Trigger>
                             <Tooltip.Portal>
-                              <Tooltip.Content className="score-tooltip" side="top">
+                              <Tooltip.Content className="tw:z-[1102] tw:max-w-[300px] tw:rounded tw:bg-[#333] tw:px-3 tw:py-2 tw:text-[0.85rem] tw:text-white tw:shadow-lg" side="top">
                                 Score obtenu par {entry.pseudo}
-                                <Tooltip.Arrow className="tooltip-arrow" />
+                                <Tooltip.Arrow className="tw:fill-[#333]" />
                               </Tooltip.Content>
                             </Tooltip.Portal>
                           </Tooltip.Root>
@@ -461,9 +474,10 @@ const formatDate = (dateString) => {
           
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="pagination-container">
+            <div className="tw:mt-8 tw:flex tw:items-center tw:justify-center tw:gap-2 tw:print:hidden">
               <button 
-                className="pagination-button page-nav-button"
+                type="button"
+                className={pageNavClass}
                 onClick={() => handlePageChange(currentPage - 1)}
                 disabled={currentPage === 1}
               >
@@ -485,7 +499,8 @@ const formatDate = (dateString) => {
                 return (
                   <button
                     key={i}
-                    className={`pagination-button ${currentPage === pageNum ? 'active' : ''}`}
+                    type="button"
+                    className={cn(pageButtonClass, pageNumberClass, currentPage === pageNum ? pageActiveClass : pageIdleClass)}
                     onClick={() => handlePageChange(pageNum)}
                   >
                     {pageNum}
@@ -494,7 +509,8 @@ const formatDate = (dateString) => {
               })}
               
               <button 
-                className="pagination-button page-nav-button"
+                type="button"
+                className={pageNavClass}
                 onClick={() => handlePageChange(currentPage + 1)}
                 disabled={currentPage === totalPages}
               >
