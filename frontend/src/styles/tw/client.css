@@ -1,15 +1,5 @@
 /* Vue joueur : ce que les utilitaires ne savent pas exprimer. */
 
-/* Thème sombre : le fond de page et le header suivent la vue joueur */
-body.dark-mode:has(.client-view) {
-  background: #0e0e11;
-}
-
-body.dark-mode:has(.client-view) .modern-header {
-  background: #0e0e11;
-  box-shadow: none;
-}
-
 /* La salle se joue en portrait. Là où le navigateur ne sait pas verrouiller l'orientation
    (iPhone, Android hors plein écran), le paysage est masqué. */
 @media (orientation: landscape) and (pointer: coarse) {

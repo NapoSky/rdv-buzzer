@@ -18,7 +18,7 @@ import { cn } from '../../ui/cn';
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
 const APP_SECRET = import.meta.env.VITE_APP_SECRET;
 
-const tabClass = 'tw:cursor-pointer tw:rounded-t-lg tw:border-0 tw:border-b-[3px] tw:border-solid tw:border-transparent tw:bg-transparent tw:px-6 tw:py-3 tw:text-base tw:font-semibold tw:text-inherit tw:transition tw:hover:bg-brand/5 tw:data-[state=active]:border-brand tw:max-[577px]:px-3';
+const tabClass = 'tw:cursor-pointer tw:rounded-t-lg tw:border-0 tw:border-b-[3px] tw:border-solid tw:border-transparent tw:bg-transparent tw:px-6 tw:py-3 tw:text-base tw:font-semibold tw:text-inherit tw:transition tw:hover:bg-[rgb(var(--brand-rgb)/0.05)] tw:data-[state=active]:border-brand tw:max-[577px]:px-3';
 const headCellClass = 'tw:border-0 tw:border-b tw:border-solid tw:border-black/5 tw:bg-black/[0.02] tw:px-4 tw:py-3 tw:text-left tw:font-semibold tw:dark:border-white/5 tw:dark:bg-white/5 tw:max-[577px]:px-2';
 const cellClass = 'tw:border-0 tw:border-b tw:border-solid tw:border-black/5 tw:px-4 tw:py-3 tw:dark:border-white/5 tw:max-[577px]:px-2';
 const badgeClass = 'tw:inline-block tw:rounded tw:px-2 tw:py-1 tw:text-[0.85rem] tw:font-medium';
@@ -539,7 +539,7 @@ function AdminPanelContent({ sessions, fetchSessions, isFullAdmin }: { sessions:
                         </button>
                       </DropdownMenu.Trigger>
                       <DropdownMenu.Portal>
-                        <DropdownMenu.Content className="tw:z-[1102] tw:min-w-[220px] tw:rounded-[10px] tw:border tw:border-solid tw:border-black/10 tw:bg-white tw:p-2 tw:text-ink tw:shadow-[0_10px_25px_rgb(0_0_0/0.1)] tw:animate-fade-in tw:dark:border-white/10 tw:dark:bg-[#1e1e24] tw:dark:text-ink-dark" sideOffset={5}>
+                        <DropdownMenu.Content className="tw:z-[1102] tw:min-w-[220px] tw:rounded-[10px] tw:border tw:border-solid tw:border-black/10 tw:bg-white tw:p-2 tw:text-ink tw:shadow-[0_10px_25px_rgb(0_0_0/0.1)] tw:animate-fade-in tw:dark:border-white/10 tw:dark:bg-[#1e2942] tw:dark:text-ink-dark" sideOffset={5}>
                           <DropdownMenu.Item className={cn(menuItemClass, 'tw:text-warning')} onSelect={() => exportRanking()}>
                             <span className="tw:text-[1.1rem]">📊</span>
                             <span>Exporter les données</span>

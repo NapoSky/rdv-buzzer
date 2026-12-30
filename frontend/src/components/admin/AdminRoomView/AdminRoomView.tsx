@@ -38,14 +38,14 @@ const DEFAULT_ROOM_OPTIONS: RoomOptions = {
 const sortButton = 'tw:max-md:px-3 tw:short:py-2.5';
 
 const cell = 'tw:border-0 tw:border-b tw:border-solid tw:border-[#dee2e6] tw:px-4 tw:py-[0.65rem] tw:align-middle tw:max-[993px]:px-3 tw:max-[993px]:py-[0.55rem] tw:max-md:px-2 tw:max-md:py-[0.45rem] tw:max-[481px]:px-[0.3rem] tw:max-[481px]:py-[0.35rem] tw:short:py-[0.35rem] tw:dark:border-white/20';
-const headCell = cn(cell, 'tw:sticky tw:top-0 tw:z-10 tw:border-t tw:bg-white tw:text-left tw:font-semibold tw:uppercase tw:dark:bg-[#222]');
+const headCell = cn(cell, 'tw:sticky tw:top-0 tw:z-10 tw:border-t tw:bg-white tw:text-left tw:font-semibold tw:uppercase tw:dark:bg-[#222d40]');
 // La colonne pseudo prend 40 % du tableau ; les points de suspension n'apparaissent qu'au-delà
 const pseudoCell = 'tw:w-2/5 tw:max-w-[180px] tw:truncate tw:max-[993px]:max-w-[140px] tw:max-md:max-w-[100px] tw:max-[481px]:max-w-[80px]';
 const statusIcon = 'tw:inline-flex tw:size-7 tw:items-center tw:justify-center tw:rounded-full tw:align-middle tw:max-[993px]:size-[26px] tw:max-md:size-6 tw:max-[481px]:size-[22px]';
 // Les +10 / -9 gardent leurs dimensions propres à chaque largeur, d'où les `!` sur les tailles du composant
 const scoreButton = 'tw:h-[27.5px] tw:min-w-[38px] tw:px-[11.2px]! tw:py-0! tw:text-[13.6px]! tw:max-[993px]:h-[25px] tw:max-[993px]:min-w-8 tw:max-[993px]:px-[9.6px]! tw:max-[993px]:text-[12.8px]! tw:max-md:h-[26px] tw:max-md:w-[43px] tw:max-md:px-[7.2px]! tw:max-md:text-xs! tw:min-[590px]:max-[683px]:w-[70px]! tw:max-[481px]:h-6 tw:max-[481px]:w-auto tw:max-[481px]:min-w-[26px] tw:max-[481px]:text-[11.2px]!';
 
-const bottomBar = 'tw:sticky tw:bottom-0 tw:z-10 tw:flex tw:shrink-0 tw:justify-center tw:gap-4 tw:border-0 tw:border-solid tw:border-black/5 tw:bg-white tw:max-[993px]:gap-2 tw:short:gap-2 tw:dark:border-[#40c9ff]/10 tw:dark:bg-surface-dark/80';
+const bottomBar = 'tw:sticky tw:bottom-0 tw:z-10 tw:flex tw:shrink-0 tw:justify-center tw:gap-4 tw:border-0 tw:border-solid tw:border-black/5 tw:bg-white tw:max-[993px]:gap-2 tw:short:gap-2 tw:dark:border-brand-neon/10 tw:dark:bg-surface-dark/80';
 const actionButton = 'tw:h-[100px] tw:w-[150px] tw:px-2! tw:shadow-md tw:max-md:min-w-0 tw:max-md:px-1! tw:min-[590px]:max-[683px]:w-[105px] tw:max-[481px]:h-[60px] tw:max-[481px]:w-auto tw:max-[481px]:flex-1 tw:max-[481px]:text-[0.8rem] tw:short:h-12 tw:short:p-1! tw:short:text-[0.8rem] tw:short:leading-[1.15]';
 const fluidTitle = 'tw:font-medium tw:leading-[1.2] tw:text-[length:min(1.75rem,calc(1.3rem+0.6vw))]';
 
@@ -1012,9 +1012,9 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
   };
 
   return (
-    <div className="admin-container tw:mx-auto tw:my-2.5 tw:flex tw:w-full tw:max-w-[1200px] tw:flex-col tw:overflow-hidden tw:rounded-panel tw:bg-white/80 tw:p-6 tw:text-ink tw:shadow-card tw:max-[993px]:p-4 tw:min-[590px]:max-[683px]:my-0.5 tw:max-[481px]:p-3 tw:short:p-3 tw:dark:bg-surface-dark/75 tw:dark:text-ink-dark">
+    <div className="admin-container tw:mx-auto tw:my-2.5 tw:flex tw:w-full tw:max-w-[1200px] tw:flex-col tw:overflow-hidden tw:rounded-panel tw:bg-white/80 tw:p-6 tw:text-ink tw:shadow-card tw:max-[993px]:p-4 tw:min-[590px]:max-[683px]:my-0.5 tw:max-[481px]:p-3 tw:short:p-3 tw:dark:bg-surface-dark/75 tw:dark:shadow-[0_0_0_1px_rgb(255_255_255/0.12)] tw:dark:text-ink-dark">
       {/* `relative` : l'en-tête passe devant le haut de la liste, comme la ligne d'accent */}
-      <div className="tw:relative tw:rounded-card tw:bg-line tw:p-2.5 tw:before:absolute tw:before:inset-x-0 tw:before:top-0 tw:before:h-1 tw:before:rounded-t-[4px] tw:before:bg-linear-to-r tw:before:from-brand tw:before:to-brand/40 tw:before:content-[''] tw:short:mb-2 tw:short:flex tw:short:flex-wrap tw:short:items-center tw:short:justify-center tw:short:gap-x-4 tw:short:p-2 tw:dark:bg-surface-dark/70 tw:dark:before:from-[#40c9ff] tw:dark:before:to-[#40c9ff]/40">
+      <div className="tw:relative tw:rounded-card tw:bg-line tw:p-2.5 tw:before:absolute tw:before:inset-x-0 tw:before:top-0 tw:before:h-1 tw:before:rounded-t-[4px] tw:before:bg-linear-to-r tw:before:from-brand tw:before:to-[rgb(var(--brand-rgb)/0.4)] tw:before:content-[''] tw:short:mb-2 tw:short:flex tw:short:flex-wrap tw:short:items-center tw:short:justify-center tw:short:gap-x-4 tw:short:p-2 tw:dark:bg-surface-dark/70 tw:dark:before:from-brand-neon tw:dark:before:to-brand-neon/40">
         {roomCode && (
           <Button
             variant="ghost"
@@ -1074,7 +1074,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
               </Button>
             </div>
           </div>
-          <div className="tw:min-h-0 tw:flex-auto tw:overflow-y-auto tw:rounded-xl tw:bg-white tw:p-2 tw:[scrollbar-width:thin] tw:max-[993px]:p-1 tw:min-[590px]:max-[683px]:p-0.5 tw:dark:bg-[#121212] tw:[&::-webkit-scrollbar]:w-1.5 tw:[&::-webkit-scrollbar-thumb]:rounded-full tw:[&::-webkit-scrollbar-thumb]:bg-brand/30 tw:dark:[&::-webkit-scrollbar-thumb]:bg-[#40c9ff]/50">
+          <div className="tw:min-h-0 tw:flex-auto tw:overflow-y-auto tw:rounded-xl tw:bg-white tw:p-2 tw:[scrollbar-width:thin] tw:max-[993px]:p-1 tw:min-[590px]:max-[683px]:p-0.5 tw:dark:bg-[#121d30] tw:[&::-webkit-scrollbar]:w-1.5 tw:[&::-webkit-scrollbar-thumb]:rounded-full tw:[&::-webkit-scrollbar-thumb]:bg-[rgb(var(--brand-rgb)/0.3)] tw:dark:[&::-webkit-scrollbar-thumb]:bg-brand-neon/50">
             <table className="tw:w-full tw:border-separate tw:border-spacing-0 tw:max-[993px]:text-[0.9rem] tw:max-md:text-[0.85rem] tw:max-[481px]:text-[0.8rem]">
               <thead>
                 <tr>
@@ -1086,12 +1086,12 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
               </thead>
               <tbody>
                 {sortedPlayers.map(([playerId, player]) => (
-                  <tr key={playerId} className="tw:odd:bg-[#f2f2f2] tw:hover:bg-[#e6e6e6] tw:dark:odd:bg-[#373737] tw:dark:even:bg-[#4a4a4a] tw:dark:hover:bg-[#575757]">
+                  <tr key={playerId} className="tw:odd:bg-[#f2f2f2] tw:hover:bg-[#e6e6e6] tw:dark:odd:bg-[#374255] tw:dark:even:bg-[#4a5568] tw:dark:hover:bg-[#576275]">
                     <td className={cn(cell, pseudoCell)}>{player.pseudo}</td>
                     <td className={cell}>{player.score}</td>
                     <td className={cn(cell, 'tw:w-20 tw:text-center tw:max-[993px]:w-[65px] tw:max-md:w-[55px] tw:max-[481px]:w-[45px]')}>
                       {/* Remplacer l'emoji par les icônes Radix */}
-                      <span className={cn(statusIcon, player.disconnected ? 'tw:bg-danger/10 tw:text-danger tw:dark:bg-danger/20' : 'tw:bg-success/10 tw:text-success tw:dark:bg-[#40c9ff]/15 tw:dark:text-[#40c9ff]')}>
+                      <span className={cn(statusIcon, player.disconnected ? 'tw:bg-danger/10 tw:text-danger tw:dark:bg-danger/20' : 'tw:bg-success/10 tw:text-success tw:dark:bg-brand-neon/15 tw:dark:text-brand-neon')}>
                         {player.disconnected ? <ExclamationTriangleIcon /> : <CheckIcon />}
                       </span>
                     </td>

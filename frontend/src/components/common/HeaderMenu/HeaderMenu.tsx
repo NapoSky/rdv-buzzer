@@ -117,7 +117,7 @@ function HeaderMenu({ activeRoomCode }: { activeRoomCode: string | null; adminAu
           </DropdownMenu.Trigger>
 
           <DropdownMenu.Portal>
-            <DropdownMenu.Content className="tw:z-[1000] tw:max-h-(--radix-dropdown-menu-content-available-height) tw:min-w-[220px] tw:overflow-y-auto tw:animate-menu-in tw:rounded-xl tw:bg-white/80 tw:p-2 tw:shadow-[0_10px_30px_rgb(0_0_0/0.1)] tw:backdrop-blur-[10px] tw:dark:bg-[rgb(30_30_35/0.8)]" sideOffset={5}>
+            <DropdownMenu.Content className="tw:z-[1000] tw:max-h-(--radix-dropdown-menu-content-available-height) tw:min-w-[220px] tw:overflow-y-auto tw:animate-menu-in tw:rounded-xl tw:bg-white/80 tw:p-2 tw:shadow-[0_10px_30px_rgb(0_0_0/0.1)] tw:backdrop-blur-[10px] tw:dark:bg-[rgb(30_41_65/0.8)]" sideOffset={5}>
               {/* `asChild` : le lien ou le bouton est l'entrée elle-même, toute la ligne réagit et le menu se ferme */}
               <DropdownMenu.Item asChild>
                 <Link className={menuLinkClass} to="/">Accueil</Link>

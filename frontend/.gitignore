@@ -56,3 +56,4 @@ brand-assets/*
 
 # Assets générés par le build
 public/brand/
+src/styles/brand-colors.css
