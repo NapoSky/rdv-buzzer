@@ -122,39 +122,10 @@ async function purgeRanking(req, res) {
   }
 }
 
-async function closeRoom(req, res) {
-  const { roomCode } = req.body;
-  const { Room } = require('../models/Room') as typeof import('../models/Room');
-  const room = Room.get(roomCode);
-  
-  if (!room) {
-    return res.status(404).json({ error: 'Salle inexistante' });
-  }
-
-  // Extraire les joueurs non-admin de la salle
-  const players = Object.values(room.players).filter(player => !player.isAdmin);
-
-  const saved = await Ranking.append(players.map(player => ({
-    pseudo: player.pseudo,
-    score: player.score,
-    isAdmin: false,
-    timestamp: getFormattedTimestamp(),
-  })));
-  if (!saved) return res.status(500).json({ error: 'Erreur interne du serveur' });
-
-  // Fermer la salle
-  const io = require('../socket').getIO();
-  io.to(roomCode).emit('room_closed');
-  Room.delete(roomCode);
-
-  res.json({ success: true });
-}
-
 export = {
   getGlobalRanking,
   saveGlobalRanking,
   deletePseudo,
   modifyEntry,
-  purgeRanking,
-  closeRoom
+  purgeRanking
 };

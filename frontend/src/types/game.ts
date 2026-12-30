@@ -1,4 +1,4 @@
-export type RoomType = 'Standard' | 'Titre/Artiste';
+type RoomType = 'Standard' | 'Titre/Artiste';
 
 export interface RoomOptions {
   roomType?: RoomType;
@@ -42,7 +42,7 @@ export interface Track {
   } | null;
 }
 
-export interface RoomSnapshot {
+interface RoomSnapshot {
   options?: RoomOptions;
   paused?: boolean;
   players?: Players;

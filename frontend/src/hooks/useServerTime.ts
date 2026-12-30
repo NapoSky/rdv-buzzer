@@ -237,5 +237,3 @@ export function useServerTime(options: { syncInterval?: number; initialSyncCount
     syncNow           // Fonction pour forcer une sync manuelle
   };
 }
-
-export default useServerTime;

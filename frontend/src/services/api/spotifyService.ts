@@ -109,7 +109,7 @@ const makeSpotifyRequest = async (endpoint, method = 'GET', body = null, roomCod
 };
 
 // Vérifier statut de connexion Spotify
-export const checkSpotifyStatus = async (roomCode?: string) => {
+const checkSpotifyStatus = async (roomCode?: string) => {
   return makeSpotifyRequest('/status', 'GET', null, roomCode);
 };
 
@@ -153,13 +153,4 @@ export const disconnectSpotify = async (roomCode?: string) => {
     roomCode = new URLSearchParams(window.location.search).get('roomCode');
   }
   return makeSpotifyRequest('/disconnect', 'POST', null, roomCode);
-};
-
-// Récupération des appareils disponibles
-export const getAvailableDevices = async (roomCode = null) => {
-  if (!roomCode) {
-    roomCode = new URLSearchParams(window.location.search).get('roomCode');
-  }
-  
-  return makeSpotifyRequest('/devices', 'GET', null, roomCode);
 };

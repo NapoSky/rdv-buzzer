@@ -2,7 +2,7 @@ import youtubeConnectedIcon from '../../assets/icons/youtube-connected.svg';
 import youtubeDisconnectedIcon from '../../assets/icons/youtube-disconnected.svg';
 
 export const youtubeProviderId = 'youtube';
-export const youtubeStatusMessage = 'YOUTUBE_STATUS';
+const youtubeStatusMessage = 'YOUTUBE_STATUS';
 
 export interface YouTubePlayer {
   playVideo: () => void;

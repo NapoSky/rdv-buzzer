@@ -110,19 +110,9 @@ function getStats(socketId) {
   return syncStats[socketId] || null;
 }
 
-/**
- * Obtient toutes les statistiques (pour monitoring/debug)
- * 
- * @returns {object} - Toutes les stats
- */
-function getAllStats() {
-  return { ...syncStats };
-}
-
 export = {
   handleTimeSync,
   recordOffset,
   cleanupSocket,
-  getStats,
-  getAllStats
+  getStats
 };

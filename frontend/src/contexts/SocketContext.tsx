@@ -1,12 +1,11 @@
 // src/contexts/SocketContext.js
-import React, { createContext, useContext, useEffect, useState, useCallback, useEffectEvent } from 'react';
+import React, { createContext, useEffect, useState, useEffectEvent } from 'react';
 import { initializeSocket, type getSocket } from '../services/socket/socketService';
 
 const SocketContext = createContext<{
   socket: ReturnType<typeof getSocket>;
   isConnected: boolean;
   socketError: string | null;
-  forceReconnect: () => void;
 } | null>(null);
 
 export const SocketProvider = ({ children }: React.PropsWithChildren) => {
@@ -22,12 +21,6 @@ export const SocketProvider = ({ children }: React.PropsWithChildren) => {
     setIsConnected(true);
     setSocketError(null);
 
-    try {
-      localStorage.setItem('socket_connected', 'true');
-    } catch (error) {
-      console.warn('SocketContext: Impossible d\'accéder au localStorage:', error);
-    }
-    
     if (disconnectionTime) {
       const downtime = (Date.now() - disconnectionTime) / 1000;
       if (downtime > 10) {
@@ -45,12 +38,6 @@ export const SocketProvider = ({ children }: React.PropsWithChildren) => {
     console.log('SocketContext: déconnecté', reason);
     setDisconnectionTime(Date.now());
     setIsConnected(false);
-    
-    try {
-      localStorage.setItem('socket_connected', 'false');
-    } catch (error) {
-      console.warn('SocketContext: Impossible d\'accéder au localStorage:', error);
-    }
   });
 
   const onReconnect = useEffectEvent((attempt) => {
@@ -129,15 +116,8 @@ export const SocketProvider = ({ children }: React.PropsWithChildren) => {
     };
   }, []);
 
-  const forceReconnect = useCallback(() => {
-    if (socket) {
-      console.log('SocketContext: tentative de reconnexion forcée');
-      socket.disconnect().connect();
-    }
-  }, [socket]);
-
   return (
-    <SocketContext.Provider value={{ socket, isConnected, socketError, forceReconnect }}>
+    <SocketContext.Provider value={{ socket, isConnected, socketError }}>
       {children}
     </SocketContext.Provider>
   );

@@ -68,11 +68,9 @@ export const getWifiQRString = () => {
  * Initialise le branding (titre de page, etc.)
  * À appeler au démarrage de l'application
  */
-export const initBranding = () => {
+const initBranding = () => {
   document.title = brand.title;
 };
 
 // Auto-initialisation
 initBranding();
-
-export default brand;
