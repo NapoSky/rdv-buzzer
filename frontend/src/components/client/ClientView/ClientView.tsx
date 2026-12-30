@@ -1,5 +1,5 @@
 import type { Player, Players, RoomOptions, Track } from '../../../types/game';
-import React, { useState, useEffect, useContext, useRef, useEffectEvent, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useEffectEvent, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import * as Tooltip from '@radix-ui/react-tooltip';
@@ -16,7 +16,6 @@ import {
 
 import MusicTrackDisplay from '../MusicTrackDisplay/MusicTrackDisplay';
 import { roomMusicProviderId, subscribeToTrackChanges } from '../../../services/music/roomMusic';
-import { ThemeContext } from '../../../contexts/ThemeContext';
 import { useNotification } from '../../../contexts/NotificationContext';
 import { useServerTimeContext } from '../../../contexts/ServerTimeContext';
 import TimeSyncWarning from '../../common/TimeSyncWarning/TimeSyncWarning';
@@ -32,14 +31,74 @@ import {
 } from '../../../services/socket/socketService';
 import { useSocketError } from '../../../hooks/useSocketError';
 import { useSocketStatus } from '../../../hooks/useSocketStatus';
+import Button from '../../ui/Button';
+import Card from '../../ui/Card';
+import Modal from '../../ui/Modal';
+import { cn } from '../../ui/cn';
 
-import './ClientView.css';
-import './ClientDark.css';
-import './ClientLight.css';
+// `client-view` reste le crochet de la coque (global.css) et de client.css.
+// Le buzzer grandit avec le téléphone ; sur les petits écrans il se resserre pour laisser le morceau visible.
+const viewClass = 'client-view tw:box-border tw:flex tw:w-full tw:flex-col tw:items-center tw:overflow-hidden tw:pb-2.5 tw:max-[769px]:pb-2 tw:[--buzzer:clamp(200px,min(62vw,32dvh),250px)] tw:compact:[--buzzer:160px]';
+
+const centeredScreenClass = 'tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:items-center tw:justify-center tw:p-8 tw:text-center';
+const screenTitleClass = 'tw:mt-0 tw:mb-4 tw:text-2xl tw:leading-tight tw:font-semibold';
+const connectingStatusClass = 'tw:mt-4 tw:flex tw:items-center tw:gap-2 tw:rounded-lg tw:px-5 tw:py-3';
+
+// Les fenêtres sans bouton de fermeture à l'origine n'en gagnent pas un
+const noCloseButton = 'tw:[&_button[aria-label=Fermer]]:hidden';
+// Message seul : pas de marge sous le dernier paragraphe
+const messageModalClass = cn(noCloseButton, 'tw:[&_p]:mb-0');
+const dialogIconClass = 'tw:inline-block tw:size-6 tw:shrink-0 tw:align-middle';
+
+const tooltipClass = 'tw:z-[1002] tw:max-w-[300px] tw:rounded-md tw:bg-[#333] tw:px-3 tw:py-2 tw:text-[0.85rem] tw:leading-[1.4] tw:text-white tw:shadow-[0_4px_12px_rgba(0,0,0,0.2)] tw:animate-[fade-in_0.2s_ease]';
+
+const ringClass = 'tw:pointer-events-none tw:absolute tw:top-0 tw:left-0 tw:z-[1] tw:size-full tw:-rotate-90';
+const ringTrackClass = 'tw:fill-none tw:[stroke-width:8px]';
+const ringProgressClass = 'tw:fill-none tw:[stroke-width:8px] tw:[stroke-linecap:round] tw:[stroke-dasharray:659.73] tw:[stroke-dashoffset:659.73] tw:animate-[client-countdown-fill_2.95s_linear_forwards]';
+
+// `:hover` sans la variante `hover:` : elle ignorerait le tactile, où le buzzer réagit aussi à l'appui
+const buzzerClass = 'tw:relative tw:z-[2] tw:m-0 tw:flex tw:size-[var(--buzzer)] tw:flex-col tw:items-center tw:justify-center tw:overflow-hidden tw:rounded-full tw:border-0 tw:bg-transparent tw:font-bold tw:text-white tw:[transition:all_0.3s_ease]';
+const buzzerStateClass = {
+  // Le halo et la « respiration » n'ont de sens que quand on peut buzzer
+  active: cn(
+    'tw:cursor-pointer tw:bg-[linear-gradient(145deg,#ff3a4c,#ff5a69)]',
+    'tw:shadow-[0_8px_16px_rgba(255,58,76,0.3),inset_0_-2px_6px_rgba(255,255,255,0.2)]',
+    'tw:max-[769px]:shadow-[0_12px_24px_rgba(255,58,76,0.4),inset_0_-2px_8px_rgba(255,255,255,0.3)]',
+    'tw:max-[481px]:shadow-[0_15px_30px_rgba(255,58,76,0.45),inset_0_-3px_10px_rgba(255,255,255,0.3)]',
+    'tw:max-[481px]:animate-[client-breathe_2s_infinite] tw:max-[481px]:[&:hover:enabled]:animate-none',
+    'tw:[&:hover:enabled:not(:active)]:[transform:scale(1.05)_translateY(-5px)]',
+    'tw:[&:hover:enabled:not(:active)]:shadow-[0_12px_24px_rgba(255,58,76,0.4),inset_0_-2px_8px_rgba(255,255,255,0.3)]',
+    'tw:enabled:active:[transform:scale(0.98)]',
+    'tw:enabled:active:shadow-[0_4px_12px_rgba(255,58,76,0.3),inset_0_-2px_6px_rgba(255,255,255,0.1)]',
+    "tw:after:absolute tw:after:-inset-[15px] tw:after:-z-1 tw:after:rounded-full tw:after:content-[''] tw:after:bg-[radial-gradient(circle,rgba(255,58,76,0.2)_0%,rgba(255,58,76,0)_70%)]",
+  ),
+  disabled: 'tw:cursor-not-allowed tw:bg-[linear-gradient(145deg,#a3a3a3,#b0b0b0)] tw:dark:bg-[linear-gradient(145deg,#3a3a42,#2a2a30)] tw:shadow-[0_4px_12px_rgba(0,0,0,0.1)]',
+  paused: 'tw:cursor-not-allowed tw:bg-[linear-gradient(145deg,#a8a8a8,#b8b8b8)] tw:dark:bg-[linear-gradient(145deg,#3a3a42,#2a2a30)] tw:shadow-[0_4px_12px_rgba(0,0,0,0.1)]',
+  buzzing: 'tw:cursor-wait tw:bg-[linear-gradient(145deg,#ff8c42,#ff6b1a)] tw:shadow-[0_4px_12px_rgba(255,140,66,0.4)] tw:animate-[client-buzzing_1s_infinite_ease-in-out]',
+  // Mêmes codes que le grand écran : violet pour « Préparez-vous », orange pour le buzz
+  countdown: 'tw:cursor-not-allowed tw:bg-[linear-gradient(145deg,#a24bd1,#5b21b6)] tw:shadow-[0_4px_12px_rgba(162,75,209,0.4)]',
+};
+const buttonStatusClass = 'tw:absolute tw:inset-x-0 tw:bottom-0 tw:text-center tw:text-[0.9rem] tw:font-medium';
+
+const headerGroupClass = 'tw:flex tw:items-center tw:gap-3 tw:max-[481px]:gap-[0.3rem]';
+const pillClass = 'tw:shrink-0 tw:whitespace-nowrap';
+
+// Colonnes à largeur fixe : seul le pseudo se tronque, « Score » et « Statut » gardent leur largeur
+const headCellClass = 'tw:border-0 tw:border-b tw:border-solid tw:border-[rgba(0,0,0,0.1)] tw:p-1 tw:align-middle tw:text-[0.7rem] tw:font-semibold tw:whitespace-nowrap tw:text-[#666] tw:uppercase tw:dark:border-[#33333b] tw:dark:bg-[#232328] tw:dark:text-[#aaa]';
+const cellClass = 'tw:border-0 tw:border-b tw:border-solid tw:border-[rgba(0,0,0,0.05)] tw:px-1 tw:py-[0.2rem] tw:align-middle tw:text-[0.85rem] tw:leading-[1.2] tw:dark:border-[#33333b]';
+const rankClass = 'tw:inline-flex tw:h-[22px] tw:items-center tw:justify-center tw:rounded-full tw:font-semibold';
+const playerStatusClass = 'tw:inline-flex tw:size-[22px] tw:items-center tw:justify-center tw:rounded-full';
+
+const finalHeadClass = 'tw:sticky tw:-top-4 tw:z-[1] tw:border-0 tw:border-b tw:border-solid tw:border-line tw:bg-white tw:p-3 tw:text-left tw:font-semibold tw:max-[577px]:p-2 tw:max-[577px]:text-[0.9rem] tw:dark:border-[#2c2c2c] tw:dark:bg-surface-dark';
+const finalCellClass = 'tw:border-0 tw:border-b tw:border-solid tw:border-line tw:p-3 tw:max-[577px]:p-2 tw:max-[577px]:text-[0.9rem] tw:dark:border-[#2c2c2c]';
+const podiumRowClass = [
+  'tw:bg-[linear-gradient(to_right,rgba(255,215,0,0.1),transparent)] tw:dark:bg-[linear-gradient(to_right,rgba(255,215,0,0.15),transparent)]',
+  'tw:bg-[linear-gradient(to_right,rgba(192,192,192,0.1),transparent)] tw:dark:bg-[linear-gradient(to_right,rgba(192,192,192,0.15),transparent)]',
+  'tw:bg-[linear-gradient(to_right,rgba(205,127,50,0.1),transparent)] tw:dark:bg-[linear-gradient(to_right,rgba(205,127,50,0.15),transparent)]',
+];
 
 function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | null) => void }) {
   // Contextes
-  const { isDarkMode } = useContext(ThemeContext);
   // Correction: utiliser les fonctions spécifiques du contexte
   const { success, error, warning, info } = useNotification();
   const { timeOffset, isSynced, syncQuality } = useServerTimeContext();
@@ -1045,19 +1104,16 @@ const handleBuzz = (e) => {
   // Rendu conditionnel si pas de code de salle ou pas de pseudo
   if (!roomCode || !pseudo) {
     return (
-      <div className={`client-view ${isDarkMode ? 'dark-mode' : ''}`}>
-        <div className="client-error-container">
-          <div className="client-error-content">
-            <ExclamationTriangleIcon className="error-icon" />
-            <h2>Paramètres manquants</h2>
-            <p>Veuillez rejoindre une salle via la page d'accueil.</p>
-            <button 
-              className="btn-primary" 
-              onClick={() => navigate('/')}
-            >
+      <div className={viewClass}>
+        <div className={centeredScreenClass}>
+          <Card className="tw:max-w-[400px] tw:p-8">
+            <ExclamationTriangleIcon className="tw:mb-4 tw:inline-block tw:size-9 tw:align-middle tw:text-danger" />
+            <h2 className={screenTitleClass}>Paramètres manquants</h2>
+            <p className="tw:mt-0 tw:mb-6 tw:leading-normal">Veuillez rejoindre une salle via la page d'accueil.</p>
+            <Button onClick={() => navigate('/')}>
               Retour à l'accueil
-            </button>
-          </div>
+            </Button>
+          </Card>
         </div>
       </div>
     );
@@ -1066,31 +1122,26 @@ const handleBuzz = (e) => {
   // Rendu conditionnel en cas d'erreur de salle
   if (roomError) {
     return (
-      <div className={`client-view ${isDarkMode ? 'dark-mode' : ''}`}>
-        <Dialog.Root open={!!roomError} onOpenChange={() => setRoomError('')}>
-          <Dialog.Portal>
-            <Dialog.Overlay className="dialog-overlay" />
-            <Dialog.Content className="dialog-content error-dialog">
-              <Dialog.Title className="dialog-title">
-                <ExclamationTriangleIcon className="dialog-icon error-icon" />
-                Erreur de connexion
-              </Dialog.Title>
-              <Dialog.Description className="dialog-description">
-                {roomError}
-              </Dialog.Description>
-              <div className="dialog-footer">
-                <Dialog.Close asChild>
-                  <button 
-                    className="btn-primary"
-                    onClick={navigateToHome}
-                  >
-                    Retour à l'accueil
-                  </button>
-                </Dialog.Close>
-              </div>
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
+      <div className={viewClass}>
+        <Modal
+          open={!!roomError}
+          onClose={() => setRoomError('')}
+          className={messageModalClass}
+          title={
+            <span className="tw:flex tw:items-center tw:gap-3">
+              <ExclamationTriangleIcon className={cn(dialogIconClass, 'tw:text-danger')} />
+              Erreur de connexion
+            </span>
+          }
+          description={roomError}
+          footer={
+            <Dialog.Close asChild>
+              <Button onClick={navigateToHome}>
+                Retour à l'accueil
+              </Button>
+            </Dialog.Close>
+          }
+        />
       </div>
     );
   }
@@ -1098,87 +1149,78 @@ const handleBuzz = (e) => {
   // Rendu conditionnel si salle fermée et classement final à afficher
   if (roomClosed && showFinalRanking) {
     return (
-      <div className={`client-view ${isDarkMode ? 'dark-mode' : ''}`}>
-        <Dialog.Root open={showFinalRanking} onOpenChange={handleCloseFinalRanking}>
-          <Dialog.Portal>
-            <Dialog.Overlay className="dialog-overlay" />
-            <Dialog.Content className="dialog-content final-ranking-dialog">
-              <Dialog.Title className="dialog-title">
-                <div className="final-title-container">
-                  <span className="trophy-icon">🎉</span>
-                  <span>Merci d'avoir participé !</span>
-                </div>
-              </Dialog.Title>
-              <div className="final-ranking-content">
-                <p className="final-ranking-message">
-                  La salle a été fermée par l'administrateur.
-                </p>
-                <p className="final-ranking-note">
-                  Voici le classement final ! 🏆
-                </p>
-                <div className="final-ranking-table-container">
-                  <table className="final-ranking-table">
-                    <thead>
-                      <tr>
-                        <th>Position</th>
-                        <th>Pseudo</th>
-                        <th>Score</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {finalPlayers.map((player, index) => (
-                        <tr 
-                          key={index} 
-                          className={`
-                            ${player.pseudo === pseudo ? 'current-player' : ''} 
-                            ${index === 0 ? 'top-1' : ''}
-                            ${index === 1 ? 'top-2' : ''}
-                            ${index === 2 ? 'top-3' : ''}
-                          `}
-                        >
-                          <td className="position-cell">
-                            {index === 0 ? '🥇' : 
-                             index === 1 ? '🥈' : 
-                             index === 2 ? '🥉' : 
-                             <span className="position-rank-badge">{index + 1}</span>}
-                          </td>
-                          <td>{player.pseudo}</td>
-                          <td className="score-cell">{player.score}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="social-links">
-                  <a 
-                    href={brand.instagram.url} 
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    className={isDarkMode ? "link-light" : "link-dark"}
-                    style={{ display: 'inline-flex', alignItems: 'center' }}
-                  >
-                    Suivez {brand.name} sur Instagram
-                    <img 
-                      src="https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/instagram.png" 
-                      alt="Instagram icon" 
-                      style={{ height: '1em', width: 'auto', marginLeft: '0.3em', verticalAlign: 'middle' }} 
-                    />
-                  </a>
-                </div>
-              </div>
-              <div className="dialog-footer">
-                <Dialog.Close asChild>
-                  <button 
-                    className="btn-primary"
-                    onClick={handleCloseFinalRanking}
-                  >
-                    Retourner à l'accueil
-                  </button>
-                </Dialog.Close>
-              </div>
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
+      <div className={viewClass}>
+        <Modal
+          open={showFinalRanking}
+          onClose={handleCloseFinalRanking}
+          className={noCloseButton}
+          title={
+            <span className="tw:flex tw:items-center tw:gap-3">
+              <span className="tw:text-2xl">🎉</span>
+              <span>Merci d'avoir participé !</span>
+            </span>
+          }
+          footer={
+            <Dialog.Close asChild>
+              <Button onClick={handleCloseFinalRanking}>
+                Retourner à l'accueil
+              </Button>
+            </Dialog.Close>
+          }
+        >
+          <p className="tw:mt-0 tw:mb-3 tw:leading-normal">
+            La salle a été fermée par l'administrateur.
+          </p>
+          <p className="tw:mt-0 tw:flex tw:items-center tw:gap-2 tw:text-[1.1rem] tw:font-medium tw:text-brand tw:dark:text-[#40c9ff]!">
+            Voici le classement final ! 🏆
+          </p>
+          <table className="tw:m-0 tw:w-full tw:border-collapse">
+            <thead>
+              <tr>
+                <th className={cn(finalHeadClass, 'tw:w-20 tw:text-center')}>Position</th>
+                <th className={finalHeadClass}>Pseudo</th>
+                <th className={finalHeadClass}>Score</th>
+              </tr>
+            </thead>
+            <tbody>
+              {finalPlayers.map((player, index) => (
+                <tr
+                  key={index}
+                  className={player.pseudo !== pseudo ? podiumRowClass[index] : cn(
+                    'tw:border-0 tw:border-l-[3px] tw:border-solid tw:border-brand tw:font-medium tw:dark:border-[#40c9ff]',
+                    index < 3
+                      ? 'tw:bg-[linear-gradient(to_right,rgba(0,123,255,0.1),rgba(0,123,255,0.05))] tw:dark:bg-[linear-gradient(to_right,rgba(64,201,255,0.15),rgba(64,201,255,0.05))]'
+                      : 'tw:bg-[rgba(0,123,255,0.1)] tw:dark:bg-[rgba(64,201,255,0.15)]',
+                  )}
+                >
+                  <td className={cn(finalCellClass, 'tw:text-center', index < 3 && 'tw:text-2xl!')}>
+                    {index === 0 ? '🥇' :
+                     index === 1 ? '🥈' :
+                     index === 2 ? '🥉' :
+                     <span className="tw:mx-auto tw:flex tw:size-7 tw:items-center tw:justify-center tw:rounded-full tw:bg-[linear-gradient(135deg,#f0f0f0,#e0e0e0)] tw:text-[0.9rem] tw:font-semibold tw:text-[#555] tw:shadow-[0_2px_4px_rgba(0,0,0,0.1)] tw:max-[577px]:size-6 tw:max-[577px]:text-[0.8rem] tw:dark:bg-[linear-gradient(135deg,#3a3a45,#2a2a35)] tw:dark:text-[#ccc]">{index + 1}</span>}
+                  </td>
+                  <td className={finalCellClass}>{player.pseudo}</td>
+                  <td className={cn(finalCellClass, 'tw:font-semibold tw:text-brand tw:dark:text-[#40c9ff]')}>{player.score}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="tw:mt-6 tw:rounded-lg tw:bg-[rgba(0,0,0,0.03)] tw:p-4 tw:text-center tw:max-[577px]:p-3 tw:dark:bg-[rgba(255,255,255,0.05)]">
+            <a
+              href={brand.instagram.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="tw:inline-flex tw:items-center tw:font-medium tw:text-[rgba(0,0,0,0.8)] tw:no-underline tw:hover:text-black tw:hover:underline tw:dark:text-[rgba(255,255,255,0.8)] tw:dark:hover:text-white"
+            >
+              Suivez {brand.name} sur Instagram
+              <img
+                src="https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/instagram.png"
+                alt="Instagram icon"
+                className="tw:ml-[0.3em] tw:h-[1em] tw:w-auto tw:align-middle"
+              />
+            </a>
+          </div>
+        </Modal>
       </div>
     );
   } 
@@ -1186,25 +1228,25 @@ const handleBuzz = (e) => {
   // Rendu conditionnel si en attente de connexion
   if (!joined) {
     return (
-      <div className={`client-view ${isDarkMode ? 'dark-mode' : ''}`}>
-        <div className="client-connecting-container">
-          <div className="connecting-animation">
-            <div className="spinner"></div>
+      <div className={viewClass}>
+        <div className={centeredScreenClass}>
+          <div className="tw:mb-8">
+            <div className="tw:box-border tw:size-[50px] tw:animate-spin tw:rounded-full tw:border-4 tw:border-solid tw:border-[rgba(0,0,0,0.1)] tw:border-l-brand tw:dark:border-[rgba(255,255,255,0.1)] tw:dark:border-l-brand"></div>
           </div>
-          <h2>Connexion en cours</h2>
-          <div className="connecting-details">
-            <p><span className="connecting-label">Salle :</span> {roomCode}</p>
-            <p><span className="connecting-label">Pseudo :</span> {pseudo}</p>
-          </div>
+          <h2 className={screenTitleClass}>Connexion en cours</h2>
+          <Card className="tw:my-6 tw:p-4">
+            <p className="tw:mt-0 tw:mb-3 tw:leading-normal"><span className="tw:mr-2 tw:font-semibold">Salle :</span> {roomCode}</p>
+            <p className="tw:m-0 tw:leading-normal"><span className="tw:mr-2 tw:font-semibold">Pseudo :</span> {pseudo}</p>
+          </Card>
           {!isConnected && (
-            <div className="connecting-status warning">
-              <UpdateIcon className="status-icon" />
+            <div className={cn(connectingStatusClass, 'tw:bg-[rgba(255,193,7,0.1)] tw:text-warning tw:dark:bg-[rgba(255,193,7,0.15)]')}>
+              <UpdateIcon className="tw:size-5 tw:align-middle" />
               <span>Reconnexion en cours...</span>
             </div>
           )}
           {socketError && (
-            <div className="connecting-status error">
-              <ExclamationTriangleIcon className="status-icon" />
+            <div className={cn(connectingStatusClass, 'tw:bg-[rgba(220,53,69,0.1)] tw:text-danger tw:dark:bg-[rgba(220,53,69,0.15)]')}>
+              <ExclamationTriangleIcon className="tw:size-5 tw:align-middle" />
               <span>{socketError}</span>
             </div>
           )}
@@ -1213,58 +1255,75 @@ const handleBuzz = (e) => {
     );
   }
 
+  const currentScore = Object.values(players).find(player => player.pseudo === pseudo)?.score || 0;
+  const isLinked = isConnected && isOnline;
+  const countdownShown = trackChangeCountdown !== null && !gamePaused && !isBuzzing;
+  // L'ordre ne sert qu'à la couleur : la pause et le décompte priment sur « bloqué »
+  const buzzerState = gamePaused ? 'paused' : isBuzzing ? 'buzzing' : trackChangeCountdown !== null ? 'countdown' : buzzerDisabled ? 'disabled' : 'active';
+  const selfBuzzed = buzzedBy === pseudo;
+
   // Rendu principal - Vue client
   return (
-    <div className={`client-view ${isDarkMode ? 'dark-mode' : ''}`}>
+    <div className={viewClass}>
       {/* Alerte de dérive temporelle */}
       <TimeSyncWarning />
       
-      {/* Ajouter un padding-bottom pour laisser de la place au footer fixe */}
-      <div className="client-container" style={{ paddingBottom: '60px' /* Ajuster si besoin */ }}>
-        <div className="header-zone">
-          <div className="room-info">
-            <div className="room-code">
-              <h2>Salle: {roomCode}</h2>
+      {/* La page ne défile pas : ce qui ne tient pas reste atteignable ici. Le bas laisse la place au classement. */}
+      <div className="tw:box-border tw:flex tw:h-full tw:max-h-full tw:w-full tw:max-w-[800px] tw:flex-col tw:overflow-x-hidden tw:overflow-y-auto tw:px-4 tw:pt-4 tw:pb-[60px] tw:max-[769px]:px-3 tw:max-[769px]:pt-3 tw:max-[351px]:px-2 tw:max-[351px]:pt-2">
+        <div className="tw:flex tw:w-full tw:items-center tw:justify-between tw:pt-4 tw:pb-2 tw:max-[769px]:pt-2 tw:max-[769px]:pb-1 tw:max-[481px]:pt-1 tw:compact:py-0">
+          <div className="tw:flex tw:w-full tw:flex-col tw:gap-3 tw:max-[481px]:gap-2 tw:compact:gap-[0.35rem]">
+            <div className="tw:flex tw:items-center tw:justify-between tw:max-[481px]:gap-2">
+              <h2 className="tw:m-0 tw:rounded-lg tw:bg-[linear-gradient(135deg,#007bff,#40c9ff)] tw:px-6 tw:py-3 tw:text-[1.5rem] tw:leading-[1.2] tw:font-semibold tw:tracking-[1px] tw:text-white tw:shadow-[0_2px_4px_rgba(0,0,0,0.05)] tw:max-[481px]:grow tw:max-[481px]:px-4 tw:max-[481px]:py-2 tw:max-[481px]:text-center tw:max-[481px]:text-[1.2rem] tw:max-[351px]:px-[0.8rem] tw:max-[351px]:py-[0.4rem] tw:max-[351px]:text-[1rem] tw:compact:px-4 tw:compact:py-[0.4rem] tw:compact:text-[1.2rem]">Salle: {roomCode}</h2>
               <Tooltip.Provider>
                 <Tooltip.Root>
                   <Tooltip.Trigger asChild>
-                    <button 
-                      className="btn-icon room-exit" 
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="tw:mr-2 tw:rounded-full!"
                       onClick={navigateToHome}
                       aria-label="Quitter la salle"
                     >
-                      <ExitIcon />
-                    </button>
+                      <ExitIcon className="tw:inline-block tw:align-middle" />
+                    </Button>
                   </Tooltip.Trigger>
                   <Tooltip.Portal>
-                    <Tooltip.Content className="tooltip-content" side="bottom">
+                    <Tooltip.Content className={tooltipClass} side="bottom">
                       Quitter la salle
-                      <Tooltip.Arrow className="tooltip-arrow" />
+                      <Tooltip.Arrow className="tw:fill-[#333]" />
                     </Tooltip.Content>
                   </Tooltip.Portal>
                 </Tooltip.Root>
               </Tooltip.Provider>
             </div>
-            <div className="player-info">
-              <div className="player-pseudo">Pseudo: {pseudo}</div>
-              <div className={`player-score ${scoreChanged ? (scoreIncreased ? 'score-changed' : 'score-changed negative') : ''}`}>
-                Score: {Object.values(players).find(player => player.pseudo === pseudo)?.score || 0}
+            <div className="tw:flex tw:items-center tw:justify-between tw:gap-4 tw:overflow-hidden tw:rounded-lg tw:bg-[rgba(248,249,250,0.7)] tw:px-4 tw:py-3 tw:shadow-[0_2px_4px_rgba(0,0,0,0.05)] tw:backdrop-blur-[10px] tw:max-[481px]:gap-2 tw:max-[481px]:px-3 tw:max-[481px]:py-2 tw:compact:px-3 tw:compact:py-[0.4rem] tw:dark:bg-[#19191d] tw:dark:shadow-none tw:dark:backdrop-blur-none">
+              <div className="tw:min-w-0 tw:flex-auto tw:overflow-hidden tw:text-left tw:text-[1rem] tw:font-medium tw:text-ellipsis tw:whitespace-nowrap tw:max-[481px]:max-w-[65%] tw:max-[481px]:text-[0.95rem] tw:max-[351px]:max-w-[60%] tw:max-[351px]:text-[0.9rem]">Pseudo: {pseudo}</div>
+              <div className={cn(
+                'tw:ml-auto tw:shrink-0 tw:text-right tw:text-[1.3rem] tw:font-semibold tw:whitespace-nowrap tw:text-brand tw:max-[769px]:text-[1rem] tw:max-[481px]:max-w-[65%] tw:max-[481px]:overflow-hidden tw:max-[481px]:text-[0.9rem] tw:max-[481px]:text-ellipsis tw:max-[351px]:max-w-[60%] tw:max-[351px]:text-[0.85rem]',
+                scoreChanged && (scoreIncreased ? 'tw:animate-[client-score-up_0.8s_ease-in-out]' : 'tw:animate-[client-score-down_0.8s_ease-in-out]'),
+              )}>
+                Score: {currentScore}
               </div>
-              <div className={`connection-status ${isConnected && isOnline ? 'connected' : 'disconnected'}`}>
-                <span className="status-indicator"></span>
-                <span className="status-text">
-                  {isConnected && isOnline ? 'Connecté' : 'Déconnecté'}
+              <div className={cn(
+                'tw:shrink-0 tw:rounded tw:px-2 tw:py-1 tw:text-[0.85rem] tw:font-medium tw:whitespace-nowrap',
+                isLinked
+                  ? 'tw:bg-[rgba(40,167,69,0.15)] tw:text-success tw:dark:bg-[rgba(40,167,69,0.2)] tw:dark:text-[#5bd778]'
+                  : 'tw:bg-[rgba(255,193,7,0.15)] tw:text-[#e0a800] tw:dark:bg-[rgba(255,193,7,0.2)] tw:dark:text-[#ffda6a]',
+              )}>
+                <span className={cn('tw:mx-0.5 tw:inline-block tw:size-2 tw:rounded-full', isLinked ? 'tw:bg-success' : 'tw:bg-danger')}></span>
+                <span className={isLinked ? 'tw:text-success' : 'tw:text-danger'}>
+                  {isLinked ? 'Connecté' : 'Déconnecté'}
                 </span>
               </div>
               {/* Indicateur de synchronisation temporelle */}
               <Tooltip.Provider>
                 <Tooltip.Root>
                   <Tooltip.Portal>
-                    <Tooltip.Content className="tooltip-content" side="bottom">
+                    <Tooltip.Content className={tooltipClass} side="bottom">
                       {isSynced ? (
                         <>
                           <div>Horloge synchronisée</div>
-                          <div style={{ fontSize: '0.85em', opacity: 0.8 }}>
+                          <div className="tw:text-[0.85em] tw:opacity-80">
                             Offset: {(timeOffset / 1000).toFixed(3)}s
                             {syncQuality && ` | Latence: ${Math.round(syncQuality.rtt)}ms`}
                           </div>
@@ -1272,7 +1331,7 @@ const handleBuzz = (e) => {
                       ) : (
                         'Synchronisation en cours...'
                       )}
-                      <Tooltip.Arrow className="tooltip-arrow" />
+                      <Tooltip.Arrow className="tw:fill-[#333]" />
                     </Tooltip.Content>
                   </Tooltip.Portal>
                 </Tooltip.Root>
@@ -1281,19 +1340,20 @@ const handleBuzz = (e) => {
           </div>
         </div>
 
-        <div className="buzz-zone">
-          <div className="buzz-button-wrapper">
+        <div className="tw:my-2 tw:flex tw:flex-[0.5] tw:items-center tw:justify-center tw:max-[769px]:flex-[0.4] tw:max-[769px]:py-10 tw:max-[481px]:flex-[0.3] tw:max-[481px]:py-0 tw:max-[351px]:my-[5px] tw:max-[351px]:flex-[0.25] tw:compact:my-1 tw:compact:min-h-0 tw:compact:flex-none tw:compact:py-0">
+          <div className="tw:relative tw:flex tw:size-[calc(var(--buzzer)*1.12)] tw:items-center tw:justify-center">
             {/* Reste monté tant que la pénalité court, pour que l'anneau suive le temps réel */}
             {penalty?.isPenalty && penaltySecondsLeft > 0 && (
               <svg
                 key={penalty.since}
-                className="countdown-circle penalty-circle"
+                className={ringClass}
                 style={{ visibility: buzzerDisabled && !gamePaused && trackChangeCountdown === null ? 'visible' : 'hidden' }}
                 viewBox="0 0 220 220"
               >
-                <circle className="countdown-circle-bg" cx="110" cy="110" r="105" />
+                {/* En filigrane pour que l'état désactivé prédomine */}
+                <circle className={cn(ringTrackClass, 'tw:stroke-[rgba(255,140,66,0.12)]')} cx="110" cy="110" r="105" />
                 <circle
-                  className="countdown-circle-progress"
+                  className={cn(ringProgressClass, 'tw:stroke-[rgba(255,140,66,0.5)]')}
                   style={{
                     animationDuration: `${penalty.duration}ms`,
                     animationDelay: `-${penalty.duration - penalty.remainingMs}ms`,
@@ -1305,16 +1365,16 @@ const handleBuzz = (e) => {
                 />
               </svg>
             )}
-            {trackChangeCountdown !== null && !gamePaused && !isBuzzing && (
-              <svg className="countdown-circle" viewBox="0 0 220 220">
+            {countdownShown && (
+              <svg className={ringClass} viewBox="0 0 220 220">
                 <circle
-                  className="countdown-circle-bg"
+                  className={cn(ringTrackClass, 'tw:stroke-[rgba(127,127,127,0.25)]')}
                   cx="110"
                   cy="110"
                   r="105"
                 />
                 <circle
-                  className="countdown-circle-progress"
+                  className={cn(ringProgressClass, 'tw:stroke-[#a24bd1] tw:dark:stroke-[#c084fc]')}
                   cx="110"
                   cy="110"
                   r="105"
@@ -1323,30 +1383,35 @@ const handleBuzz = (e) => {
             )}
             {/* Même gabarit que les autres anneaux */}
             {gamePaused && (
-              <svg className="countdown-circle pause-circle" viewBox="0 0 220 220">
-                <circle className="countdown-circle-bg" cx="110" cy="110" r="105" />
+              <svg className={ringClass} viewBox="0 0 220 220">
+                <circle className={cn(ringTrackClass, 'tw:stroke-warning')} cx="110" cy="110" r="105" />
               </svg>
             )}
             <button
-              // L'ordre ne sert qu'à la couleur : la pause et le décompte priment sur « bloqué »
-              className={`buzz-button ${gamePaused ? 'paused' : isBuzzing ? 'buzzing' : trackChangeCountdown !== null ? 'countdown' : buzzerDisabled ? 'disabled' : 'active'}`}
+              className={cn(buzzerClass, buzzerStateClass[buzzerState])}
               onClick={handleBuzz}
               onTouchStart={handleBuzz}
               disabled={gamePaused || buzzerDisabled || isBuzzing}
             >
-              <div className="buzz-button-content">
-                <LightningBoltIcon className="buzz-icon" />
-                <span className="buzz-text">
-                  {trackChangeCountdown !== null && !gamePaused && !isBuzzing ? trackChangeCountdown : 'BUZZ'}
+              <div className="tw:flex tw:flex-col tw:items-center tw:justify-center tw:gap-3 tw:[text-shadow:0_2px_4px_rgba(0,0,0,0.2)]">
+                <LightningBoltIcon className={cn(
+                  'tw:inline-block tw:size-[calc(var(--buzzer)*0.26)] tw:align-middle tw:[filter:drop-shadow(0_1px_2px_rgba(0,0,0,0.3))] tw:max-[769px]:[filter:drop-shadow(0_1px_2px_rgba(0,0,0,0.4))]',
+                  (buzzerState === 'disabled' || buzzerState === 'paused') && 'tw:opacity-80',
+                )} />
+                <span className={buzzerState === 'countdown'
+                  ? 'tw:text-[length:calc(var(--buzzer)*0.3)] tw:font-extrabold tw:tracking-[0.05em] tw:[text-shadow:0_0_20px_rgba(255,255,255,0.8),0_2px_8px_rgba(0,0,0,0.5),0_4px_12px_rgba(0,0,0,0.3)]'
+                  : 'tw:text-[length:calc(var(--buzzer)*0.23)]'}
+                >
+                  {countdownShown ? trackChangeCountdown : 'BUZZ'}
                 </span>
               </div>
               {gamePaused && (
-                <div className="button-status paused-status">
+                <div className={cn(buttonStatusClass, 'tw:bg-[rgba(0,0,0,0.2)] tw:py-2')}>
                   Partie en pause
                 </div>
               )}
               {isBuzzing && !gamePaused && (
-                <div className="button-status buzzing-status">
+                <div className={cn(buttonStatusClass, 'tw:bg-[rgba(255,140,66,0.9)] tw:py-2 tw:animate-[client-buzzing-text_1s_infinite_ease-in-out]')}>
                   Envoi en cours...
                 </div>
               )}
@@ -1357,11 +1422,12 @@ const handleBuzz = (e) => {
                   (roomOptions?.roomType === 'Titre/Artiste' && foundArtist && foundTitle);
                 
                 if (buzzerDisabled && !gamePaused && !isBuzzing && trackChangeCountdown === null) {
+                  const showPenalty = !trackFullyFound && penaltySecondsLeft > 0;
                   return (
-                    <div className="button-status disabled-status">
+                    <div className={cn(buttonStatusClass, 'tw:bg-[rgba(0,0,0,0.2)]', showPenalty ? 'tw:pt-1 tw:pb-2 tw:leading-tight' : 'tw:py-2')}>
                       {trackFullyFound ? 'Piste trouvée !' : 'Buzzer désactivé'}
-                      {!trackFullyFound && penaltySecondsLeft > 0 && (
-                        <span className="penalty-countdown">
+                      {showPenalty && (
+                        <span className="tw:block tw:text-[0.8rem] tw:tabular-nums tw:opacity-80">
                           {penaltySecondsLeft} s{penalty?.frozen ? ' · en attente' : ''}
                         </span>
                       )}
@@ -1376,7 +1442,7 @@ const handleBuzz = (e) => {
 
         {/* Zone MusicTrackDisplay */}
         {roomMusicProviderId(roomOptions) && ( // Afficher seulement si Spotify est activé pour la salle
-          <div className="spotify-zone">
+          <div>
             <MusicTrackDisplay
               isVisible={true} // Ou basé sur une autre logique si nécessaire
               trackInfo={musicTrackInfo} // Passer l'objet trackInfo ou null
@@ -1388,66 +1454,92 @@ const handleBuzz = (e) => {
         )}
 
         {/* Footer Zone - Modifié pour être déroulant */}
-        <div className={`footer-zone ${isRankingExpanded ? 'expanded' : ''}`}>
-          {/* Header cliquable */}
+        {/* Déplié, le classement monte jusque sous le buzzer */}
+        <div className={cn(
+          'tw:fixed tw:inset-x-0 tw:bottom-0 tw:z-[100] tw:flex tw:flex-col tw:overflow-hidden tw:rounded-t-xl tw:border-0 tw:border-t-2 tw:border-solid tw:border-brand tw:bg-[rgba(248,249,250,0.9)] tw:shadow-[0_-6px_20px_rgba(0,123,255,0.2)] tw:backdrop-blur-[8px] tw:[transition:max-height_0.3s_ease-in-out] tw:max-[769px]:rounded-t-lg tw:dark:border-[#40c9ff] tw:dark:bg-[#232328] tw:dark:shadow-[0_-6px_20px_rgba(64,201,255,0.18)]',
+          isRankingExpanded
+            ? 'tw:max-h-[max(180px,calc(100dvh-var(--buzzer)-205px))]'
+            : 'tw:max-h-[60px] tw:max-[769px]:max-h-[55px] tw:max-[481px]:max-h-[45px] tw:max-[351px]:max-h-[50px]',
+        )}>
+          {/* Header cliquable. `ranking-header` : crochet des notifications (styles/tw/client.css) */}
           <div
-            className="ranking-header"
+            className="ranking-header tw:box-border tw:flex tw:h-[60px] tw:shrink-0 tw:cursor-pointer tw:items-center tw:justify-between tw:border-0 tw:border-b tw:border-solid tw:border-[rgba(0,0,0,0.05)] tw:px-4 tw:py-3 tw:select-none tw:max-[769px]:h-[55px] tw:max-[769px]:gap-2 tw:max-[769px]:border-[rgba(233,236,239,0.8)] tw:max-[769px]:bg-[rgba(248,249,250,0.95)] tw:max-[769px]:backdrop-blur-[5px] tw:max-[481px]:h-[45px] tw:max-[481px]:px-2 tw:max-[481px]:py-[0.4rem] tw:max-[381px]:py-[0.6rem] tw:dark:border-[#33333b] tw:dark:bg-[#232328]"
             onClick={() => setIsRankingExpanded(!isRankingExpanded)} // Ajout du onClick
           >
-            <div className="ranking-header-left">
-              <h3>Classement</h3>
+            <div className={headerGroupClass}>
+              <h3 className="tw:m-0 tw:text-[1.25rem] tw:leading-[1.2] tw:font-semibold tw:max-[769px]:text-[1rem] tw:max-[769px]:whitespace-nowrap tw:dark:text-white!">Classement</h3>
               {myRank && (
-                <span className="current-rank-indicator">
+                <span className="tw:ml-3 tw:rounded-lg tw:border tw:border-solid tw:border-brand tw:px-[0.6rem] tw:py-[0.2rem] tw:text-[0.85rem] tw:font-medium tw:whitespace-nowrap tw:text-brand tw:max-[769px]:ml-[0.4rem] tw:max-[769px]:px-[0.35rem] tw:max-[769px]:py-[0.1rem] tw:max-[481px]:ml-0 tw:max-[481px]:rounded tw:max-[481px]:py-[0.15rem] tw:max-[481px]:text-[0.75rem] tw:dark:border-[#40c9ff] tw:dark:text-[#40c9ff]">
                   Rang: {myRank} / {totalPlayers}
                 </span>
               )}
             </div>
-            <div className="ranking-header-right">
-              <div className={`time-sync-status ${isSynced ? 'synced' : 'syncing'}`}>
-                <span className="sync-text">
+            <div className={headerGroupClass}>
+              {/* Sur mobile, « Partie en pause » prend la place de l'horloge ; très étroit, elle ne reste que pendant la synchro */}
+              <div className={cn(
+                pillClass,
+                'tw:flex tw:cursor-help tw:items-center tw:rounded tw:px-2 tw:py-1 tw:text-[0.8rem] tw:[transition:all_0.3s_ease]',
+                isSynced
+                  ? 'tw:bg-[rgba(40,167,69,0.1)] tw:text-success tw:max-[351px]:hidden tw:dark:bg-[rgba(40,167,69,0.15)]'
+                  : 'tw:animate-[client-sync_2s_ease-in-out_infinite] tw:bg-[rgba(255,193,7,0.1)] tw:text-warning tw:dark:bg-[rgba(255,193,7,0.15)]',
+                isSynced && gamePaused && 'tw:max-[481px]:hidden',
+              )}>
+                <span className="tw:text-[0.75rem] tw:font-medium tw:tracking-[0.02em]">
                   {isSynced ? '⏱️OK' : '⏱️Sync...'}
                 </span>
               </div>
-              <div className={`game-status ${gamePaused ? 'paused' : 'active'}`}>
-                {gamePaused ? <span>Partie en pause</span> : <span>Partie active</span>}
+              {/* Sous 380px, le libellé court remplace le texte */}
+              <div className={cn(
+                pillClass,
+                'tw:rounded-[20px] tw:px-4 tw:py-2 tw:text-[0.9rem] tw:font-semibold tw:[transition:all_0.3s_ease] tw:max-[481px]:px-[0.45rem] tw:max-[481px]:py-[0.2rem] tw:max-[481px]:text-[0.75rem]',
+                gamePaused
+                  ? "tw:bg-[rgba(255,193,7,0.1)] tw:text-warning tw:max-[381px]:after:content-['En_pause'] tw:dark:bg-[rgba(255,193,7,0.15)]"
+                  : "tw:bg-[rgba(40,167,69,0.1)] tw:text-success tw:max-[381px]:after:content-['Active'] tw:dark:bg-[rgba(40,167,69,0.15)]",
+              )}>
+                <span className="tw:max-[381px]:hidden">{gamePaused ? 'Partie en pause' : 'Partie active'}</span>
               </div>
               {/* Indicateur flèche */}
-              <span className="ranking-toggle-icon">
-                {isRankingExpanded ? <ChevronDownIcon /> : <ChevronUpIcon />}
+              <span className="tw:flex tw:items-center">
+                {isRankingExpanded
+                  ? <ChevronDownIcon className="tw:inline-block tw:align-middle" />
+                  : <ChevronUpIcon className="tw:inline-block tw:align-middle" />}
               </span>
             </div>
           </div>
 
           {/* Conteneur du tableau (affiché si expanded) */}
-          <div className="ranking-table-container">
-            <table className="ranking-table">
+          <div className="tw:min-h-0 tw:flex-1 tw:overflow-x-hidden tw:overflow-y-auto tw:rounded-xl tw:bg-[rgba(255,255,255,0.7)] tw:px-2 tw:shadow-[0_4px_24px_rgba(0,0,0,0.06)] tw:backdrop-blur-[10px] tw:dark:bg-[rgba(30,30,40,0.7)] tw:dark:shadow-[0_4px_24px_rgba(0,0,0,0.15)]">
+            <table className="tw:m-0 tw:w-full tw:table-fixed tw:border-collapse">
               <thead>
                 <tr>
-                  <th>Rang</th>
-                  <th>Pseudo</th>
-                  <th>Score</th>
-                  <th>Statut</th>
+                  <th className={cn(headCellClass, 'tw:w-14 tw:text-center')}>Rang</th>
+                  <th className={cn(headCellClass, 'tw:text-left')}>Pseudo</th>
+                  <th className={cn(headCellClass, 'tw:w-18 tw:text-right')}>Score</th>
+                  <th className={cn(headCellClass, 'tw:w-18 tw:text-center')}>Statut</th>
                 </tr>
               </thead>
               <tbody>
                 {sortedPlayers.map((player, index) => ( // Utiliser sortedPlayers calculé plus haut
                   <tr
                     key={index}
-                    className={`${player.pseudo === pseudo ? 'current-player' : ''} ${player.buzzed ? 'buzzed-player' : ''}`}
+                    className={cn(
+                      player.pseudo === pseudo && 'tw:bg-[rgba(0,123,255,0.05)] tw:dark:bg-[rgba(64,201,255,0.1)]',
+                      player.buzzed && 'tw:animate-[client-buzzed-row_1.5s_infinite] tw:dark:animate-[client-buzzed-row-dark_1.5s_infinite]',
+                    )}
                   >
-                    <td className="position-cell">
-                      {index < 3 ? <span className="position-medal">{['🥇', '🥈', '🥉'][index]}</span> :
-                       <span className="position-number">{index + 1}</span>}
+                    <td className={cn(cellClass, 'tw:text-center')}>
+                      {index < 3 ? <span className={cn(rankClass, 'tw:w-[30px] tw:text-[1.15rem] tw:leading-none')}>{['🥇', '🥈', '🥉'][index]}</span> :
+                       <span className={cn(rankClass, 'tw:w-[22px] tw:bg-[rgba(0,0,0,0.1)] tw:text-[0.95rem] tw:max-[481px]:text-[0.7rem] tw:max-[351px]:text-[0.65rem] tw:dark:bg-[rgba(255,255,255,0.1)] tw:dark:text-[#e0e0e0]')}>{index + 1}</span>}
                     </td>
-                    <td className="pseudo-cell">{player.pseudo}</td>
-                    <td className="score-cell">{player.score}</td>
-                    <td className="status-cell">
+                    <td className={cn(cellClass, 'tw:overflow-hidden tw:text-left tw:text-ellipsis tw:whitespace-nowrap')}>{player.pseudo}</td>
+                    <td className={cn(cellClass, 'tw:text-right tw:font-semibold tw:text-brand tw:dark:text-[#40c9ff]')}>{player.score}</td>
+                    <td className={cn(cellClass, 'tw:text-center')}>
                       {player.disconnected ?
-                        <span className="player-status disconnected">
-                          <ExclamationTriangleIcon />
+                        <span className={cn(playerStatusClass, 'tw:text-danger')}>
+                          <ExclamationTriangleIcon className="tw:inline-block tw:align-middle" />
                         </span> :
-                        <span className="player-status connected">
-                          <CheckIcon />
+                        <span className={cn(playerStatusClass, 'tw:text-success')}>
+                          <CheckIcon className="tw:inline-block tw:align-middle" />
                         </span>
                       }
                     </td>
@@ -1461,46 +1553,37 @@ const handleBuzz = (e) => {
       </div>
 
       {/* Dialog pour afficher qui a buzzé */}
-      <Dialog.Root 
-        open={showBuzzedDialog && !!buzzedBy} 
-        onOpenChange={(open) => !open && setShowBuzzedDialog(false)}
-      >
-        <Dialog.Portal>
-          <Dialog.Overlay className="dialog-overlay" />
-          <Dialog.Content className={`dialog-content buzzed-dialog ${buzzedBy === pseudo ? 'self-buzzed' : 'other-buzzed'}`}>
-            <Dialog.Title className="dialog-title">
-              <BellIcon className="dialog-icon buzz-icon" />
-              BUZZ!
-            </Dialog.Title>
-            <Dialog.Description className="dialog-description">
-              {buzzedBy === pseudo ? (
-                <span className="buzzed-message self">C'est à vous !</span>
-              ) : (
-                <span className="buzzed-message other">{buzzedBy} a buzzé en premier !</span>
-              )}
-            </Dialog.Description>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <Modal
+        open={showBuzzedDialog && !!buzzedBy}
+        onClose={() => setShowBuzzedDialog(false)}
+        size="sm"
+        className={cn(messageModalClass, 'tw:border-[3px] tw:border-solid tw:text-center', selfBuzzed ? 'tw:border-success' : 'tw:border-[#ff8c1a]')}
+        title={
+          <span className="tw:flex tw:items-center tw:gap-3 tw:text-2xl">
+            <BellIcon className={cn('tw:inline-block tw:size-14 tw:shrink-0 tw:align-middle tw:animate-[client-bell_2s_infinite_ease-in-out]', selfBuzzed ? 'tw:text-success!' : 'tw:text-[#ff8c1a]!')} />
+            BUZZ!
+          </span>
+        }
+        description={
+          <span className={cn('tw:text-xl tw:font-medium', selfBuzzed ? 'tw:text-success' : 'tw:text-[#ff8c1a]')}>
+            {selfBuzzed ? "C'est à vous !" : `${buzzedBy} a buzzé en premier !`}
+          </span>
+        }
+      />
 
       {/* Dialog pour alerter que l'admin n'est pas présent */}
-      <Dialog.Root 
-        open={showAdminMissingDialog} 
-        onOpenChange={setShowAdminMissingDialog}
-      >
-        <Dialog.Portal>
-          <Dialog.Overlay className="dialog-overlay" />
-          <Dialog.Content className="dialog-content admin-missing-dialog">
-            <Dialog.Title className="dialog-title">
-              <ExclamationTriangleIcon className="dialog-icon warning-icon" />
-              Administrateur déconnecté
-            </Dialog.Title>
-            <Dialog.Description className="dialog-description">
-              L'administrateur s'est déconnecté. La partie est en pause jusqu'à son retour.
-            </Dialog.Description>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <Modal
+        open={showAdminMissingDialog}
+        onClose={() => setShowAdminMissingDialog(false)}
+        className={cn(messageModalClass, 'tw:border-0 tw:border-l-[5px] tw:border-solid tw:border-warning')}
+        title={
+          <span className="tw:flex tw:items-center tw:gap-3">
+            <ExclamationTriangleIcon className={cn(dialogIconClass, 'tw:text-warning!')} />
+            Administrateur déconnecté
+          </span>
+        }
+        description="L'administrateur s'est déconnecté. La partie est en pause jusqu'à son retour."
+      />
     </div>
   );
 }

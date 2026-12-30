@@ -1,1 +1,145 @@
 /* Vue joueur : ce que les utilitaires ne savent pas exprimer. */
+
+/* Thème sombre : le fond de page et le header suivent la vue joueur */
+body.dark-mode:has(.client-view) {
+  background: #0e0e11;
+}
+
+body.dark-mode:has(.client-view) .modern-header {
+  background: #0e0e11;
+  box-shadow: none;
+}
+
+/* La salle se joue en portrait. Là où le navigateur ne sait pas verrouiller l'orientation
+   (iPhone, Android hors plein écran), le paysage est masqué. */
+@media (orientation: landscape) and (pointer: coarse) {
+  .client-view::after {
+    content: '📱 Remettez votre appareil en mode portrait pour jouer';
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    background: #f5f7fa;
+    color: #212529;
+    font-size: 1.25rem;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  body.dark-mode .client-view::after {
+    background: #141e30;
+    color: #e0e0e0;
+  }
+}
+
+/* Notifications au-dessus de la barre de classement, empilées en escalier : la plus ancienne devant.
+   `.ranking-header` n'existe qu'en salle : c'est le crochet de ces règles. */
+body:has(.client-view .ranking-header) .Toastify__toast-container {
+  display: grid;
+  align-items: end;
+  bottom: calc(60px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+body:has(.client-view .ranking-header) .Toastify__toast {
+  grid-area: 1 / 1;
+  z-index: 3;
+  transform-origin: top center;
+  transition: translate 0.3s ease, scale 0.3s ease;
+  /* Les appuis traversent les notifications pour atteindre le buzzer */
+  pointer-events: none;
+}
+
+/* Les suivantes prennent la hauteur de la première et dépassent derrière elle */
+body:has(.client-view .ranking-header) .Toastify__toast:nth-child(n + 2) {
+  contain: size;
+  align-self: stretch;
+  z-index: 2;
+  translate: 0 -8px;
+  scale: 0.95;
+}
+
+body:has(.client-view .ranking-header) .Toastify__toast:nth-child(n + 3) {
+  z-index: 1;
+  translate: 0 -16px;
+  scale: 0.9;
+}
+
+body:has(.client-view .ranking-header) .Toastify__toast:nth-child(n + 4) {
+  visibility: hidden;
+}
+
+body:has(.client-view .ranking-header) .Toastify__toast:nth-child(n + 2) > * {
+  opacity: 0;
+}
+
+/* Le minuteur ne démarre qu'une fois la notification au premier plan */
+body:has(.client-view .ranking-header) .Toastify__toast:nth-child(n + 2) .Toastify__progress-bar {
+  animation-play-state: paused !important;
+}
+
+body:has(.client-view .ranking-header) .Toastify__close-button {
+  display: none;
+}
+
+@keyframes client-score-up {
+  0% { transform: scale(1); color: inherit; }
+  30% { transform: scale(1.1); color: #28a745; text-shadow: 0 0 5px rgba(40, 167, 69, 0.5); }
+  70% { transform: scale(1.05); color: #28a745; text-shadow: 0 0 3px rgba(40, 167, 69, 0.3); }
+  100% { transform: scale(1); color: inherit; text-shadow: none; }
+}
+
+@keyframes client-score-down {
+  0% { transform: scale(1); color: inherit; }
+  30% { transform: scale(1.1); color: #dc3545; text-shadow: 0 0 5px rgba(220, 53, 69, 0.5); }
+  70% { transform: scale(1.05); color: #dc3545; text-shadow: 0 0 3px rgba(220, 53, 69, 0.3); }
+  100% { transform: scale(1); color: inherit; text-shadow: none; }
+}
+
+@keyframes client-countdown-fill {
+  from { stroke-dashoffset: 659.73; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes client-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
+
+@keyframes client-buzzing {
+  0%, 100% { transform: scale(1); box-shadow: 0 4px 12px rgba(255, 140, 66, 0.4); }
+  50% { transform: scale(1.02); box-shadow: 0 6px 16px rgba(255, 140, 66, 0.6); }
+}
+
+@keyframes client-buzzing-text {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+@keyframes client-sync {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+@keyframes client-bell {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+
+@keyframes client-buzzed-row {
+  0%, 100% { background-color: rgba(255, 58, 76, 0.05); }
+  50% { background-color: rgba(255, 58, 76, 0.2); }
+}
+
+@keyframes client-buzzed-row-dark {
+  0%, 100% { background-color: rgba(255, 58, 76, 0.1); }
+  50% { background-color: rgba(255, 58, 76, 0.25); }
+}
+
+@keyframes client-drift-in {
+  from { opacity: 0; transform: translate(-50%, -20px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
