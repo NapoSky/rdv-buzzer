@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import type { LyricsRound, Track } from '../../types/game';
+import type { LyricsRound, Track, YearRound } from '../../types/game';
 import LyricsGap from '../../components/shared/LyricsGap';
-import LyricsClock from '../../components/shared/LyricsClock';
+import RoundClock from '../../components/shared/RoundClock';
 import { cn } from '../../components/ui/cn';
 import SpectatorLyrics, { useRoomLyrics } from './SpectatorLyrics';
 import Vinyl from './Vinyl';
@@ -63,13 +63,16 @@ type SpectatorMusicStageProps = {
   /** Musique coupée, en mode « Finis les paroles » : la ligne à deviner, puis la réponse. */
   gap: LyricsRound | null;
   /** La même manche, musique en cours : les paroles défilent avec la ligne à deviner masquée. */
-  singing: LyricsRound | null;
+  singing: LyricsRound | 'year' | null;
+  /** « Quelle année ? » : le compte à rebours sur les paroles, puis l'année. */
+  year: YearRound | null;
+  playerCount: number;
 };
 
 // Le temps de lire la réponse, avant de rendre la place aux paroles qui défilent
 const ANSWER_SHOWN_MS = 6000;
 
-function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artistRevealed, titleRevealed, spinning, waiting, gap, singing }: SpectatorMusicStageProps) {
+function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artistRevealed, titleRevealed, spinning, waiting, gap, singing, year, playerCount }: SpectatorMusicStageProps) {
   const [artworkFailed, setArtworkFailed] = useState(false);
   const { playlistInfo } = track;
   const showArtwork = artistRevealed && titleRevealed && track.artworkUrl && !artworkFailed;
@@ -84,7 +87,9 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artist
     return () => clearTimeout(timeout);
   }, [revealed]);
   const showGap = gap && !(answerRead && lyrics);
-  const showLyrics = !showGap && (singing || (artistRevealed && titleRevealed)) && lyrics;
+  const countdown = gap?.phase === 'cut' ? gap : year?.phase === 'playing' ? year : null;
+  const yearResult = year?.phase === 'revealed' ? year : null;
+  const showLyrics = !showGap && !yearResult && (singing || (artistRevealed && titleRevealed)) && lyrics;
 
   const vinylClass = cn('tw:h-full', waiting && 'tw:[animation-play-state:paused]!');
   const coverClass = 'tw:aspect-square tw:h-full tw:min-w-0 tw:rounded-[20px] tw:object-cover tw:shadow-[0_16px_40px_rgba(0,0,0,0.4)]';
@@ -133,20 +138,37 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artist
               onError={() => setArtworkFailed(true)}
             />
           </div>
-        ) : gap?.phase === 'cut' ? <LyricsClock round={gap} className={cn('tw:h-full', visualMax)} /> : vinyl}
+        ) : countdown ? <RoundClock round={countdown} className={cn('tw:h-full', visualMax)} /> : vinyl}
       </div>
 
       {/* Côte à côte tant que rien n'est trouvé : la platine gagne la hauteur. Le compte à rebours prend toute la place */}
-      {gap?.phase !== 'cut' && (
+      {!countdown && (
         <div className="tw:flex tw:w-full tw:flex-wrap tw:gap-x-[min(2vw,calc(3*var(--u)))] tw:gap-y-[2vh]">
-          <RevealCard kind="artist" value={track.artist} revealed={artistRevealed} split={!revealedAny} compact={Boolean(showLyrics || showGap)} />
-          <RevealCard kind="title" value={track.title} revealed={titleRevealed} split={!revealedAny} compact={Boolean(showLyrics || showGap)} />
+          <RevealCard kind="artist" value={track.artist} revealed={artistRevealed} split={!revealedAny} compact={Boolean(showLyrics || showGap || yearResult)} />
+          <RevealCard kind="title" value={track.title} revealed={titleRevealed} split={!revealedAny} compact={Boolean(showLyrics || showGap || yearResult)} />
         </div>
       )}
 
       {showGap && (
         <div className="tw:shrink-0 tw:text-center tw:text-[min(5.2vh,calc(7*var(--u)))] tw:font-extrabold tw:leading-[1.2] tw:animate-lyrics-in">
           <LyricsGap round={gap!} />
+        </div>
+      )}
+
+      {year?.phase === 'playing' && (
+        <div className="tw:shrink-0 tw:text-center tw:text-[min(3.6vh,calc(6*var(--u)))] tw:font-extrabold">
+          📅 De quelle année ? · {year.answered}/{playerCount} réponse{year.answered > 1 ? 's' : ''}
+        </div>
+      )}
+
+      {yearResult && (
+        <div className={cn('tw:w-full tw:shrink-0 tw:text-center tw:font-extrabold tw:leading-[1.2] tw:animate-lyrics-in', showArtwork && 'tw:text-white tw:[text-shadow:0_3px_12px_rgba(0,0,0,0.6)]')}>
+          <p className={cn('tw:m-0 tw:text-[min(14vh,calc(20*var(--u)))] tw:leading-none tw:font-black tw:tabular-nums tw:dark:text-[#fbbf24]', showArtwork ? 'tw:text-[#fbbf24]' : 'tw:text-[#d97706]')}>{yearResult.year}</p>
+          {yearResult.results?.slice(0, 3).map((result, rank) => (
+            <p key={result.pseudo} className="tw:m-0 tw:truncate tw:text-[min(3.2vh,calc(5*var(--u)))]">
+              {['🥇', '🥈', '🥉'][rank]} {result.pseudo} · {result.year} · +{result.points}
+            </p>
+          ))}
         </div>
       )}
 

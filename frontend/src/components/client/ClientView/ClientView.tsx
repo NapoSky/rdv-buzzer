@@ -17,8 +17,9 @@ import {
 
 import MusicTrackDisplay from '../MusicTrackDisplay/MusicTrackDisplay';
 import LyricsGap from '../../shared/LyricsGap';
-import LyricsClock from '../../shared/LyricsClock';
-import { useLyricsRound } from '../../../hooks/useLyricsRound';
+import RoundClock from '../../shared/RoundClock';
+import YearPicker from '../YearPicker/YearPicker';
+import { useLyricsRound, useYearRound } from '../../../hooks/useGameRound';
 import { roomMusicProviderId, subscribeToTrackChanges } from '../../../services/music/roomMusic';
 import { useNotification } from '../../../contexts/NotificationContext';
 import { useServerTimeContext } from '../../../contexts/ServerTimeContext';
@@ -318,6 +319,8 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
 
   // La pénalité prime sur tout ce qui réactive le buzzer (reprise, jugement d'un autre) ; seul le serveur la lève
   const lyricsRound = useLyricsRound(socket);
+  const yearRound = useYearRound(socket);
+  const yearShown = !!roomOptions?.yearGame && !!musicTrackInfo && yearRound?.phase !== 'unavailable';
   const lyricsPending = !!roomOptions?.lyricsGame && !!musicTrackInfo && !foundArtist && !foundTitle;
   const waitingForCut = lyricsPending && lyricsRound?.phase !== 'cut' && lyricsRound?.phase !== 'unavailable';
   const lyricsShown = !!roomOptions?.lyricsGame && !!musicTrackInfo && (lyricsRound?.phase === 'revealed' || (lyricsPending && lyricsRound?.phase === 'cut'));
@@ -1381,6 +1384,15 @@ const handleBuzz = (e) => {
             !isRankingExpanded && (roomMusicProviderId(roomOptions) ? 'tw:basis-44' : 'tw:basis-20'))}
         />
 
+        {yearShown ? (
+          <YearPicker
+            key={musicTrackInfo?.id}
+            round={yearRound}
+            pseudo={pseudo}
+            track={musicTrackInfo}
+            onAnswer={year => socket?.emit('year_answer', { roomCode, year })}
+          />
+        ) : (
         <div className="tw:my-2 tw:flex tw:shrink-0 tw:items-center tw:justify-center tw:max-[351px]:my-[5px] tw:compact:my-1">
           <div className="tw:relative tw:flex tw:size-[calc(var(--buzzer)*1.12)] tw:items-center tw:justify-center">
             {/* Reste monté tant que la pénalité court, pour que l'anneau suive le temps réel */}
@@ -1480,12 +1492,13 @@ const handleBuzz = (e) => {
             </button>
           </div>
         </div>
+        )}
 
         {/* Zone MusicTrackDisplay, sous le buzzer */}
         <div className={cn(balanceClass, 'tw:shrink-0', !isRankingExpanded && 'tw:grow')}>
           {lyricsShown ? (
             <div className="tw:mx-auto tw:my-4 tw:box-border tw:flex tw:w-[90%] tw:max-w-[650px] tw:items-center tw:gap-3 tw:rounded-xl tw:bg-white/80 tw:px-3 tw:py-2 tw:font-semibold tw:leading-[1.25] tw:compact:my-1 tw:dark:bg-[#1b2740] tw:dark:text-ink-dark">
-              {lyricsRound?.phase === 'cut' && <LyricsClock round={lyricsRound} className="tw:w-14" />}
+              {lyricsRound?.phase === 'cut' && <RoundClock round={lyricsRound} className="tw:w-14" />}
               <div className="tw:min-w-0 tw:flex-1 tw:text-center">
                 <LyricsGap round={lyricsRound!} />
                 {lyricsRound?.phase === 'revealed' && (
@@ -1493,7 +1506,7 @@ const handleBuzz = (e) => {
                 )}
               </div>
             </div>
-          ) : roomMusicProviderId(roomOptions) && ( // Afficher seulement si Spotify est activé pour la salle
+          ) : !yearShown && roomMusicProviderId(roomOptions) && ( // Afficher seulement si Spotify est activé pour la salle
             <MusicTrackDisplay
               isVisible={true} // Ou basé sur une autre logique si nécessaire
               trackInfo={musicTrackInfo} // Passer l'objet trackInfo ou null

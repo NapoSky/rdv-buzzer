@@ -26,8 +26,8 @@ function smooth(previous: LyricsState | null, next: LyricsState): LyricsState {
   return { ...next, playback: { ...next.playback, positionMs: expected + drift / 4 } };
 }
 
-/** `round` : une autre ligne à deviner change ce que le serveur laisse voir. */
-export function useRoomLyrics(roomCode: string, wanted: boolean, round: LyricsRound | null) {
+/** `round` : une autre manche ou ligne à deviner change ce que le serveur laisse voir. */
+export function useRoomLyrics(roomCode: string, wanted: boolean, round: LyricsRound | 'year' | null) {
   const socket = useContext(SocketContext)?.socket;
   const [state, setState] = useState<LyricsState | null>(null);
 

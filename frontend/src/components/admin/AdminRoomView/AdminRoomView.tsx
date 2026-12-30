@@ -13,7 +13,8 @@ import YouTubePanel from '../YouTubePanel/YouTubePanel';
 import MusicMenu from '../MusicMenu/MusicMenu';
 import MusicControls from '../MusicControls/MusicControls';
 import LyricsRoundBar from '../LyricsRoundBar/LyricsRoundBar';
-import { useLyricsRound } from '../../../hooks/useLyricsRound';
+import { useLyricsRound, useYearRound } from '../../../hooks/useGameRound';
+import YearRoundBar from '../YearRoundBar/YearRoundBar';
 import { useNotification } from '../../../contexts/NotificationContext';
 import { getSocket, createRoom, joinRoom, on, off, resetBuzzer, togglePause, kickPlayer, closeRoom, judgeResponse, adjustScore, forceShowTitle, forceShowArtist, forceHideTitle, forceHideArtist } from '../../../services/socket/socketService';
 import { ExclamationTriangleIcon, CheckIcon } from '@radix-ui/react-icons'; 
@@ -128,6 +129,7 @@ function AdminRoomView() {
   const [foundTitle, setFoundTitle] = useState(false);
   const [currentTrackInfo, setCurrentTrackInfo] = useState<Track | null>(null);
   const lyricsRound = useLyricsRound(getSocket());
+  const yearRound = useYearRound(getSocket());
   // Coupée avant la ligne à deviner, la musique ne reprend qu'une fois celle-ci trouvée
   const lyricsCut = !!currentRoomOptions.lyricsGame && lyricsRound?.phase === 'cut' && !foundArtist && !foundTitle;
 
@@ -1012,7 +1014,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
     if (musicConnected) void runMusicCommand(provider.play, true);
   };
 
-  const onLyricsNextClick = () => {
+  const playNextTrack = () => {
     if (musicConnected) void runMusicCommand(provider.next);
   };
 
@@ -1134,6 +1136,15 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
               </Button>
             </div>
           </div>
+          {currentRoomOptions.yearGame && currentTrackInfo && (
+            <YearRoundBar
+              round={yearRound}
+              track={currentTrackInfo}
+              onYear={year => getSocket().emit('year_set', { roomCode, year }, ({ error }: { error?: string }) => error && notifyError(error))}
+              onReveal={() => getSocket().emit('year_reveal', { roomCode })}
+              onNext={playNextTrack}
+            />
+          )}
           {currentRoomOptions.lyricsGame && currentTrackInfo && (lyricsRound?.phase === 'revealed' || (!foundArtist && !foundTitle)) && (
             <LyricsRoundBar
               round={lyricsRound}
@@ -1142,7 +1153,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
               onAutoNextChange={enabled => getSocket().emit('set_lyrics_auto_next', { roomCode, enabled })}
               onReveal={handleLyricsReveal}
               onPassage={handlePassage}
-              onNext={onLyricsNextClick}
+              onNext={playNextTrack}
               onStay={() => getSocket().emit('lyrics_stay', { roomCode })}
               onLeadChange={leadMs => getSocket().emit('lyrics_cut_lead', { roomCode, leadMs })}
             />

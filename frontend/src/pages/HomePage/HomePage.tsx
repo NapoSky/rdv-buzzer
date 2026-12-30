@@ -48,6 +48,7 @@ const checkRoomExists = async (roomCode, error, setRoomCodeFn = null) => {
 };
 
 const LYRICS_GAME = 'lyricsGame';
+const YEAR_GAME = 'yearGame';
 
 function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | null) => void }) {
   const navigate = useNavigate();
@@ -80,6 +81,8 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     roomType: 'Titre/Artiste',
     lyricsGame: false,
     lyricsAutoNext: true,
+    yearGame: false,
+    yearAnswerSeconds: 15,
     pointsCorrect: 10,
     pointsWrong: 9,
     penaltyDelay: 5,
@@ -239,10 +242,11 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     }));
   };
 
-  // « Finis les paroles » se juge comme une salle Standard : bonne ou mauvaise réponse
+  // Les modes de jeu sont des salles Standard : bonne ou mauvaise réponse
   const handleRoomTypeChange = ({ target: { value } }) => {
     const lyricsGame = value === LYRICS_GAME;
-    setRoomOptions(prevOptions => ({ ...prevOptions, lyricsGame, roomType: lyricsGame ? 'Standard' : value }));
+    const yearGame = value === YEAR_GAME;
+    setRoomOptions(prevOptions => ({ ...prevOptions, lyricsGame, yearGame, roomType: lyricsGame || yearGame ? 'Standard' : value }));
   };
 
   // Fonction pour finaliser la création (pour l'instant, ferme juste le dialogue)
@@ -465,13 +469,14 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
           <select 
             name="roomType" 
             className={inputClass}
-            value={roomOptions.lyricsGame ? LYRICS_GAME : roomOptions.roomType} 
+            value={roomOptions.lyricsGame ? LYRICS_GAME : roomOptions.yearGame ? YEAR_GAME : roomOptions.roomType} 
             onChange={handleRoomTypeChange}
             autoFocus
           >
             <option value="Standard">Standard</option>
             <option value="Titre/Artiste">Titre/Artiste</option>
             <option value={LYRICS_GAME}>Finis les paroles</option>
+            <option value={YEAR_GAME}>Quelle année ?</option>
           </select>
           {roomOptions.lyricsGame && (
             <small className="tw:mt-1 tw:block tw:opacity-75">
@@ -479,6 +484,24 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
             </small>
           )}
         </Field>
+
+        {roomOptions.yearGame && (
+          <Field
+            label="Temps pour répondre (secondes) :"
+            htmlFor="yearAnswerSeconds"
+            hint="Chacun choisit une année sur son téléphone pendant le refrain. L’année exacte rapporte tous les points, puis 10 % de moins par année d’écart. Spotify ou YouTube est nécessaire."
+          >
+            <Input
+              type="number"
+              id="yearAnswerSeconds"
+              name="yearAnswerSeconds"
+              value={roomOptions.yearAnswerSeconds}
+              onChange={handleOptionChange}
+              min="5"
+              max="120"
+            />
+          </Field>
+        )}
 
         {roomOptions.lyricsGame && (
           <label className="tw:mb-3 tw:flex tw:items-center tw:gap-2">

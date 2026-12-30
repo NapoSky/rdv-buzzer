@@ -369,16 +369,16 @@ test('admin : un jeton refusé par le serveur ramène à l’accueil', async ({ 
   await expect(page).toHaveURL(/5199\/$/);
 });
 
-test.describe('« Finis les paroles »', () => {
+test.describe('Modes de jeu', () => {
   // Serveur simulé : une vraie manche demanderait un lecteur de musique et les paroles en ligne
   const options = { roomType: 'Standard', lyricsGame: true, musicProvider: 'youtube' };
   const gap = { phase: 'cut', before: 'Une ligne plutôt longue chantée juste avant la coupure du morceau', words: 9, remainingMs: 7000, running: false };
   const revealed = { ...gap, phase: 'revealed', answer: 'Neuf mots que tout le monde peut maintenant lire', remainingMs: 15000 };
   const lines = [{ timeMs: 5000, text: 'Première ligne' }, { timeMs: 10000, text: 'Ligne chantée en ce moment' }, { timeMs: 15000, text: '', masked: 9 }];
-  const simulate = (page: Page, round: object) => page.routeWebSocket(/socket\.io/, (ws) => {
+  const simulate = (page: Page, round: object, event = 'lyrics_round', roomOptions: object = options) => page.routeWebSocket(/socket\.io/, (ws) => {
     const send = (event: string, data: unknown) => ws.send('42' + JSON.stringify([event, data]));
     const room = {
-      roomCode: 'ABCDE', options, paused: false, adminPresent: true, artistFound: false, titleFound: false, currentTrack: { id: 't1' },
+      roomCode: 'ABCDE', options: roomOptions, paused: false, adminPresent: true, artistFound: false, titleFound: false, currentTrack: { id: 't1' },
       players: { p1: { pseudo: 'Testeur', score: 0, isAdmin: false, buzzed: false, disconnected: false } },
     };
     ws.send('0{"sid":"eio","upgrades":[],"pingInterval":100000,"pingTimeout":100000,"maxPayload":1000000}');
@@ -391,7 +391,7 @@ test.describe('« Finis les paroles »', () => {
         return ws.send(`43${ack}` + JSON.stringify([{ lyrics: { synced: true, lines }, playback: { positionMs: 11000, durationMs: 200000, playing: false } }]));
       } else if (message.includes('"join_room"')) ws.send(`43${ack}` + JSON.stringify([room]));
       else return;
-      send('lyrics_round', round);
+      send(event, round);
     });
   });
 
@@ -460,6 +460,67 @@ test.describe('« Finis les paroles »', () => {
       await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
     }
     await expect(page.getByRole('button', { name: 'Fermer la salle' })).toBeInViewport({ ratio: 1 });
+    expect((await overflow(page)).x).toBe(0);
+  });
+
+  const yearOptions = { roomType: 'Standard', yearGame: true, musicProvider: 'youtube' };
+  const yearPlaying = { phase: 'playing', answered: 1, totalMs: 15000, remainingMs: 9000, running: false };
+  const yearRevealed = {
+    phase: 'revealed', answered: 3, totalMs: 15000, year: 1984,
+    results: [{ pseudo: 'Testeur', year: 1984, points: 10 }, { pseudo: 'Un pseudo de trente caractères', year: 1983, points: 9 }, { pseudo: 'Zoé', year: 1980, points: 6 }],
+  };
+
+  for (const [name, width, height] of PHONES) {
+    test(`« Quelle année ? », ${name} : le choix tient au-dessus du classement`, async ({ page }) => {
+      await simulate(page, yearPlaying, 'year_round', yearOptions);
+      await page.setViewportSize({ width, height });
+      await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
+      await expect(page.getByRole('timer', { name: '9 secondes' })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('button', { name: /BUZZ/ })).toHaveCount(0);
+      await page.getByRole('slider').fill('1983');
+      await page.getByRole('button', { name: 'Une année plus tard' }).click();
+      await expect(page.getByText('1984', { exact: true })).toBeInViewport({ ratio: 1 });
+      const saved = page.getByText('Réponse enregistrée');
+      await expect(saved).toBeInViewport({ ratio: 1 });
+      const bar = (await page.locator('.ranking-header').boundingBox())!;
+      const box = (await saved.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+      await expectNoPageScroll(page);
+    });
+  }
+
+  for (const [width, height] of [[1024, 768], [1920, 1080]]) {
+    test(`« Quelle année ? », spectateur ${width}×${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await simulate(page, yearPlaying, 'year_round', yearOptions);
+      await page.goto('/spectator/ABCDE');
+      await expect(page.getByRole('timer', { name: '9 secondes' })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByText('1/1 réponse')).toBeInViewport({ ratio: 1 });
+      await expect(page.getByText('Ligne chantée en ce moment')).toBeInViewport({ ratio: 1 });
+      await expectNoPageScroll(page);
+    });
+  }
+
+  test('« Quelle année ? » : le résultat s’affiche partout', async ({ page }) => {
+    await simulate(page, yearRevealed, 'year_round', yearOptions);
+    await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
+    await expect(page.getByText('Ta réponse : 1984 · +10 points')).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/spectator/ABCDE');
+    await expect(page.getByText('1984', { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText('Zoé · 1980 · +6')).toBeInViewport({ ratio: 1 });
+    await expectNoPageScroll(page);
+  });
+
+  test('« Quelle année ? », admin : l’année et ses commandes tiennent sur téléphone', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 690 });
+    await remember(page, { adminToken: token });
+    await simulate(page, { ...yearPlaying, year: 1984, doubtful: true }, 'year_round', yearOptions);
+    await page.goto('/admin-room?roomCode=ABCDE');
+    await expect(page.getByLabel('Année du morceau')).toHaveValue('1984');
+    await expect(page.getByText('à vérifier')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('link', { name: 'Wikipédia' })).toHaveAttribute('href', /fr\.wikipedia\.org.*search=/);
+    for (const name of ['Corriger', 'Révéler', 'Fermer la salle']) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
     expect((await overflow(page)).x).toBe(0);
   });
 });

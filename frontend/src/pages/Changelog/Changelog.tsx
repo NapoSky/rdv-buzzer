@@ -21,6 +21,10 @@ function Changelog() {
         {
           type: "feature",
           text: "Nouveau mode « Finis les paroles » : la musique se coupe avant le refrain, dix secondes pour buzzer et chanter la suite."
+        },
+        {
+          type: "feature",
+          text: "Nouveau mode « Quelle année ? » : chacun choisit une année sur son téléphone pendant le refrain, le plus proche marque le plus de points."
         }
       ]
     },

@@ -17,6 +17,10 @@ export interface RoomOptions {
   lyricsCutLeadMs?: number;
   /** Absent : le morceau suivant démarre tout seul après la révélation. */
   lyricsAutoNext?: boolean;
+  /** « Quelle année ? » : salle Standard où chacun choisit une année sur son téléphone. */
+  yearGame?: boolean;
+  /** Temps pour répondre ; absent : 15 secondes. */
+  yearAnswerSeconds?: number;
 }
 
 export interface Player {
@@ -44,6 +48,8 @@ export interface Track {
   artist?: string;
   title?: string;
   artworkUrl?: string;
+  /** Sortie de l'album joué, donnée par Spotify. Réservée à l'admin, comme le reste de la réponse. */
+  releaseYear?: number;
   playlistInfo?: PlaylistInfo | null;
 }
 

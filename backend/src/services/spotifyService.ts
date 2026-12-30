@@ -1,6 +1,7 @@
 import { roomMusicProviderId } from '../types/music';
 import { publishMusicTrack } from './musicTrack';
 import { followPlayback } from './lyricsGameService';
+import { followYearRound } from './yearGameService';
 import type { PlaylistInfo } from '../types/game';
 import SpotifyWebApi = require('spotify-web-api-node');
 import spotifyConfig = require('../config/spotify');
@@ -585,6 +586,7 @@ async function checkAndNotifyTrackChange(roomCode) {
             artist: (currentPlayback.item as SpotifyApi.TrackObjectFull).artists.map(a => a.name).join(', '),
             title: currentPlayback.item.name,
             artworkUrl: (currentPlayback.item as SpotifyApi.TrackObjectFull).album.images?.[0]?.url,
+            releaseYear: Number((currentPlayback.item as SpotifyApi.TrackObjectFull).album.release_date?.slice(0, 4)) || undefined,
             // NOUVEAU : Ajouter les infos de playlist si disponibles
             playlistInfo: currentPlayback.playlistInfo || null
         } : null;
@@ -627,6 +629,7 @@ async function checkAndNotifyTrackChange(roomCode) {
              // logger.info('SPOTIFY_POLL_INFO', `Aucun changement d'ID de piste détecté pour ${roomCode}.`);
         }
         void followPlayback(io, roomCode);
+        void followYearRound(io, roomCode);
 
     } catch (error) { // <--- Bloc catch pour toute erreur dans la fonction ---
         // S'assurer que io est défini avant de l'utiliser dans le catch (peu probable mais par sécurité)
