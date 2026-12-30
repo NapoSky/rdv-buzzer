@@ -270,6 +270,15 @@ function SpectatorView() {
       artworkUrl: complete ? track.artworkUrl : undefined
     } : null;
 
+    // « Finis les paroles » : la réponse est une phrase, montrée sur la scène dès que la musique reprend
+    if (roomOptions?.lyricsGame) {
+      if (data.verdict) {
+        setBuzzedBy('');
+        setVerdict({ ...data.verdict, id: Date.now(), final: false, answer: null });
+      }
+      return;
+    }
+
     if (data.verdict) {
       // Clear le buzz après jugement
       setBuzzedBy('');
@@ -570,7 +579,7 @@ useEffect(() => {
   };
 
   const lyricsPending = Boolean(roomOptions?.lyricsGame) && !foundArtist && !foundTitle;
-  const lyricsGap = lyricsPending && lyricsRound?.phase === 'cut' ? lyricsRound : null;
+  const lyricsGap = roomOptions?.lyricsGame && (lyricsRound?.phase === 'revealed' || (lyricsPending && lyricsRound?.phase === 'cut')) ? lyricsRound : null;
   const lyricsSinging = lyricsPending && lyricsRound?.phase === 'playing' ? lyricsRound : null;
   const hasTrack = Boolean(roomMusicProviderId(roomOptions) && musicTrackInfo);
   // Un masquage est immédiat (jamais de réponse qui fuit), une révélation attend `announced`
@@ -656,7 +665,7 @@ useEffect(() => {
               wordByWord={roomOptions?.lyricsWordByWord !== false}
               artistRevealed={artistRevealed}
               titleRevealed={titleRevealed}
-              spinning={gameStatus !== 'paused' && !buzzedBy && !lyricsGap}
+              spinning={gameStatus !== 'paused' && !buzzedBy && lyricsGap?.phase !== 'cut'}
               waiting={trackChangeCountdown !== null}
               gap={lyricsGap}
               singing={lyricsSinging}

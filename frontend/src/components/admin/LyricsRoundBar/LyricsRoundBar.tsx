@@ -1,5 +1,6 @@
 import React from 'react';
 import Button from '../../ui/Button';
+import { useLyricsSeconds } from '../../shared/LyricsClock';
 import type { LyricsRound } from '../../../types/game';
 
 const LEAD_STEP_MS = 100;
@@ -11,18 +12,31 @@ interface Props {
   disabled: boolean;
   onReveal: () => void;
   onPassage: (direction: 'previous' | 'next') => void;
+  onNext: () => void;
+  onStay: () => void;
   onLeadChange: (leadMs: number) => void;
 }
 
 /** Suivi de la manche « Finis les paroles », avec la réponse que seul l'admin voit. */
-const LyricsRoundBar = ({ round, disabled, onReveal, onPassage, onLeadChange }: Props) => {
+const LyricsRoundBar = ({ round, disabled, onReveal, onPassage, onNext, onStay, onLeadChange }: Props) => {
   const phase = round?.phase ?? 'loading';
   const leadMs = round?.leadMs ?? 0;
-  const ready = phase === 'playing' || phase === 'cut';
+  const ready = phase === 'choose' || phase === 'playing' || phase === 'cut';
+  const seconds = useLyricsSeconds(round);
+  const left = seconds === null ? '' : `${Math.ceil(seconds)} s`;
 
   return (
     <div className="tw:mb-2 tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:rounded-xl tw:bg-brand/10 tw:px-3 tw:py-2 tw:text-[0.9rem]" role="status">
-      {!ready && (
+      {phase === 'revealed' && (
+        <>
+          <span>{left ? `🎤 Morceau suivant dans ${left}` : '🎤 Réponse dévoilée'}</span>
+          <div className="tw:flex tw:flex-wrap tw:gap-2">
+            {left && <Button size="sm" variant="secondary" onClick={onStay}>Rester</Button>}
+            <Button size="sm" onClick={onNext}>Suivant</Button>
+          </div>
+        </>
+      )}
+      {!ready && phase !== 'revealed' && (
         <span>{phase === 'loading'
           ? '🎤 Recherche des paroles…'
           : '🎤 Pas de paroles synchronisées : morceau joué en manche Standard'}
@@ -31,7 +45,9 @@ const LyricsRoundBar = ({ round, disabled, onReveal, onPassage, onLeadChange }: 
       {ready && (
         <>
           <span className="tw:min-w-0 tw:flex-[1_1_14rem] tw:wrap-anywhere">
-            {phase === 'cut' ? '🎤 Réponse' : `🎤 Coupure à ${clock(round!.cutAtMs ?? 0)}`} : <b>« {round!.answer} »</b>
+            {phase === 'choose'
+              ? '🎤 Pas de refrain trouvé : choisissez un passage'
+              : <>{phase === 'cut' ? `🎤 ${left} · Réponse` : `🎤 Coupure à ${clock(round!.cutAtMs ?? 0)}`} : <b>« {round!.answer} »</b></>}
           </span>
           <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
             <Button size="sm" variant="secondary" disabled={disabled || !round!.hasPrevious} onClick={() => onPassage('previous')}>Passage précédent</Button>

@@ -1,7 +1,7 @@
 import type { Server, Socket } from 'socket.io';
 import roomModule = require('../src/models/Room');
 import logger = require('../src/utils/logger');
-import { attachLyricsGameHandlers, chorus, followPlayback, maskedLines, passages, sendRound, waitingForCut } from '../src/services/lyricsGameService';
+import { attachLyricsGameHandlers, buzzerClosed, chorus, followPlayback, maskedLines, passages, sendRound } from '../src/services/lyricsGameService';
 import { cleanTitle } from '../src/services/lyricsService';
 
 const { Room, defaultRoomOptions } = roomModule;
@@ -13,6 +13,8 @@ const lrc = [
   '[00:36.00] La la la la la',
   '[00:50.00] Un autre passage du même morceau',
   '[00:55.00] Encore une seconde phrase à deviner',
+  '[01:20.00] La ligne juste avant la coupure',
+  '[01:24.00] Cette phrase est la réponse secrète',
 ].join('\n');
 
 const events: { target: string; name: string; payload: any }[] = [];
@@ -23,7 +25,8 @@ const server = {
   },
 } as unknown as Server;
 const last = (target: string) => events.filter(event => event.target === target && event.name === 'lyrics_round').at(-1)?.payload;
-const cuts = () => events.filter(event => event.name === 'lyrics_cut');
+const named = (name: string) => events.filter(event => event.name === name);
+const cuts = () => named('lyrics_cut');
 
 let title = 0;
 function start(syncedLyrics: string | null, options = {}) {
@@ -62,17 +65,18 @@ afterEach(() => {
 
 test('cuts just before the line, and gives the answer to the admin only', async () => {
   const room = start(lrc);
-  expect(waitingForCut(room)).toBe(true);
+  expect(buzzerClosed(room)).toBe(true);
   await report(10_000);
   expect(last('admin')).toMatchObject({ phase: 'playing', answer: 'Cette phrase est la réponse secrète', cutAtMs: 32_000 });
+  expect(named('lyrics_seek')).toEqual([{ target: 'admin', name: 'lyrics_seek', payload: { positionMs: 17_000 } }]);
 
   jest.advanceTimersByTime(21_799);
   expect(cuts()).toHaveLength(0);
-  expect(waitingForCut(room)).toBe(true);
+  expect(buzzerClosed(room)).toBe(true);
   jest.advanceTimersByTime(1);
   expect(cuts()).toEqual([expect.objectContaining({ target: 'admin' })]);
-  expect(waitingForCut(room)).toBe(false);
-  expect(last(roomCode)).toEqual({ phase: 'cut', before: 'La ligne juste avant la coupure', words: 6 });
+  expect(buzzerClosed(room)).toBe(false);
+  expect(last(roomCode)).toEqual({ phase: 'cut', before: 'La ligne juste avant la coupure', words: 6, remainingMs: 10_000, running: true });
 
   const late = { id: 'late', emit: jest.fn() };
   sendRound(late as unknown as Socket, roomCode);
@@ -96,7 +100,7 @@ test('plays a track without synced lyrics as a Standard round', async () => {
   const room = start(null);
   await report(10_000);
   expect(last(roomCode)).toEqual({ phase: 'unavailable' });
-  expect(waitingForCut(room)).toBe(false);
+  expect(buzzerClosed(room)).toBe(false);
 });
 
 test('does not cut once the answer is out, nor after the track changed', async () => {
@@ -111,7 +115,7 @@ test('does not cut once the answer is out, nor after the track changed', async (
   Room.resetMusicTrack(roomCode, { id: 'next', artist: 'A', title: 'B' });
   jest.advanceTimersByTime(60_000);
   expect(cuts()).toHaveLength(0);
-  expect(waitingForCut(room)).toBe(true);
+  expect(buzzerClosed(room)).toBe(true);
 });
 
 test('lets the admin, and nobody else, move the cut', async () => {
@@ -127,20 +131,20 @@ test('lets the admin, and nobody else, move the cut', async () => {
   await report(31_000, false);
 
   const move = (direction: string) => admin()('lyrics_passage', { direction });
-  await expect(move('next')).resolves.toEqual({ success: true, positionMs: 42_000 });
+  await expect(move('next')).resolves.toEqual({ success: true, positionMs: 35_000 });
   expect(last('admin')).toMatchObject({ phase: 'playing', cutAtMs: 50_000, hasPrevious: true, hasNext: true });
   expect(last(roomCode)).toEqual({ phase: 'playing' });
   await move('next');
   expect(last('admin')).toMatchObject({ cutAtMs: 55_000, hasNext: false });
   await expect(move('next')).resolves.toEqual({ error: expect.any(String) });
   await move('previous');
-  await expect(move('previous')).resolves.toEqual({ success: true, positionMs: 24_000 });
+  await expect(move('previous')).resolves.toEqual({ success: true, positionMs: 17_000 });
 
   // Un relevé parti avant le déplacement du lecteur ne doit pas faire sauter le passage choisi
   await report(47_000);
   expect(last('admin')).toMatchObject({ phase: 'playing', cutAtMs: 32_000 });
-  await report(24_000);
-  jest.advanceTimersByTime(7_000);
+  await report(17_000);
+  jest.advanceTimersByTime(14_000);
   expect(cuts()).toHaveLength(2);
 });
 
@@ -159,7 +163,7 @@ test('leaves the other room types alone', async () => {
   const room = start(lrc, { lyricsGame: undefined });
   await report(10_000);
   expect(events).toHaveLength(0);
-  expect(waitingForCut(room)).toBe(false);
+  expect(buzzerClosed(room)).toBe(false);
 });
 
 test('skips lines that are too short, repetitive, already heard or right after a break', () => {
@@ -183,8 +187,64 @@ test('starts on the first chorus, wherever the player already is', async () => {
   await report(0);
   expect(last('admin')).toMatchObject({ cutAtMs: 24_000, answer: 'Et tout le monde le chante ensemble', hasPrevious: true, hasNext: true });
 
-  // Refrain déjà passé : on revient à une ligne pas encore entendue
+  expect(named('lyrics_seek')[0].payload).toEqual({ positionMs: 9_000 });
+
+  // L'admin avance au-delà du refrain : la ligne suivante pas encore entendue est prise
+  jest.advanceTimersByTime(6_000);
   await report(30_000);
   expect(last('admin')).toMatchObject({ cutAtMs: 40_000 });
   expect(chorus([{ timeMs: 0, text: 'Aucune ligne ne revient ici' }, { timeMs: 1000, text: 'Donc pas de refrain ici' }])).toBeUndefined();
+});
+
+test('waits for the admin to pick a passage when there is no chorus', async () => {
+  const room = start(lrc.split('\n').slice(0, 6).join('\n'));
+  await report(10_000);
+  jest.advanceTimersByTime(60_000);
+  expect(cuts()).toHaveLength(0);
+  expect(last(roomCode)).toEqual({ phase: 'choose' });
+  expect(buzzerClosed(room)).toBe(true);
+  await expect(admin()('lyrics_passage', { direction: 'next' })).resolves.toEqual({ success: true, positionMs: 13_000 });
+  expect(last('admin')).toMatchObject({ phase: 'playing', cutAtMs: 28_000 });
+});
+
+test('counts ten seconds from the cut, freezes during a buzz, reveals, then moves on', async () => {
+  const room = start(lrc);
+  await report(17_000);
+  jest.advanceTimersByTime(14_800);
+  expect(last(roomCode)).toMatchObject({ phase: 'cut', remainingMs: 10_000 });
+
+  jest.advanceTimersByTime(9_000);
+  room.firstBuzz = 'player';
+  jest.advanceTimersByTime(30_000);
+  expect(last(roomCode)).toMatchObject({ phase: 'cut', running: false });
+  expect(named('lyrics_reveal')).toHaveLength(0);
+
+  // Mauvaise réponse : les autres ont au moins trois secondes
+  room.firstBuzz = null;
+  jest.advanceTimersByTime(100);
+  expect(last(roomCode)).toMatchObject({ running: true, remainingMs: 3_000 });
+  expect(buzzerClosed(room)).toBe(false);
+  jest.advanceTimersByTime(3_000);
+  expect(buzzerClosed(room)).toBe(true);
+  jest.advanceTimersByTime(600);
+  expect(named('lyrics_reveal')).toHaveLength(1);
+
+  Room.updateTrackFoundStatus(roomCode, false, true);
+  jest.advanceTimersByTime(100);
+  expect(last(roomCode)).toMatchObject({ phase: 'revealed', answer: 'Cette phrase est la réponse secrète', remainingMs: 15_000 });
+  jest.advanceTimersByTime(14_900);
+  expect(named('lyrics_next')).toHaveLength(0);
+  jest.advanceTimersByTime(60_000);
+  expect(named('lyrics_next')).toHaveLength(1);
+});
+
+test('lets the admin stay on the track after the reveal', async () => {
+  start(lrc);
+  await report(17_000);
+  jest.advanceTimersByTime(15_000);
+  Room.updateTrackFoundStatus(roomCode, false, true);
+  jest.advanceTimersByTime(1_000);
+  void admin()('lyrics_stay');
+  jest.advanceTimersByTime(60_000);
+  expect(named('lyrics_next')).toHaveLength(0);
 });

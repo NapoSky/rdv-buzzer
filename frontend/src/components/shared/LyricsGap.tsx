@@ -10,11 +10,13 @@ export const LyricsBlanks = ({ count }: { count: number }) => (
   </span>
 );
 
-/** La ligne chantée juste avant la coupure, puis les trous. */
+/** La ligne chantée juste avant la coupure, puis les trous, ou les mots une fois dévoilés. */
 const LyricsGap = ({ round }: { round: LyricsRound }) => (
   <>
     <p className="tw:m-0 tw:mb-[0.3em] tw:max-w-full tw:wrap-anywhere tw:opacity-75">{round.before}</p>
-    <LyricsBlanks count={round.words ?? 0} />
+    {round.phase === 'revealed'
+      ? <p className="tw:m-0 tw:max-w-full tw:wrap-anywhere tw:text-[#d97706] tw:motion-safe:animate-lyrics-tick tw:dark:text-[#fbbf24]">{round.answer}</p>
+      : <LyricsBlanks count={round.words ?? 0} />}
   </>
 );
 

@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { LyricsRound, Track } from '../../types/game';
 import LyricsGap from '../../components/shared/LyricsGap';
+import LyricsClock from '../../components/shared/LyricsClock';
 import { cn } from '../../components/ui/cn';
 import SpectatorLyrics, { useRoomLyrics } from './SpectatorLyrics';
 import Vinyl from './Vinyl';
@@ -59,11 +60,14 @@ type SpectatorMusicStageProps = {
   titleRevealed: boolean;
   spinning: boolean;
   waiting: boolean;
-  /** Musique coupée, en mode « Finis les paroles » : la ligne à deviner. */
+  /** Musique coupée, en mode « Finis les paroles » : la ligne à deviner, puis la réponse. */
   gap: LyricsRound | null;
   /** La même manche, musique en cours : les paroles défilent avec la ligne à deviner masquée. */
   singing: LyricsRound | null;
 };
+
+// Le temps de lire la réponse, avant de rendre la place aux paroles qui défilent
+const ANSWER_SHOWN_MS = 6000;
 
 function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artistRevealed, titleRevealed, spinning, waiting, gap, singing }: SpectatorMusicStageProps) {
   const [artworkFailed, setArtworkFailed] = useState(false);
@@ -71,7 +75,16 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artist
   const showArtwork = artistRevealed && titleRevealed && track.artworkUrl && !artworkFailed;
   // Demandées dès que tout est trouvé, affichées une fois les cartes retournées
   const lyrics = useRoomLyrics(roomCode, lyricsWanted, singing);
-  const showLyrics = (singing || (artistRevealed && titleRevealed)) && lyrics;
+  const [answerRead, setAnswerRead] = useState(false);
+  const revealed = gap?.phase === 'revealed';
+  useEffect(() => {
+    setAnswerRead(false);
+    if (!revealed) return;
+    const timeout = setTimeout(() => setAnswerRead(true), ANSWER_SHOWN_MS);
+    return () => clearTimeout(timeout);
+  }, [revealed]);
+  const showGap = gap && !(answerRead && lyrics);
+  const showLyrics = !showGap && (singing || (artistRevealed && titleRevealed)) && lyrics;
 
   const vinylClass = cn('tw:h-full', waiting && 'tw:[animation-play-state:paused]!');
   const coverClass = 'tw:aspect-square tw:h-full tw:min-w-0 tw:rounded-[20px] tw:object-cover tw:shadow-[0_16px_40px_rgba(0,0,0,0.4)]';
@@ -120,18 +133,20 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artist
               onError={() => setArtworkFailed(true)}
             />
           </div>
-        ) : vinyl}
+        ) : gap?.phase === 'cut' ? <LyricsClock round={gap} className={cn('tw:h-full', visualMax)} /> : vinyl}
       </div>
 
-      {/* Côte à côte tant que rien n'est trouvé : la platine gagne la hauteur */}
-      <div className="tw:flex tw:w-full tw:flex-wrap tw:gap-x-[min(2vw,calc(3*var(--u)))] tw:gap-y-[2vh]">
-        <RevealCard kind="artist" value={track.artist} revealed={artistRevealed} split={!revealedAny} compact={Boolean(showLyrics || gap)} />
-        <RevealCard kind="title" value={track.title} revealed={titleRevealed} split={!revealedAny} compact={Boolean(showLyrics || gap)} />
-      </div>
+      {/* Côte à côte tant que rien n'est trouvé : la platine gagne la hauteur. Le compte à rebours prend toute la place */}
+      {gap?.phase !== 'cut' && (
+        <div className="tw:flex tw:w-full tw:flex-wrap tw:gap-x-[min(2vw,calc(3*var(--u)))] tw:gap-y-[2vh]">
+          <RevealCard kind="artist" value={track.artist} revealed={artistRevealed} split={!revealedAny} compact={Boolean(showLyrics || showGap)} />
+          <RevealCard kind="title" value={track.title} revealed={titleRevealed} split={!revealedAny} compact={Boolean(showLyrics || showGap)} />
+        </div>
+      )}
 
-      {gap && (
+      {showGap && (
         <div className="tw:shrink-0 tw:text-center tw:text-[min(5.2vh,calc(7*var(--u)))] tw:font-extrabold tw:leading-[1.2] tw:animate-lyrics-in">
-          <LyricsGap round={gap} />
+          <LyricsGap round={gap!} />
         </div>
       )}
 

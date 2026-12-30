@@ -372,7 +372,8 @@ test('admin : un jeton refusé par le serveur ramène à l’accueil', async ({ 
 test.describe('« Finis les paroles »', () => {
   // Serveur simulé : une vraie manche demanderait un lecteur de musique et les paroles en ligne
   const options = { roomType: 'Standard', lyricsGame: true, musicProvider: 'youtube' };
-  const gap = { phase: 'cut', before: 'Une ligne plutôt longue chantée juste avant la coupure du morceau', words: 9 };
+  const gap = { phase: 'cut', before: 'Une ligne plutôt longue chantée juste avant la coupure du morceau', words: 9, remainingMs: 7000, running: false };
+  const revealed = { ...gap, phase: 'revealed', answer: 'Neuf mots que tout le monde peut maintenant lire', remainingMs: 15000 };
   const lines = [{ timeMs: 5000, text: 'Première ligne' }, { timeMs: 10000, text: 'Ligne chantée en ce moment' }, { timeMs: 15000, text: '', masked: 9 }];
   const simulate = (page: Page, round: object) => page.routeWebSocket(/socket\.io/, (ws) => {
     const send = (event: string, data: unknown) => ws.send('42' + JSON.stringify([event, data]));
@@ -401,6 +402,7 @@ test.describe('« Finis les paroles »', () => {
       await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
       const words = page.getByRole('img', { name: '9 mots à trouver' });
       await expect(words).toBeVisible();
+      await expect(page.getByRole('timer', { name: '7 secondes' })).toBeInViewport({ ratio: 1 });
       await expect(page.getByRole('button', { name: /BUZZ/ })).toBeEnabled();
       const bar = (await page.locator('.ranking-header').boundingBox())!;
       const box = (await words.boundingBox())!;
@@ -421,11 +423,23 @@ test.describe('« Finis les paroles »', () => {
       await simulate(page, gap);
       await page.setViewportSize({ width, height });
       await page.goto('/spectator/ABCDE');
+      const timer = page.getByRole('timer', { name: '7 secondes' });
+      await expect(timer).toBeInViewport({ ratio: 1 });
+      expect((await timer.boundingBox())!.height).toBeGreaterThan(height * 0.18);
       await expect(page.getByText(gap.before)).toBeInViewport({ ratio: 1 });
       await expect(page.getByRole('img', { name: '9 mots à trouver' })).toBeInViewport({ ratio: 1 });
       await expectNoPageScroll(page);
     });
   }
+
+  test('la réponse dévoilée remplace les trous et le compteur', async ({ page }) => {
+    await simulate(page, revealed);
+    for (const url of ['/client?roomCode=ABCDE&pseudo=Testeur', '/spectator/ABCDE']) {
+      await page.goto(url);
+      await expect(page.getByText(revealed.answer)).toBeVisible();
+      await expect(page.getByRole('timer')).toHaveCount(0);
+    }
+  });
 
   test('spectateur : les paroles défilent, la ligne à deviner reste masquée', async ({ page }) => {
     await simulate(page, { phase: 'playing' });

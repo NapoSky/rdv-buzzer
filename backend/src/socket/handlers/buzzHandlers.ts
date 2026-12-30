@@ -1,4 +1,4 @@
-import { waitingForCut } from '../../services/lyricsGameService';
+import { buzzerClosed } from '../../services/lyricsGameService';
 import { roomMusicProviderId } from '../../types/music';
 // src/socket/handlers/buzzHandlers.js
 import modelsRoomModule = require('../../models/Room');
@@ -324,8 +324,8 @@ function handleBuzz(socket, io, data, callback) {
       }
     }
 
-    if (waitingForCut(room)) {
-      return callback({ error: 'Attends que la musique se coupe !' });
+    if (buzzerClosed(room)) {
+      return callback({ error: 'Le buzzer ouvre quand la musique se coupe !' });
     }
 
     // ✅ SYNCHRONISATION : Vérifier si un jugement est en cours

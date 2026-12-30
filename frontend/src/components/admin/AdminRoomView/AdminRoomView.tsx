@@ -502,6 +502,18 @@ function AdminRoomView() {
     if (musicConnected) void runMusicCommand(provider.pause, false);
   });
 
+  const onLyricsSeek = useEffectEvent(({ positionMs }: { positionMs: number }) => {
+    if (musicConnected) void runMusicCommand(code => provider.seek(code, positionMs));
+  });
+
+  const onLyricsReveal = useEffectEvent(() => {
+    if (!foundTitle) handleLyricsReveal();
+  });
+
+  const onLyricsNext = useEffectEvent(() => {
+    if (musicConnected) void runMusicCommand(provider.next);
+  });
+
   const onSpotifyStatus = useEffectEvent((data: { action: string }) => {
     if (!youtubeActive) setMusicPlaying(data.action === 'playing');
   });
@@ -521,6 +533,9 @@ function AdminRoomView() {
     on('room_options_updated', onRoomOptionsUpdated);
     on('spotify_status', onSpotifyStatus);
     on('lyrics_cut', onLyricsCut);
+    on('lyrics_seek', onLyricsSeek);
+    on('lyrics_reveal', onLyricsReveal);
+    on('lyrics_next', onLyricsNext);
     const stopTrackChanges = subscribeToTrackChanges(getSocket(), onMusicTrackChanged);
     on('judge_answer', onJudgeAnswerUpdate);
     on('next_question', onNextQuestion);
@@ -537,6 +552,9 @@ function AdminRoomView() {
       off('room_options_updated', onRoomOptionsUpdated); 
       off('spotify_status', onSpotifyStatus);
       off('lyrics_cut', onLyricsCut);
+      off('lyrics_seek', onLyricsSeek);
+      off('lyrics_reveal', onLyricsReveal);
+      off('lyrics_next', onLyricsNext);
       stopTrackChanges();
       off('judge_answer', onJudgeAnswerUpdate);
       off('next_question', onNextQuestion);
@@ -994,6 +1012,10 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
     if (musicConnected) void runMusicCommand(provider.play, true);
   };
 
+  const onLyricsNextClick = () => {
+    if (musicConnected) void runMusicCommand(provider.next);
+  };
+
   const handlePassage = (direction: 'previous' | 'next') => {
     getSocket().emit('lyrics_passage', { roomCode, direction }, ({ error, positionMs }: { error?: string; positionMs?: number }) => {
       if (error) return notifyError(error);
@@ -1112,12 +1134,14 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
               </Button>
             </div>
           </div>
-          {currentRoomOptions.lyricsGame && currentTrackInfo && !foundArtist && !foundTitle && (
+          {currentRoomOptions.lyricsGame && currentTrackInfo && (lyricsRound?.phase === 'revealed' || (!foundArtist && !foundTitle)) && (
             <LyricsRoundBar
               round={lyricsRound}
               disabled={!!buzzedPlayer}
               onReveal={handleLyricsReveal}
               onPassage={handlePassage}
+              onNext={onLyricsNextClick}
+              onStay={() => getSocket().emit('lyrics_stay', { roomCode })}
               onLeadChange={leadMs => getSocket().emit('lyrics_cut_lead', { roomCode, leadMs })}
             />
           )}

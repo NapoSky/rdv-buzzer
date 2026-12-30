@@ -19,12 +19,17 @@ export interface RoomOptions {
   saveRoom?: boolean;
 }
 
-/** `before` et `words` arrivent à la coupure ; le reste ne va qu'à l'admin. */
+/** `before` et `words` arrivent à la coupure, `answer` à la révélation ; l'admin a tout dès le début. */
 export interface LyricsRound {
-  phase: 'loading' | 'playing' | 'cut' | 'unavailable';
+  phase: 'loading' | 'choose' | 'playing' | 'cut' | 'revealed' | 'unavailable';
   before?: string;
   words?: number;
   answer?: string;
+  /** Temps restant pour buzzer, puis avant le morceau suivant. */
+  remainingMs?: number;
+  running?: boolean;
+  /** Heure locale de réception. */
+  receivedAt?: number;
   cutAtMs?: number;
   leadMs?: number;
   hasPrevious?: boolean;
