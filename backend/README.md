@@ -89,6 +89,8 @@ Avant de lancer l’application, configurez vos variables d’environnement. Vou
 
 Une session admin dure 7 jours. Changer un mot de passe déconnecte les sessions de ce rôle ; changer `APP_SECRET` les déconnecte toutes.
 
+La connexion ne limite pas le nombre d’essais : sur un même Wi-Fi, un joueur pourrait sinon bloquer l’admin. Choisissez des mots de passe longs, par exemple une phrase de plusieurs mots.
+
 ---
 
 ## 🛠 **Installation et démarrage**

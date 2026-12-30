@@ -504,8 +504,19 @@ test('gives a role for the right password only', async () => {
   const accepted = await post({ password: testEnv.ADMIN_PASSWORD });
   expect((await accepted.json()).token).toMatch(/^admin_full\./);
   for (const body of [{ password: 'nope' }, { password: ['boss'] }, {}]) expect((await post(body)).status).toBe(401);
-  for (let attempt = 0; attempt < 7; attempt++) await post({ password: 'nope' });
-  expect((await post({ password: 'nope' })).status).toBe(429);
+});
+
+// Sur un même Wi-Fi, les joueurs ont la même adresse que l'admin
+test('never locks the admin out because of anonymous calls', async () => {
+  const request = (path: string, init?: RequestInit) => fetch(`${url}/api${path}`, init).then(response => response.status);
+  const logIn = (password: string) => request('/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }),
+  });
+  await Promise.all(Array.from({ length: 30 }, () => logIn('nope')));
+  expect(await logIn(testEnv.ADMIN_PASSWORD)).toBe(200);
+
+  await Promise.all(Array.from({ length: 301 }, () => request('/spotify/status/NOPE')));
+  expect(await request('/spotify/status/NOPE', { headers: { Authorization: `Bearer ${token}` } })).not.toBe(429);
 });
 
 test('refuses forged, expired and outdated tokens', () => {
