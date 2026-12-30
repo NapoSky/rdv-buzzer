@@ -1,1 +1,219 @@
 /* Vue spectateur : ce que les utilitaires ne savent pas exprimer. */
+
+/* Requêtes écrites en `max-width` : Safari 15.4 ne comprend pas la syntaxe `width <` */
+@custom-variant spec-lg (@media (max-width: 1200px));
+@custom-variant spec-md (@media (max-width: 768px));
+@custom-variant spec-sm (@media (max-width: 480px));
+@custom-variant spec-xs (@media (max-width: 350px));
+@custom-variant spec-wide (@media (min-width: 769px));
+/* Écrans 768p : les 11 lignes et « N autres joueurs » doivent rester visibles */
+@custom-variant spec-tvshort (@media (min-width: 769px) and (max-height: 850px));
+
+@theme {
+  /* Thème sombre du grand écran : des gris neutres */
+  --color-stage: #0e0e11;
+  --color-stage-surface: #19191d;
+  --color-stage-raised: #232328;
+  --color-stage-hairline: #26262c;
+  --color-stage-muted: #8b8b94;
+
+  --animate-spectator-spin: spectatorSpin 1s ease-in-out infinite;
+  --animate-idle-float: idleFloat 4s ease-in-out infinite;
+
+  --animate-buzz-pulse: buzzPulse 1s infinite;
+  --animate-buzz-row: buzzRowHighlight 1s ease-in-out infinite alternate;
+  --animate-score-up: scorePositivePulse 3s ease-out forwards;
+  --animate-score-down: scoreNegativePulse 3s ease-out forwards;
+  --animate-score-indicator: scoreIndicatorSlide 3s ease-out forwards;
+
+  --animate-modal-fade: modalFadeIn 0.2s ease-out;
+  --animate-modal-slide: modalSlideIn 0.3s ease-out;
+
+  --animate-artwork-in: artworkIn 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.6s both;
+  --animate-vinyl-drop: vinylDrop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  /* Le disque attend la fin du décompte, puis laisse son fondu s'entamer avant de tomber */
+  --animate-vinyl-drop-late: vinylDrop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.5s both;
+  --animate-vinyl-slide: vinylSlideOut 1s cubic-bezier(0.34, 1.3, 0.64, 1) 1.2s both;
+  --animate-vinyl-spin: vinylSpin 2.4s linear infinite;
+  --animate-vinyl-bob: vinylBob 1.2s ease-in-out infinite;
+  --animate-backdrop: backdropIn 1s ease-out 0.6s both, backdropDrift 12s ease-in-out infinite alternate;
+  --animate-lyrics-in: backdropIn 0.6s ease-out both;
+  --animate-note-float: noteFloat 1.6s ease-in-out infinite;
+  --animate-card-sweep: cardSweep 6s ease-in-out infinite;
+  --animate-card-sweep-late: cardSweep 6s ease-in-out 3s infinite;
+  --animate-card-flip: cardFlip 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.6s both;
+
+  --animate-buzz-flash: buzzFlash 0.35s ease-out;
+  --animate-buzz-shake: buzzShake 0.6s ease-in-out;
+  --animate-mascot-pop: buzzPop 0.6s cubic-bezier(0.34, 1.8, 0.64, 1);
+  --animate-mascot-wiggle: buzzPop 0.6s cubic-bezier(0.34, 1.8, 0.64, 1), buzzWiggle 1.2s ease-in-out 0.6s infinite;
+  --animate-mascot-countdown: buzzPop 0.6s cubic-bezier(0.34, 1.8, 0.64, 1), buzzWiggle 1s ease-in-out 0.6s infinite;
+  --animate-mascot-jump: buzzJump 0.8s ease-in-out infinite;
+  --animate-mascot-sulk: buzzSulk 0.8s ease-out forwards;
+  --animate-ring: buzzRing 1.5s ease-out infinite;
+  --animate-ring-late: buzzRing 1.5s ease-out 0.75s infinite;
+  --animate-ring-fast: buzzRing 1s ease-out infinite;
+  --animate-ring-fast-late: buzzRing 1s ease-out 0.5s infinite;
+  --animate-slam: buzzSlam 0.45s cubic-bezier(0.34, 1.6, 0.64, 1) both;
+  --animate-slam-pseudo: buzzSlam 0.45s cubic-bezier(0.34, 1.6, 0.64, 1) 0.12s both;
+  --animate-slam-artist: buzzSlam 0.45s cubic-bezier(0.34, 1.6, 0.64, 1) 0.35s both;
+  --animate-slam-title: buzzSlam 0.45s cubic-bezier(0.34, 1.6, 0.64, 1) 0.5s both;
+  --animate-pop-artwork: buzzPop 0.6s cubic-bezier(0.34, 1.8, 0.64, 1) 0.2s both;
+  --animate-pop-points: buzzPop 0.6s cubic-bezier(0.34, 1.8, 0.64, 1) 0.3s both;
+  /* Durées et délais des confettis : posés en ligne, un par un */
+  --animate-confetti: buzzConfetti linear both;
+  --animate-confetti-loop: buzzConfetti linear infinite both;
+}
+
+/* Fondu de sortie des écrans plein écran : `FadeOut` attend la fin de `overlayFadeOut` */
+.spectator-leaving > * {
+  pointer-events: none;
+  animation: overlayFadeOut var(--fade-out-duration, 1s) ease-in forwards;
+}
+
+@keyframes overlayFadeOut {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.08); }
+}
+
+@keyframes spectatorSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes idleFloat {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-12px) rotate(1.5deg); }
+}
+
+@keyframes buzzPulse {
+  0%, 100% { opacity: 0.8; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+
+@keyframes buzzRowHighlight {
+  from { background: rgba(220, 53, 69, 0.15); }
+  to { background: rgba(220, 53, 69, 0.25); }
+}
+
+@keyframes scorePositivePulse {
+  0% { background: rgba(40, 167, 69, 0.4); box-shadow: 0 0 20px rgba(40, 167, 69, 0.3); }
+  50% { background: rgba(40, 167, 69, 0.25); box-shadow: 0 0 15px rgba(40, 167, 69, 0.2); }
+  100% { background: rgba(40, 167, 69, 0.1); box-shadow: none; }
+}
+
+@keyframes scoreNegativePulse {
+  0% { background: rgba(220, 53, 69, 0.4); box-shadow: 0 0 20px rgba(220, 53, 69, 0.3); }
+  50% { background: rgba(220, 53, 69, 0.25); box-shadow: 0 0 15px rgba(220, 53, 69, 0.2); }
+  100% { background: rgba(220, 53, 69, 0.1); box-shadow: none; }
+}
+
+@keyframes scoreIndicatorSlide {
+  0% { opacity: 0; transform: translateY(-50%) translateX(15px) scale(0.7); }
+  15% { opacity: 1; transform: translateY(-50%) translateX(0) scale(1.2); }
+  85% { opacity: 1; transform: translateY(-50%) translateX(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-50%) translateX(-15px) scale(0.7); }
+}
+
+@keyframes modalFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalSlideIn {
+  from { opacity: 0; transform: scale(0.9) translateY(-20px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes vinylSlideOut {
+  from { transform: translateX(-55%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes backdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes backdropDrift {
+  from { transform: translate(-6%, -4%) scale(1); }
+  to { transform: translate(6%, 4%) scale(1.15); }
+}
+
+@keyframes noteFloat {
+  0%, 100% { transform: translateY(0.1em) rotate(-8deg); }
+  50% { transform: translateY(-0.2em) rotate(8deg); }
+}
+
+@keyframes cardSweep {
+  0% { transform: translateX(-100%); }
+  25%, 100% { transform: translateX(100%); }
+}
+
+@keyframes vinylSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes vinylBob {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-4%) rotate(4deg); }
+}
+
+@keyframes vinylDrop {
+  from { opacity: 0; transform: translateY(-40vh) scale(1.2); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes artworkIn {
+  from { opacity: 0; transform: scale(0.3) rotate(-20deg); }
+  to { opacity: 1; transform: scale(1) rotate(0); }
+}
+
+@keyframes cardFlip {
+  from { transform: perspective(900px) rotateX(-90deg) scale(1.1); }
+  to { transform: perspective(900px) rotateX(0) scale(1); }
+}
+
+@keyframes buzzFlash {
+  from { opacity: 0; filter: brightness(3); }
+  to { opacity: 1; filter: brightness(1); }
+}
+
+@keyframes buzzPop {
+  from { transform: scale(0) rotate(-25deg); }
+  to { transform: scale(1) rotate(0); }
+}
+
+@keyframes buzzSlam {
+  from { opacity: 0; transform: scale(2.5); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes buzzWiggle {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-6deg); }
+  75% { transform: rotate(6deg); }
+}
+
+@keyframes buzzJump {
+  0%, 100% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-4vh) scale(1.06); }
+}
+
+@keyframes buzzSulk {
+  to { transform: translateY(3vh) rotate(-14deg); filter: grayscale(0.7); }
+}
+
+@keyframes buzzShake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-3vw); }
+  40%, 80% { transform: translateX(3vw); }
+}
+
+@keyframes buzzRing {
+  from { opacity: 1; transform: scale(0.6); }
+  to { opacity: 0; transform: scale(2); }
+}
+
+@keyframes buzzConfetti {
+  to { transform: translateY(115vh) rotate(720deg); }
+}

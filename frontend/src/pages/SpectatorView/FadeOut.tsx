@@ -8,7 +8,7 @@ function FadeOut({ children }: { children: React.ReactElement | null }) {
 
   return (
     <div
-      className={`overlay-slot ${children ? '' : 'leaving'}`}
+      className={`tw:contents ${children ? '' : 'spectator-leaving'}`}
       onAnimationEnd={(e) => { if (e.animationName === 'overlayFadeOut') setLast(null); }}
     >
       {last}
