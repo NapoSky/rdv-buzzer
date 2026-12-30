@@ -475,3 +475,17 @@ test('keeps room codes, player ids and pseudos sent by clients away from Object.
   await admin.timeout(3_000).emitWithAck('close_room', { roomCode });
 });
 
+test('survives events sent without payload or acknowledgement', async () => {
+  const client = openClient();
+  const events = ['join_room', 'buzz', 'join_as_spectator', 'close_room', 'kick_player',
+    'adjust_score', 'judge_response', 'pause_game', 'mock_spotify_track_change'];
+  for (const name of events) {
+    client.emit(name);
+    client.emit(name, null);
+  }
+  client.emit('join_room', { roomCode: 'NOPE', pseudo: 'Aline' });
+
+  await expect(client.timeout(3_000).emitWithAck('join_room', { roomCode: 'NOPE', pseudo: 'Aline' }))
+    .resolves.toEqual({ closed: true });
+});
+

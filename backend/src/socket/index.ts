@@ -11,6 +11,15 @@ import logger = require('../utils/logger');
 
 let io;
 
+// Un client peut envoyer n'importe quoi. Sans données ni fonction de retour, un gestionnaire lèverait
+// hors de son try et arrêterait le serveur : chaque message est complété avant de les atteindre.
+function completePacket(packet: unknown[], next: () => void) {
+  const reply = typeof packet.at(-1) === 'function' ? packet.pop() : () => {};
+  const [event, data] = packet;
+  packet.splice(0, packet.length, event, data ?? {}, reply);
+  next();
+}
+
 /**
  * Initialise Socket.IO avec le serveur HTTP
  * @param {http.Server} server - Serveur HTTP
@@ -34,6 +43,8 @@ function initialize(server) {
       transport: socket.conn.transport.name,
       userAgent: socket.handshake.headers['user-agent']
     });
+
+    socket.use(completePacket);
 
     // Configuration des handlers pour les différents types d'événements
     configureSocketHandlers(socket);
