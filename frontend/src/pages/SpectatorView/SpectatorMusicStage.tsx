@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import type { Track } from '../../types/game';
+import type { LyricsRound, Track } from '../../types/game';
+import LyricsGap from '../../components/shared/LyricsGap';
 import { cn } from '../../components/ui/cn';
 import SpectatorLyrics, { useRoomLyrics } from './SpectatorLyrics';
 import Vinyl from './Vinyl';
@@ -58,9 +59,11 @@ type SpectatorMusicStageProps = {
   titleRevealed: boolean;
   spinning: boolean;
   waiting: boolean;
+  /** Musique coupée, en mode « Finis les paroles » : la ligne à deviner. */
+  gap: LyricsRound | null;
 };
 
-function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artistRevealed, titleRevealed, spinning, waiting }: SpectatorMusicStageProps) {
+function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artistRevealed, titleRevealed, spinning, waiting, gap }: SpectatorMusicStageProps) {
   const [artworkFailed, setArtworkFailed] = useState(false);
   const { playlistInfo } = track;
   const showArtwork = artistRevealed && titleRevealed && track.artworkUrl && !artworkFailed;
@@ -120,9 +123,15 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artist
 
       {/* Côte à côte tant que rien n'est trouvé : la platine gagne la hauteur */}
       <div className="tw:flex tw:w-full tw:flex-wrap tw:gap-x-[min(2vw,calc(3*var(--u)))] tw:gap-y-[2vh]">
-        <RevealCard kind="artist" value={track.artist} revealed={artistRevealed} split={!revealedAny} compact={Boolean(showLyrics)} />
-        <RevealCard kind="title" value={track.title} revealed={titleRevealed} split={!revealedAny} compact={Boolean(showLyrics)} />
+        <RevealCard kind="artist" value={track.artist} revealed={artistRevealed} split={!revealedAny} compact={Boolean(showLyrics || gap)} />
+        <RevealCard kind="title" value={track.title} revealed={titleRevealed} split={!revealedAny} compact={Boolean(showLyrics || gap)} />
       </div>
+
+      {gap && (
+        <div className="tw:shrink-0 tw:text-center tw:text-[min(5.2vh,calc(7*var(--u)))] tw:font-extrabold tw:leading-[1.2] tw:animate-lyrics-in">
+          <LyricsGap round={gap} />
+        </div>
+      )}
 
       {showLyrics && <SpectatorLyrics {...showLyrics} wordByWord={wordByWord} complete={Boolean(showArtwork)} />}
     </div>

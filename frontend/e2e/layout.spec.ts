@@ -368,3 +368,72 @@ test('admin : un jeton refusé par le serveur ramène à l’accueil', async ({ 
   await page.goto('/admin-room');
   await expect(page).toHaveURL(/5199\/$/);
 });
+
+test.describe('« Finis les paroles »', () => {
+  // Serveur simulé : une vraie manche demanderait un lecteur de musique et les paroles en ligne
+  const options = { roomType: 'Standard', lyricsGame: true, musicProvider: 'youtube' };
+  const gap = { phase: 'cut', before: 'Une ligne plutôt longue chantée juste avant la coupure du morceau', words: 9 };
+  const simulate = (page: Page, round: object) => page.routeWebSocket(/socket\.io/, (ws) => {
+    const send = (event: string, data: unknown) => ws.send('42' + JSON.stringify([event, data]));
+    const room = {
+      roomCode: 'ABCDE', options, paused: false, adminPresent: true, artistFound: false, titleFound: false, currentTrack: { id: 't1' },
+      players: { p1: { pseudo: 'Testeur', score: 0, isAdmin: false, buzzed: false, disconnected: false } },
+    };
+    ws.send('0{"sid":"eio","upgrades":[],"pingInterval":100000,"pingTimeout":100000,"maxPayload":1000000}');
+    ws.onMessage((raw) => {
+      const message = String(raw);
+      if (message === '40') return ws.send('40{"sid":"sio"}');
+      const ack = /^42(\d+)/.exec(message)?.[1];
+      if (message.includes('"join_as_spectator"')) send('spectator_room_data', room);
+      else if (message.includes('"join_room"')) ws.send(`43${ack}` + JSON.stringify([room]));
+      else return;
+      send('lyrics_round', round);
+    });
+  });
+
+  for (const [name, width, height] of PHONES) {
+    test(`joueur, ${name} : les trous tiennent au-dessus du classement`, async ({ page }) => {
+      await simulate(page, gap);
+      await page.setViewportSize({ width, height });
+      await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
+      const words = page.getByRole('img', { name: '9 mots à trouver' });
+      await expect(words).toBeVisible();
+      await expect(page.getByRole('button', { name: /BUZZ/ })).toBeEnabled();
+      const bar = (await page.locator('.ranking-header').boundingBox())!;
+      const box = (await words.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+      await expectNoPageScroll(page);
+    });
+  }
+
+  test('joueur : le buzzer attend la coupure', async ({ page }) => {
+    await simulate(page, { phase: 'playing' });
+    await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
+    await expect(page.getByText('Attends la coupure')).toBeVisible();
+    await expect(page.getByRole('button', { name: /BUZZ/ })).toBeDisabled();
+  });
+
+  for (const [width, height] of [[1024, 768], [1920, 1080]]) {
+    test(`spectateur ${width}×${height} : la ligne à trous est entière`, async ({ page }) => {
+      await simulate(page, gap);
+      await page.setViewportSize({ width, height });
+      await page.goto('/spectator/ABCDE');
+      await expect(page.getByText(gap.before)).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('img', { name: '9 mots à trouver' })).toBeInViewport({ ratio: 1 });
+      await expectNoPageScroll(page);
+    });
+  }
+
+  test('admin : la réponse et ses commandes tiennent sur téléphone', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 690 });
+    await remember(page, { adminToken: token });
+    await simulate(page, { ...gap, answer: 'Neuf mots que seul l’admin peut lire ici même', cutAtMs: 42000, leadMs: 200 });
+    await page.goto('/admin-room?roomCode=ABCDE');
+    await expect(page.getByText('Neuf mots que seul')).toBeInViewport({ ratio: 1 });
+    for (const name of ['Autre passage', 'Révéler', 'Couper plus tôt']) {
+      await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    }
+    await expect(page.getByRole('button', { name: 'Fermer la salle' })).toBeInViewport({ ratio: 1 });
+    expect((await overflow(page)).x).toBe(0);
+  });
+});

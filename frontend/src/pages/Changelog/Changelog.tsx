@@ -13,6 +13,18 @@ function Changelog() {
   // Données du changelog - vous pouvez les externaliser dans un fichier JSON plus tard
   const changelogEntries = [
     {
+      version: "2.10.0",
+      date: "2026-12-30",
+      type: "minor",
+      title: "À vous de chanter",
+      changes: [
+        {
+          type: "feature",
+          text: "Nouveau mode « Finis les paroles » : la musique se coupe, le premier qui buzze chante la suite."
+        }
+      ]
+    },
+    {
       version: "2.9.0",
       date: "2026-12-30",
       type: "minor",

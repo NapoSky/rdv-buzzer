@@ -11,6 +11,10 @@ export interface RoomOptions {
   lyricsEnabled?: boolean;
   /** Absent : la couleur suit le chant mot à mot quand les paroles le permettent. */
   lyricsWordByWord?: boolean;
+  /** « Finis les paroles » : salle Standard où la musique se coupe avant une ligne à deviner. */
+  lyricsGame?: boolean;
+  /** Avance de la coupure ; absent : selon le service de musique. */
+  lyricsCutLeadMs?: number;
 }
 
 export interface Player {

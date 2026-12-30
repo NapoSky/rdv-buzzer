@@ -8,11 +8,25 @@ export interface RoomOptions {
   lyricsEnabled?: boolean;
   /** Absent : la couleur suit le chant mot à mot quand les paroles le permettent. */
   lyricsWordByWord?: boolean;
+  /** « Finis les paroles » : salle Standard où la musique se coupe avant une ligne à deviner. */
+  lyricsGame?: boolean;
+  /** Avance de la coupure ; absent : selon le service de musique. */
+  lyricsCutLeadMs?: number;
   pointsCorrect?: number;
   pointsWrong?: number;
   penaltyDelay?: number;
   correctAnswerDelay?: number;
   saveRoom?: boolean;
+}
+
+/** `before` et `words` arrivent à la coupure ; `answer`, `cutAtMs` et `leadMs` ne vont qu'à l'admin. */
+export interface LyricsRound {
+  phase: 'loading' | 'playing' | 'cut' | 'unavailable';
+  before?: string;
+  words?: number;
+  answer?: string;
+  cutAtMs?: number;
+  leadMs?: number;
 }
 
 export interface Player {

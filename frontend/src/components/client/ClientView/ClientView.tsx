@@ -16,6 +16,8 @@ import {
 } from '@radix-ui/react-icons';
 
 import MusicTrackDisplay from '../MusicTrackDisplay/MusicTrackDisplay';
+import LyricsGap from '../../shared/LyricsGap';
+import { useLyricsRound } from '../../../hooks/useLyricsRound';
 import { roomMusicProviderId, subscribeToTrackChanges } from '../../../services/music/roomMusic';
 import { useNotification } from '../../../contexts/NotificationContext';
 import { useServerTimeContext } from '../../../contexts/ServerTimeContext';
@@ -314,7 +316,10 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
   };
 
   // La pénalité prime sur tout ce qui réactive le buzzer (reprise, jugement d'un autre) ; seul le serveur la lève
-  const buzzerDisabled = isDisabled || penalty !== null;
+  const lyricsRound = useLyricsRound(socket);
+  const lyricsPending = !!roomOptions?.lyricsGame && !!musicTrackInfo && !foundArtist && !foundTitle;
+  const waitingForCut = lyricsPending && lyricsRound?.phase !== 'cut' && lyricsRound?.phase !== 'unavailable';
+  const buzzerDisabled = isDisabled || penalty !== null || waitingForCut;
 
   // Fonction pour buzzer (CORRIGÉE avec support touch optimisé)
 const handleBuzz = (e) => {
@@ -1459,7 +1464,7 @@ const handleBuzz = (e) => {
                   const showPenalty = !trackFullyFound && penaltySecondsLeft > 0;
                   return (
                     <div className={cn(buttonStatusClass, 'tw:bg-[rgba(0,0,0,0.2)]')}>
-                      {trackFullyFound ? 'Piste trouvée !' : 'Buzzer désactivé'}
+                      {trackFullyFound ? 'Piste trouvée !' : waitingForCut ? 'Attends la coupure…' : 'Buzzer désactivé'}
                       {showPenalty && (
                         <span className="tw:block tw:text-[0.85em] tw:tabular-nums tw:opacity-80">
                           {penaltySecondsLeft} s{penalty?.frozen ? ' · en attente' : ''}
@@ -1476,7 +1481,11 @@ const handleBuzz = (e) => {
 
         {/* Zone MusicTrackDisplay, sous le buzzer */}
         <div className={cn(balanceClass, 'tw:shrink-0', !isRankingExpanded && 'tw:grow')}>
-          {roomMusicProviderId(roomOptions) && ( // Afficher seulement si Spotify est activé pour la salle
+          {lyricsPending && lyricsRound?.phase === 'cut' ? (
+            <div className="tw:mx-auto tw:my-4 tw:box-border tw:w-[90%] tw:max-w-[650px] tw:rounded-xl tw:bg-white/80 tw:px-4 tw:py-3 tw:text-center tw:font-semibold tw:leading-[1.25] tw:compact:my-1 tw:dark:bg-[#1b2740] tw:dark:text-ink-dark">
+              <LyricsGap round={lyricsRound} />
+            </div>
+          ) : roomMusicProviderId(roomOptions) && ( // Afficher seulement si Spotify est activé pour la salle
             <MusicTrackDisplay
               isVisible={true} // Ou basé sur une autre logique si nécessaire
               trackInfo={musicTrackInfo} // Passer l'objet trackInfo ou null

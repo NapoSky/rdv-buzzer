@@ -3,6 +3,7 @@ import roomModule = require('../models/Room');
 import logger = require('../utils/logger');
 import spotify = require('./spotifyService');
 import { publishMusicTrack } from './musicTrack';
+import { followPlayback } from './lyricsGameService';
 
 export const youtubeProviderId = 'youtube';
 
@@ -119,7 +120,7 @@ async function changeTrack(socket: Socket, server: Server, data, reply) {
   reply({ success: true });
 }
 
-function reportPlayback(socket: Socket, _server: Server, data, reply) {
+function reportPlayback(socket: Socket, server: Server, data, reply) {
   const room = adminRoom(socket, data?.roomCode);
   if (!room || room.options.musicProvider !== youtubeProviderId) return reply({ error: 'Non autorisé' });
 
@@ -128,6 +129,7 @@ function reportPlayback(socket: Socket, _server: Server, data, reply) {
     return reply({ error: 'Position invalide' });
   }
   room.playback = { trackId: videoId, positionMs, durationMs, playing: playing === true, at: Date.now() };
+  void followPlayback(server, data.roomCode);
   reply({ success: true });
 }
 

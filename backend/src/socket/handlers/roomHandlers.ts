@@ -11,6 +11,7 @@ import { getRoomMusicProvider, musicProviders } from '../../services/musicProvid
 import analyticsService = require('../../services/analyticsService');
 import { lyricsDetail } from '../../services/lyricsService';
 import { verifyToken } from '../../services/authService';
+import { attachLyricsGameHandlers, sendRound } from '../../services/lyricsGameService';
 
 const unauthorized = { error: 'Session administrateur expirée, reconnectez-vous', unauthorized: true };
 
@@ -37,7 +38,10 @@ function attachEvents(socket, io) {
   socket.on('create_room', (options, callback) => handleCreateRoom(socket, options, callback));
   
   // Rejoindre une salle
-  socket.on('join_room', (data, callback) => handleJoinRoom(socket, io, data, callback));
+  socket.on('join_room', (data, callback) => {
+    handleJoinRoom(socket, io, data, callback);
+    sendRound(socket, data?.roomCode);
+  });
   
   // Mise en pause ou reprise de la partie
   socket.on('pause_game', (data) => handlePauseGame(socket, io, data));
@@ -55,6 +59,8 @@ function attachEvents(socket, io) {
   
   // Déconnexion
   socket.on('disconnect', (reason) => handleDisconnect(socket, io, reason));
+
+  attachLyricsGameHandlers(socket, io);
 
   for (const provider of musicProviders.values()) provider.attachSocketHandlers?.(socket, io);
 }
@@ -82,6 +88,11 @@ function handleCreateRoom(socket, { token, ...options }, callback) {
       spotifyEnabled: typeof options?.spotifyEnabled === 'boolean' ? options.spotifyEnabled : defaultRoomOptions.spotifyEnabled,
     };
       
+    if (options?.lyricsGame === true) {
+      validatedOptions.lyricsGame = true;
+      validatedOptions.roomType = 'Standard';
+    }
+
     if (options?.musicProvider !== undefined) {
       validatedOptions.musicProvider = musicProviders.has(options.musicProvider) ? options.musicProvider : null;
       validatedOptions.spotifyEnabled = validatedOptions.musicProvider === 'spotify';

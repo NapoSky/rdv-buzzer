@@ -12,6 +12,8 @@ import { youtubeProviderId } from '../../../services/music/youtube';
 import YouTubePanel from '../YouTubePanel/YouTubePanel';
 import MusicMenu from '../MusicMenu/MusicMenu';
 import MusicControls from '../MusicControls/MusicControls';
+import LyricsRoundBar from '../LyricsRoundBar/LyricsRoundBar';
+import { useLyricsRound } from '../../../hooks/useLyricsRound';
 import { useNotification } from '../../../contexts/NotificationContext';
 import { getSocket, createRoom, joinRoom, on, off, resetBuzzer, togglePause, kickPlayer, closeRoom, judgeResponse, adjustScore, forceShowTitle, forceShowArtist, forceHideTitle, forceHideArtist } from '../../../services/socket/socketService';
 import { ExclamationTriangleIcon, CheckIcon } from '@radix-ui/react-icons'; 
@@ -125,6 +127,9 @@ function AdminRoomView() {
   const [foundArtist, setFoundArtist] = useState(false);
   const [foundTitle, setFoundTitle] = useState(false);
   const [currentTrackInfo, setCurrentTrackInfo] = useState<Track | null>(null);
+  const lyricsRound = useLyricsRound(getSocket());
+  // Coupée avant la ligne à deviner, la musique ne reprend qu'une fois celle-ci trouvée
+  const lyricsCut = !!currentRoomOptions.lyricsGame && lyricsRound?.phase === 'cut' && !foundArtist && !foundTitle;
 
   // Fonction pour créer une nouvelle salle
   const handleCreateRoom = async () => {
@@ -493,6 +498,10 @@ function AdminRoomView() {
     }
   });
 
+  const onLyricsCut = useEffectEvent(() => {
+    if (musicConnected) void runMusicCommand(provider.pause, false);
+  });
+
   const onSpotifyStatus = useEffectEvent((data: { action: string }) => {
     if (!youtubeActive) setMusicPlaying(data.action === 'playing');
   });
@@ -511,6 +520,7 @@ function AdminRoomView() {
     on('player_kicked', onPlayerKicked);
     on('room_options_updated', onRoomOptionsUpdated);
     on('spotify_status', onSpotifyStatus);
+    on('lyrics_cut', onLyricsCut);
     const stopTrackChanges = subscribeToTrackChanges(getSocket(), onMusicTrackChanged);
     on('judge_answer', onJudgeAnswerUpdate);
     on('next_question', onNextQuestion);
@@ -526,6 +536,7 @@ function AdminRoomView() {
       off('player_kicked', onPlayerKicked);
       off('room_options_updated', onRoomOptionsUpdated); 
       off('spotify_status', onSpotifyStatus);
+      off('lyrics_cut', onLyricsCut);
       stopTrackChanges();
       off('judge_answer', onJudgeAnswerUpdate);
       off('next_question', onNextQuestion);
@@ -866,7 +877,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
       }
   
       // Gérer la reprise Spotify côté client si nécessaire
-      if (musicConnected) {
+      if (musicConnected && !(lyricsCut && judgementType === 'incorrect')) {
         try {
           await provider?.play(roomCode);
         } catch (error) {
@@ -906,7 +917,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
       // Pour l'instant, on reset simplement, le serveur ne fera rien si personne n'a buzzé
       resetBuzzer(roomCode); // Demande au serveur de réactiver les buzzers pour tous
 
-      if (musicConnected) {
+      if (musicConnected && !lyricsCut) {
         try {
           await provider?.play(roomCode);
         } catch (error) {
@@ -976,6 +987,19 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
       console.log(`[AdminRoomView] Demande manuelle: Afficher Titre pour room ${roomCode}`);
       forceShowTitle(roomCode);
     }
+  };
+
+  const handleLyricsReveal = () => {
+    handleForceShowTitle();
+    if (musicConnected) void runMusicCommand(provider.play, true);
+  };
+
+  const handleOtherLine = () => {
+    const wasCut = lyricsCut;
+    getSocket().emit('lyrics_other_line', { roomCode }, ({ error }: { error?: string }) => {
+      if (error) notifyError(error);
+      else if (wasCut && musicConnected) void runMusicCommand(provider.play, true);
+    });
   };
 
   const handleForceShowArtist = () => {
@@ -1085,6 +1109,15 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
               </Button>
             </div>
           </div>
+          {currentRoomOptions.lyricsGame && currentTrackInfo && !foundArtist && !foundTitle && (
+            <LyricsRoundBar
+              round={lyricsRound}
+              disabled={!!buzzedPlayer}
+              onReveal={handleLyricsReveal}
+              onOtherLine={handleOtherLine}
+              onLeadChange={leadMs => getSocket().emit('lyrics_cut_lead', { roomCode, leadMs })}
+            />
+          )}
           <div className="tw:min-h-0 tw:flex-auto tw:overflow-y-auto tw:rounded-xl tw:bg-white tw:p-2 tw:[scrollbar-width:thin] tw:max-[993px]:p-1 tw:min-[590px]:max-[683px]:p-0.5 tw:dark:bg-[#121d30] tw:[&::-webkit-scrollbar]:w-1.5 tw:[&::-webkit-scrollbar-thumb]:rounded-full tw:[&::-webkit-scrollbar-thumb]:bg-[rgb(var(--brand-rgb)/0.3)] tw:dark:[&::-webkit-scrollbar-thumb]:bg-brand-neon/50">
             <table className="tw:w-full tw:border-separate tw:border-spacing-0 tw:max-[993px]:text-[0.9rem] tw:max-md:text-[0.85rem] tw:max-[481px]:text-[0.8rem]">
               <thead>
@@ -1172,6 +1205,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
             onPass={handlePassBuzz}
             foundArtist={foundArtist}
             foundTitle={foundTitle}
+            answer={lyricsCut ? lyricsRound?.answer : undefined}
           />
         );
       })()}

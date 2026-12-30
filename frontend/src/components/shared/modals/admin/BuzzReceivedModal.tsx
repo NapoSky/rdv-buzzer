@@ -13,12 +13,22 @@ const found = 'tw:disabled:bg-transparent tw:disabled:text-gray-500/85 tw:disabl
 const focusOnMount = (element: HTMLDivElement | null) => element?.focus();
 
 // Ajouter foundArtist et foundTitle aux props
-const BuzzReceivedModal = ({ show, pseudo, roomType, onJudgeResponse, onPass, foundArtist, foundTitle }) => {
+const BuzzReceivedModal = ({ show, pseudo, roomType, onJudgeResponse, onPass, foundArtist, foundTitle, answer }: {
+  show: boolean;
+  pseudo: string;
+  roomType?: string;
+  onJudgeResponse: (judgment: string) => void;
+  onPass: () => void;
+  foundArtist: boolean;
+  foundTitle: boolean;
+  /** Ligne à deviner, en mode « Finis les paroles ». */
+  answer?: string;
+}) => {
   return (
     <Modal open={show} title="Buzz reçu" dismissible={false}>
       <div ref={focusOnMount} tabIndex={-1} className="tw:outline-none">
         <p className="tw:m-0 tw:mb-2"><b>{pseudo}</b> a buzzé !</p>
-        <p className="tw:mt-0 tw:mb-4"><i>Type de jeu : {roomType}</i></p>
+        <p className="tw:mt-0 tw:mb-4">{answer ? <>Paroles attendues : <b>« {answer} »</b></> : <i>Type de jeu : {roomType}</i>}</p>
       </div>
 
       <div className="tw:flex tw:flex-wrap tw:justify-center tw:gap-2 tw:border-0 tw:border-t tw:border-solid tw:border-line tw:pt-4 tw:dark:border-line-dark">

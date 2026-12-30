@@ -13,6 +13,7 @@ import { cn } from '../../components/ui/cn';
 import BuzzOverlay, { type BuzzVerdict } from './BuzzOverlay';
 import CountdownOverlay from './CountdownOverlay';
 import FadeOut from './FadeOut';
+import { useLyricsRound } from '../../hooks/useLyricsRound';
 
 // Transparences écrites en `rgba` : sans `color-mix` (Safari < 16.2), `bg-black/5` devient opaque.
 // `spectator-view` : crochet de la coque de hauteur (`styles/base.css`)
@@ -56,6 +57,7 @@ function ErrorScreen({ title, message, children }: React.PropsWithChildren<{ tit
 function SpectatorView() {
   const { roomCode } = useParams();
   const socketContext = useContext(SocketContext);
+  const lyricsRound = useLyricsRound(socketContext?.socket);
   const [roomData, setRoomData] = useState(null);
   const [players, setPlayers] = useState<Players>({});
   const [buzzedBy, setBuzzedBy] = useState('');
@@ -567,6 +569,7 @@ useEffect(() => {
     window.dispatchEvent(new Event('toggleSpectatorHeader'));
   };
 
+  const lyricsGap = roomOptions?.lyricsGame && lyricsRound?.phase === 'cut' && !foundArtist && !foundTitle ? lyricsRound : null;
   const hasTrack = Boolean(roomMusicProviderId(roomOptions) && musicTrackInfo);
   // Un masquage est immédiat (jamais de réponse qui fuit), une révélation attend `announced`
   const artistShown = foundArtist && announced.artist;
@@ -651,8 +654,9 @@ useEffect(() => {
               wordByWord={roomOptions?.lyricsWordByWord !== false}
               artistRevealed={artistRevealed}
               titleRevealed={titleRevealed}
-              spinning={gameStatus !== 'paused' && !buzzedBy}
+              spinning={gameStatus !== 'paused' && !buzzedBy && !lyricsGap}
               waiting={trackChangeCountdown !== null}
+              gap={lyricsGap}
             />
           ) : (
             <div className="tw:flex tw:h-full tw:min-h-0 tw:w-full tw:flex-col tw:items-center tw:justify-center tw:gap-4">
