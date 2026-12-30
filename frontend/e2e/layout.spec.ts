@@ -80,6 +80,22 @@ for (const [name, width, height] of PHONES) {
   });
 }
 
+test('joueur sur grand téléphone : le buzzer est centré', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  const roomCode = await createRoom();
+  await remember(page, { roomCode, pseudo: 'Testeur' });
+  await page.goto(`/client?roomCode=${roomCode}&pseudo=Testeur`);
+  const buzzer = page.getByRole('button', { name: /BUZZ/ });
+  await expect(page.getByText('En attente de la prochaine piste')).toBeVisible();
+
+  await expect.poll(async () => {
+    const info = (await page.getByText('Pseudo: Testeur').boundingBox())!;
+    const bar = (await page.locator('.ranking-header').boundingBox())!;
+    const box = (await buzzer.boundingBox())!;
+    return Math.abs(box.y + box.height / 2 - (info.y + info.height + bar.y) / 2);
+  }).toBeLessThan(30);
+});
+
 test.describe('téléphone couché', () => {
   test.use({ viewport: { width: 750, height: 340 }, hasTouch: true, isMobile: true });
 

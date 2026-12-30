@@ -38,7 +38,7 @@ import { cn } from '../../ui/cn';
 
 // `client-view` reste le crochet de la coque (styles/base.css) et de client.css.
 // Le buzzer grandit avec le téléphone ; sur les petits écrans il se resserre pour laisser le morceau visible.
-const viewClass = 'client-view tw:box-border tw:flex tw:w-full tw:flex-col tw:items-center tw:overflow-hidden tw:pb-2.5 tw:max-[769px]:pb-2 tw:[--buzzer:clamp(200px,min(62vw,32dvh),250px)] tw:compact:[--buzzer:160px]';
+const viewClass = 'client-view tw:box-border tw:flex tw:w-full tw:flex-col tw:items-center tw:overflow-hidden tw:pb-2.5 tw:max-[769px]:pb-2 tw:[--buzzer:clamp(200px,min(72vw,calc((100dvh_-_430px)/1.12)),300px)] tw:compact:[--buzzer:160px]';
 
 const centeredScreenClass = 'tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:items-center tw:justify-center tw:p-8 tw:text-center';
 const screenTitleClass = 'tw:mt-0 tw:mb-4 tw:text-2xl tw:leading-tight tw:font-semibold';
@@ -52,8 +52,10 @@ const dialogIconClass = 'tw:inline-block tw:size-6 tw:shrink-0 tw:align-middle';
 
 const tooltipClass = 'tw:z-[1002] tw:max-w-[300px] tw:rounded-md tw:bg-[#333] tw:px-3 tw:py-2 tw:text-[0.85rem] tw:leading-[1.4] tw:text-white tw:shadow-[0_4px_12px_rgba(0,0,0,0.2)] tw:animate-[fade-in_0.2s_ease]';
 
-const ringClass = 'tw:pointer-events-none tw:absolute tw:top-0 tw:left-0 tw:z-[1] tw:size-full tw:-rotate-90';
-const ringTrackClass = 'tw:fill-none tw:[stroke-width:8px]';
+// Les deux blocs qui encadrent le buzzer et se partagent la hauteur libre
+const balanceClass = 'tw:[transition:flex-grow_0.3s_ease-in-out,flex-basis_0.3s_ease-in-out]';
+
+const ringClass = 'tw:pointer-events-none tw:absolute tw:top-0 tw:left-0 tw:z-[1] tw:size-full tw:-rotate-90';const ringTrackClass = 'tw:fill-none tw:[stroke-width:8px]';
 const ringProgressClass = 'tw:fill-none tw:[stroke-width:8px] tw:[stroke-linecap:round] tw:[stroke-dasharray:659.73] tw:[stroke-dashoffset:659.73] tw:animate-[client-countdown-fill_2.95s_linear_forwards]';
 
 // `:hover` sans la variante `hover:` : elle ignorerait le tactile, où le buzzer réagit aussi à l'appui
@@ -1340,7 +1342,17 @@ const handleBuzz = (e) => {
           </div>
         </div>
 
-        <div className="tw:my-2 tw:flex tw:flex-[0.5] tw:items-center tw:justify-center tw:max-[769px]:flex-[0.4] tw:max-[769px]:py-10 tw:max-[481px]:flex-[0.3] tw:max-[481px]:py-0 tw:max-[351px]:my-[5px] tw:max-[351px]:flex-[0.25] tw:compact:my-1 tw:compact:min-h-0 tw:compact:flex-none tw:compact:py-0">
+        {/* Le buzzer est centré : ce bloc fait le pendant de la piste et de la place des notifications.
+            Il cède en premier quand la hauteur manque, et s'efface classement déplié. */}
+        <div
+          aria-hidden="true"
+          className={cn(balanceClass, 'tw:min-h-0 tw:shrink-[1000]',
+            isRankingExpanded && 'tw:basis-0',
+            !isRankingExpanded && 'tw:grow',
+            !isRankingExpanded && (roomMusicProviderId(roomOptions) ? 'tw:basis-44' : 'tw:basis-20'))}
+        />
+
+        <div className="tw:my-2 tw:flex tw:shrink-0 tw:items-center tw:justify-center tw:max-[351px]:my-[5px] tw:compact:my-1">
           <div className="tw:relative tw:flex tw:size-[calc(var(--buzzer)*1.12)] tw:items-center tw:justify-center">
             {/* Reste monté tant que la pénalité court, pour que l'anneau suive le temps réel */}
             {penalty?.isPenalty && penaltySecondsLeft > 0 && (
@@ -1440,9 +1452,9 @@ const handleBuzz = (e) => {
           </div>
         </div>
 
-        {/* Zone MusicTrackDisplay */}
-        {roomMusicProviderId(roomOptions) && ( // Afficher seulement si Spotify est activé pour la salle
-          <div>
+        {/* Zone MusicTrackDisplay, sous le buzzer */}
+        <div className={cn(balanceClass, 'tw:shrink-0', !isRankingExpanded && 'tw:grow')}>
+          {roomMusicProviderId(roomOptions) && ( // Afficher seulement si Spotify est activé pour la salle
             <MusicTrackDisplay
               isVisible={true} // Ou basé sur une autre logique si nécessaire
               trackInfo={musicTrackInfo} // Passer l'objet trackInfo ou null
@@ -1450,8 +1462,11 @@ const handleBuzz = (e) => {
               foundArtist={foundArtist}
               foundTitle={foundTitle}
             />
-          </div>
-        )}
+          )}
+        </div>
+
+        {/* Place des notifications au-dessus du classement ; cédée en premier quand la hauteur manque */}
+        <div aria-hidden="true" className="tw:min-h-0 tw:shrink tw:grow-0 tw:basis-20" />
 
         {/* Footer Zone - Modifié pour être déroulant */}
         {/* Déplié, le classement monte jusque sous le buzzer */}

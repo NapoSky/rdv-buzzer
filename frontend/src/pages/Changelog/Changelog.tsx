@@ -31,6 +31,10 @@ function Changelog() {
           text: "Admin : La liste des joueurs reste visible sur tablette, et « Kick joueur » comme « Modif. score » l’affichent en colonnes."
         },
         {
+          type: "improvement",
+          text: "Client : Le buzzer est plus gros et mieux centré."
+        },
+        {
           type: "fix",
           text: "Client : Les barres du navigateur ne cachent plus le bas de l’écran de jeu."
         },
