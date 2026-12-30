@@ -11,7 +11,8 @@ const focusOnMount = (element: HTMLUListElement | null) => element?.focus();
  */
 const FilteredPlayerList = ({ players, renderItem }: { players: Players; renderItem: (id: string, player: Player) => React.ReactNode }) => {
   return (
-    <ul ref={focusOnMount} tabIndex={-1} className="tw:m-0 tw:list-none tw:rounded-lg tw:border tw:border-solid tw:border-line tw:p-0 tw:outline-none tw:dark:border-line-dark">
+    // Plusieurs colonnes : un maximum de joueurs doit se voir sans défiler
+    <ul ref={focusOnMount} tabIndex={-1} className="tw:m-0 tw:grid tw:list-none tw:grid-cols-1 tw:gap-2 tw:p-0 tw:outline-none tw:sm:grid-cols-2 tw:lg:grid-cols-3">
       {Object.entries(players)
         .filter(([playerId, player]) => !player.isAdmin)
         .map(([playerId, player]) => renderItem(playerId, player))}

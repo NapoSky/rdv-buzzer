@@ -10,6 +10,7 @@ const UpdateScoreModal = ({ show, players, scoreUpdates, onScoreChange, onUpdate
     <Modal
       open={show}
       title="Modifier un score"
+      size="xl"
       dismissible={false}
       footer={<Button variant="secondary" onClick={onClose}>Fermer</Button>}
     >
@@ -25,10 +26,11 @@ const UpdateScoreModal = ({ show, players, scoreUpdates, onScoreChange, onUpdate
           >
             {/* Utiliser flexbox pour aligner l'input et le bouton */}
             <div className="tw:ml-auto tw:flex tw:shrink-0 tw:items-center tw:gap-2">
-              <div className="tw:w-40">
+              <div className="tw:w-24">
                 <Input
                   type="number"
-                  placeholder="Nouveau score"
+                  placeholder="Score"
+                  aria-label={`Nouveau score de ${player.pseudo}`}
                   value={scoreUpdates[playerId] ?? ''} // Utiliser ?? pour gérer null/undefined
                   onChange={(e) => onScoreChange(playerId, e.target.value)}
                 />

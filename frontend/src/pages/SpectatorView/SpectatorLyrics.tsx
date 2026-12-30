@@ -115,7 +115,7 @@ function SpectatorLyrics({ lyrics, playback, receivedAt, complete }: LyricsState
   return (
     <div
       className={cn(
-        'tw:relative tw:h-[25vh] tw:w-full tw:shrink-0 tw:overflow-hidden tw:text-center tw:text-[5.2vh] tw:font-extrabold tw:leading-[1.2] tw:wrap-anywhere tw:[mask-image:linear-gradient(transparent,#000_10%,#000_90%,transparent)] tw:animate-lyrics-in tw:spec-md:text-[min(5.2vh,6.5vw)]',
+        'tw:relative tw:h-[25vh] tw:w-full tw:shrink-0 tw:overflow-hidden tw:text-center tw:text-[min(5.2vh,calc(7*var(--u)))] tw:font-extrabold tw:leading-[1.2] tw:wrap-anywhere tw:[mask-image:linear-gradient(transparent,#000_10%,#000_90%,transparent)] tw:animate-lyrics-in',
         complete ? 'tw:text-white tw:[--lyrics-sung:#fbbf24] tw:[text-shadow:0_3px_12px_rgba(0,0,0,0.6)]' : 'tw:[--lyrics-sung:#d97706]',
       )}
     >

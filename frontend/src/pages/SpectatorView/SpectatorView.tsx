@@ -638,7 +638,7 @@ useEffect(() => {
           panelClass,
           'tw:[grid-column:1] tw:[grid-row:1] tw:flex tw:flex-col tw:items-center tw:justify-center tw:gap-2 tw:p-4 tw:spec-md:min-h-[180px] tw:spec-md:p-3 tw:spec-sm:min-h-[150px] tw:spec-sm:p-2 tw:spec-xs:min-h-[130px] tw:spec-xs:p-[0.4rem]',
           // La taille réelle des jaquettes ne doit pas élargir la colonne ni pousser le classement
-          hasTrack && 'tw:relative tw:isolate tw:overflow-hidden tw:spec-wide:min-w-0',
+          hasTrack && 'tw:relative tw:isolate tw:@container tw:overflow-hidden tw:spec-wide:min-w-0',
         )}>
           {hasTrack ? (
             <SpectatorMusicStage

@@ -13,12 +13,12 @@ const CARDS = {
 
 // `compact` : avec les paroles, les deux cartes se serrent sur une ligne
 function cardSize(split: boolean, compact: boolean, length: number) {
-  if (split) return 'tw:basis-[calc(50%-1vw)] tw:flex-col tw:gap-[0.5vh] tw:min-h-[19vh] tw:tracking-[0.1em] tw:text-[5.5vh] tw:spec-md:text-[min(5.5vh,6.5vw)]';
-  if (compact) return cn('tw:basis-[calc(50%-1vw)] tw:gap-[1.5vw] tw:min-h-[10vh]', length > 48 ? 'tw:text-[3vh] tw:spec-md:text-[min(3vh,4vw)]' : 'tw:text-[4.5vh] tw:spec-md:text-[min(4.5vh,5.5vw)]');
+  if (split) return 'tw:basis-[calc(50%-1vw)] tw:flex-col tw:gap-[0.5vh] tw:min-h-[19vh] tw:tracking-[0.1em] tw:text-[min(5.5vh,calc(6.5*var(--u)))]';
+  if (compact) return cn('tw:basis-[calc(50%-1vw)] tw:gap-[1.5vw] tw:min-h-[10vh]', length > 48 ? 'tw:text-[min(3vh,calc(5*var(--u)))]' : 'tw:text-[min(4.5vh,calc(6*var(--u)))]');
   return cn('tw:basis-full tw:gap-[1.5vw] tw:min-h-[15vh]',
-    length > 48 ? 'tw:text-[4.5vh] tw:spec-md:text-[min(4.5vh,5.5vw)]'
-      : length > 24 ? 'tw:text-[6vh] tw:spec-md:text-[min(6vh,7vw)]'
-        : 'tw:text-[8vh] tw:spec-md:text-[min(8vh,9vw)]');
+    length > 48 ? 'tw:text-[min(4.5vh,calc(6.5*var(--u)))]'
+      : length > 24 ? 'tw:text-[min(6vh,calc(8.5*var(--u)))]'
+        : 'tw:text-[min(8vh,calc(11*var(--u)))]');
 }
 
 // Carte face cachée, façon jeu télé
@@ -29,7 +29,7 @@ function RevealCard({ kind, value = '', revealed, split, compact }: RevealCardPr
   return (
     <div
       className={cn(
-        'tw:relative tw:flex tw:min-w-0 tw:grow tw:shrink tw:items-center tw:justify-center tw:overflow-hidden tw:rounded-[24px] tw:border-[5px] tw:border-solid tw:px-[2vw] tw:py-[1vh] tw:text-center tw:font-black tw:leading-[1.1] tw:text-white tw:shadow-[0_10px_28px_rgba(0,0,0,0.35)] tw:wrap-anywhere tw:[text-shadow:0_4px_14px_rgba(0,0,0,0.4)]',
+        'tw:relative tw:flex tw:min-w-0 tw:grow tw:shrink tw:items-center tw:justify-center tw:overflow-hidden tw:rounded-[24px] tw:border-[5px] tw:border-solid tw:px-[min(2vw,calc(2.5*var(--u)))] tw:py-[1vh] tw:text-center tw:font-black tw:leading-[1.1] tw:text-white tw:shadow-[0_10px_28px_rgba(0,0,0,0.35)] tw:wrap-anywhere tw:[text-shadow:0_4px_14px_rgba(0,0,0,0.4)]',
         cardSize(split, compact, revealed ? value.length : 0),
         revealed
           ? 'tw:border-[#4ade80] tw:bg-[#15913f] tw:animate-card-flip'
@@ -40,7 +40,7 @@ function RevealCard({ kind, value = '', revealed, split, compact }: RevealCardPr
     >
       {revealed ? value : (
         <>
-          <span className={cn('tw:leading-none', split && 'tw:text-[8vh] tw:spec-md:text-[min(8vh,10vw)]')}>{card.icon}</span>
+          <span className={cn('tw:leading-none', split && 'tw:text-[min(8vh,calc(12*var(--u)))]')}>{card.icon}</span>
           <span>{card.label}</span>
         </>
       )}
@@ -69,11 +69,13 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, artistRevealed, ti
 
   const vinylClass = cn('tw:h-full', waiting && 'tw:[animation-play-state:paused]!');
   const coverClass = 'tw:aspect-square tw:h-full tw:min-w-0 tw:rounded-[20px] tw:object-cover tw:shadow-[0_16px_40px_rgba(0,0,0,0.4)]';
-  const vinyl = <Vinyl spinning={spinning} className={cn(vinylClass, 'tw:relative tw:max-h-[48vh] tw:animate-vinyl-drop-late')} />;
+  // Les deux visuels côte à côte doivent aussi tenir dans la largeur ; le duo jaquette + disque est plus large
+  const visualMax = showArtwork ? 'tw:max-h-[min(48vh,calc(36*var(--u)))]' : 'tw:max-h-[min(48vh,calc(44*var(--u)))]';
+  const vinyl = <Vinyl spinning={spinning} className={cn(vinylClass, visualMax, 'tw:relative tw:animate-vinyl-drop-late')} />;
   const revealedAny = artistRevealed || titleRevealed;
 
   return (
-    <div className="tw:flex tw:min-h-0 tw:w-full tw:flex-1 tw:flex-col tw:items-center tw:gap-[2vh] tw:spec-md:flex-none">
+    <div className="stage-units tw:flex tw:min-h-0 tw:w-full tw:flex-1 tw:flex-col tw:items-center tw:gap-[2vh] tw:spec-md:flex-none">
       {/* Tout est trouvé : la jaquette peut colorer la zone sans rien dévoiler */}
       {showArtwork && (
         <img
@@ -84,17 +86,17 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, artistRevealed, ti
       )}
       {playlistInfo?.name && (
         // Le fond est sombre dans les deux thèmes
-        <div className={cn('tw:text-center tw:text-[3.4vh] tw:font-extrabold', showArtwork && 'tw:text-white tw:[text-shadow:0_3px_12px_rgba(0,0,0,0.6)]')}>
+        <div className={cn('tw:text-center tw:text-[min(3.4vh,calc(7*var(--u)))] tw:font-extrabold', showArtwork && 'tw:text-white tw:[text-shadow:0_3px_12px_rgba(0,0,0,0.6)]')}>
           📀 {playlistInfo.name}
           {playlistInfo.total > 0 && ` · ${playlistInfo.position}/${playlistInfo.total}`}
         </div>
       )}
 
-      <div className="tw:flex tw:min-h-0 tw:w-full tw:flex-[1_1_0] tw:items-center tw:justify-center tw:gap-[3vw] tw:spec-md:h-[min(28vh,33vw)] tw:spec-md:flex-none">
+      <div className="tw:flex tw:min-h-0 tw:w-full tw:flex-[1_1_0] tw:items-center tw:justify-center tw:gap-[min(3vw,calc(5*var(--u)))] tw:spec-md:h-[min(28vh,33vw)] tw:spec-md:flex-none">
         {/* Jaquette de la playlist (Spotify) : YouTube n'en fournit pas */}
         {playlistInfo?.artworkUrl && (
           <img
-            className={cn(coverClass, 'tw:max-h-[48vh]')}
+            className={cn(coverClass, visualMax)}
             src={playlistInfo.artworkUrl}
             alt="Jaquette de la playlist"
             onError={(e) => { e.currentTarget.src = '/default-album-art.png'; }}
@@ -102,7 +104,7 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, artistRevealed, ti
         )}
         {showArtwork ? (
           // La jaquette est posée devant, le disque dépasse sur la droite
-          <div className="tw:relative tw:aspect-[1.55] tw:h-full tw:max-h-[48vh]">
+          <div className={cn('tw:relative tw:aspect-[1.55] tw:h-full', visualMax)}>
             {/* La musique continue : le disque sort de la pochette et tourne toujours */}
             <Vinyl spinning={spinning} className={cn(vinylClass, 'tw:absolute tw:top-0 tw:right-0 tw:animate-vinyl-slide')} />
             <img
@@ -116,7 +118,7 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, artistRevealed, ti
       </div>
 
       {/* Côte à côte tant que rien n'est trouvé : la platine gagne la hauteur */}
-      <div className="tw:flex tw:w-full tw:flex-wrap tw:gap-x-[2vw] tw:gap-y-[2vh]">
+      <div className="tw:flex tw:w-full tw:flex-wrap tw:gap-x-[min(2vw,calc(3*var(--u)))] tw:gap-y-[2vh]">
         <RevealCard kind="artist" value={track.artist} revealed={artistRevealed} split={!revealedAny} compact={Boolean(showLyrics)} />
         <RevealCard kind="title" value={track.title} revealed={titleRevealed} split={!revealedAny} compact={Boolean(showLyrics)} />
       </div>

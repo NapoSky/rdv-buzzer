@@ -3,7 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { Cross2Icon } from '@radix-ui/react-icons';
 import { cn } from './cn';
 
-const widths = { sm: 'tw:max-w-sm', md: 'tw:max-w-lg', lg: 'tw:max-w-3xl' };
+const widths = { sm: 'tw:max-w-sm', md: 'tw:max-w-lg', lg: 'tw:max-w-3xl', xl: 'tw:max-w-6xl' };
 
 export type ModalProps = React.PropsWithChildren<{
   open: boolean;

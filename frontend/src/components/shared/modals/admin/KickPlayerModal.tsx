@@ -11,6 +11,7 @@ const KickPlayerModal = ({ show, players, onKick, onClose }) => {
     <Modal
       open={show}
       title="Kicker un joueur"
+      size="xl"
       dismissible={false}
       footer={<Button variant="secondary" onClick={onClose}>Fermer</Button>}
     >
