@@ -9,7 +9,7 @@ import type { RoomOptions } from '../../types/game';
 import { getRoomMusicProvider, musicProviders } from '../../services/musicProviders';
 import analyticsService = require('../../services/analyticsService');
 import { lyricsDetail } from '../../services/lyricsService';
-import { verifyToken } from '../../services/authService';
+import { ownsPseudo, playerToken, verifyToken } from '../../services/authService';
 
 const unauthorized = { error: 'Session administrateur expirée, reconnectez-vous', unauthorized: true };
 
@@ -103,7 +103,7 @@ function handleCreateRoom(socket, { token, ...options }, callback) {
  * Gère la connexion d'un joueur à une salle
  */
 function handleJoinRoom(socket, io, data, callback) {
-  const { roomCode, pseudo, isAdmin, forceOwnership, token } = data; // Assurez-vous que ces variables sont bien extraites
+  const { roomCode, pseudo, isAdmin, forceOwnership, token, playerToken: claim } = data; // Assurez-vous que ces variables sont bien extraites
 
   try {
     // Vérification du pseudo
@@ -137,7 +137,7 @@ function handleJoinRoom(socket, io, data, callback) {
         io.to(roomCode).emit('update_players', room.players);
 
         // --- CORRECTION : Utiliser getClientState ---
-        const clientState = Room.getClientState(roomCode);
+        const clientState = Room.getClientState(roomCode, true);
         if (clientState) {
             //logger.info('JOIN_ROOM_DEBUG', `Préparation de la réponse pour ADMIN RECONNECTÉ ${socket.id} dans ${roomCode}`);
             return callback(clientState); // Envoyer l'état complet unifié
@@ -169,7 +169,7 @@ function handleJoinRoom(socket, io, data, callback) {
         io.to(roomCode).emit('update_players', room.players);
 
         // --- CORRECTION : Utiliser getClientState ---
-        const clientState = Room.getClientState(roomCode);
+        const clientState = Room.getClientState(roomCode, true);
         if (clientState) {
             //logger.info('JOIN_ROOM_DEBUG', `Préparation de la réponse pour NOUVEL ADMIN ${socket.id} dans ${roomCode}`);
             return callback(clientState); // Envoyer l'état complet unifié
@@ -200,8 +200,8 @@ function handleJoinRoom(socket, io, data, callback) {
 
       if (existingPlayer) {
         const [existingPlayerId, playerData] = existingPlayer;
-        // Le pseudo ne prouve rien : reprendre l'entrée de l'admin donnerait son statut
-        if (playerData.isAdmin) return callback({ error: 'Ce pseudo est déjà pris' });
+        // Le pseudo seul ne prouve rien, et reprendre l'entrée de l'admin donnerait son statut
+        if (playerData.isAdmin || !ownsPseudo(roomCode, pseudo, claim)) return callback({ error: 'Ce pseudo est déjà pris' });
         // Supprimer l'ancienne entrée socket
         Room.removePlayer(roomCode, existingPlayerId);
         // Ajouter la nouvelle entrée socket avec les données existantes
@@ -218,7 +218,7 @@ function handleJoinRoom(socket, io, data, callback) {
             //    clientStatePayload: JSON.stringify(clientState) // Logguer le payload complet
             //});
             const penalty = room.players[socket.id]?.penalty;
-            return callback(penalty ? { ...clientState, penalty: { ...penalty } } : clientState); // Envoyer l'état complet
+            return callback({ ...clientState, playerToken: playerToken(roomCode, pseudo), ...(penalty && { penalty: { ...penalty } }) });
         } else {
             // Sécurité : si getClientState échoue, renvoyer une erreur
             //logger.error('JOIN_ROOM_DEBUG', `Erreur: clientState est null pour ${roomCode} lors de la RECONNEXION de ${socket.id}`);
@@ -236,6 +236,7 @@ function handleJoinRoom(socket, io, data, callback) {
     if (room._persistedPlayers && Array.isArray(room._persistedPlayers)) {
       const persistedIndex = room._persistedPlayers.findIndex(p => p.pseudo === pseudo && !p.isAdmin);
       if (persistedIndex !== -1) {
+        if (!ownsPseudo(roomCode, pseudo, claim)) return callback({ error: 'Ce pseudo est déjà pris' });
         const persistedPlayer = room._persistedPlayers[persistedIndex];
         initialScore = persistedPlayer.score || 0;
         // Retirer ce joueur de la liste des joueurs persistés
@@ -273,7 +274,7 @@ function handleJoinRoom(socket, io, data, callback) {
         //logger.info('JOIN_ROOM_DEBUG', `Préparation de la réponse pour client standard ${socket.id} dans ${roomCode}`, {
         //    clientStatePayload: JSON.stringify(clientState) // Logguer le payload complet
         //});
-        callback(clientState); // Envoyer l'état complet
+        callback({ ...clientState, playerToken: playerToken(roomCode, pseudo) });
     } else {
         //logger.error('JOIN_ROOM_DEBUG', `Erreur: clientState est null pour ${roomCode} lors de la réponse à ${socket.id}`);
         callback({ error: 'Erreur interne lors de la récupération de l\'état de la salle' }); // Sécurité

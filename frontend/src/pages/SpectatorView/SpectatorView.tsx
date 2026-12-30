@@ -260,6 +260,8 @@ function SpectatorView() {
       ? data.artistFound && data.titleFound
       : data.artistFound || data.titleFound);
     const track = data.trackInfo;
+    // La réponse n'arrive qu'une fois trouvée ou dévoilée
+    if (track) setMusicTrackInfo(track);
     const answer = right && track ? {
       artist: complete || data.artistFound ? track.artist : undefined,
       title: complete || data.titleFound ? track.title : undefined,

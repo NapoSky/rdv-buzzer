@@ -23,6 +23,13 @@ import logger = require('../utils/logger');
  */
 const syncStats = {};
 
+// Heure d'envoi de la dernière réponse time_sync, par socket
+const awaitingOffset = new Map<string, number>();
+
+// Un clic peut dater d'avant sa réception, mais pas de plus que le retard constaté sur la connexion
+const MIN_LAG_MS = 50;
+const MAX_LAG_MS = 300;
+
 /**
  * Traite une demande de synchronisation temporelle
  * 
@@ -32,6 +39,7 @@ const syncStats = {};
  */
 function handleTimeSync(socketId, clientTimestamp) {
   const serverTimestamp = Date.now();
+  awaitingOffset.set(socketId, serverTimestamp);
   
   // Validation du timestamp client
   if (!clientTimestamp || typeof clientTimestamp !== 'number') {
@@ -45,14 +53,18 @@ function handleTimeSync(socketId, clientTimestamp) {
 }
 
 /**
- * Enregistre une mesure d'offset calculée par le client
- * (Optionnel, pour monitoring côté serveur)
+ * Enregistre une mesure d'offset calculée par le client, qui l'envoie dès la réponse à time_sync.
+ * Le RTT est donc mesuré ici, sans croire celui que le client annonce.
  * 
  * @param {string} socketId - ID du socket
  * @param {number} offset - Offset calculé (ms)
- * @param {number} rtt - Round-trip time (ms)
  */
-function recordOffset(socketId, offset, rtt) {
+function recordOffset(socketId, offset) {
+  const sentAt = awaitingOffset.get(socketId);
+  if (sentAt === undefined) return;
+  awaitingOffset.delete(socketId);
+  const rtt = Date.now() - sentAt;
+
   if (!syncStats[socketId]) {
     syncStats[socketId] = {
       offsets: [],
@@ -85,8 +97,6 @@ function recordOffset(socketId, offset, rtt) {
   const rttVariance = stats.rtts.reduce((sum, r) => sum + Math.pow(r - avgRtt, 2), 0) / stats.rtts.length;
   const jitter = Math.sqrt(rttVariance);
   stats.jitter = jitter;
-  
-  return { medianOffset, averageRtt: avgRtt, jitter };
 }
 
 /**
@@ -95,6 +105,7 @@ function recordOffset(socketId, offset, rtt) {
  * @param {string} socketId - ID du socket
  */
 function cleanupSocket(socketId) {
+  awaitingOffset.delete(socketId);
   if (syncStats[socketId]) {
     delete syncStats[socketId];
   }
@@ -110,8 +121,18 @@ function getStats(socketId) {
   return syncStats[socketId] || null;
 }
 
+/**
+ * Ramène l'heure de clic annoncée dans l'intervalle plausible.
+ * Un joueur qui ralentit exprès sa connexion gagne au plus MAX_LAG_MS.
+ */
+function plausibleClickTime(socketId: string, clientTimestamp: number, receivedAt: number) {
+  const lag = Math.min(MAX_LAG_MS, Math.max(MIN_LAG_MS, ...(syncStats[socketId]?.rtts ?? [])));
+  return Math.min(receivedAt, Math.max(clientTimestamp, receivedAt - lag));
+}
+
 export = {
   handleTimeSync,
+  plausibleClickTime,
   recordOffset,
   cleanupSocket,
   getStats

@@ -233,10 +233,11 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
         onSuccess(`Vous avez rejoint la salle ${roomCode}`);
         // -------------------------------------------------------------------
       }
-    }).catch(() => {
+    }).catch((err) => {
       if (socket.id !== socketId || joiningRoomRef.current !== attempt) return;
-      setRoomError("Erreur de connexion au serveur");
-      onError('Impossible de se connecter au serveur');
+      // Le motif du refus (pseudo pris, salle fermée…) dit au joueur quoi faire
+      setRoomError(err.message);
+      onError(err.message);
     }).finally(() => {
       if (joiningRoomRef.current === attempt) joiningRoomRef.current = null;
     });
