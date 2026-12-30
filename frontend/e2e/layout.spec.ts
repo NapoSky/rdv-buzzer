@@ -374,7 +374,7 @@ test.describe('Modes de jeu', () => {
   const options = { roomType: 'Standard', lyricsGame: true, musicProvider: 'youtube' };
   const gap = { phase: 'cut', before: 'Une ligne plutôt longue chantée juste avant la coupure du morceau', words: 9, remainingMs: 7000, running: false };
   const revealed = { ...gap, phase: 'revealed', answer: 'Neuf mots que tout le monde peut maintenant lire', remainingMs: 15000 };
-  const lines = [{ timeMs: 5000, text: 'Première ligne' }, { timeMs: 10000, text: 'Ligne chantée en ce moment' }, { timeMs: 15000, text: '', masked: 9 }];
+  const lines = [{ timeMs: 5000, text: 'Première ligne' }, { timeMs: 10000, text: 'Ligne en cours' }, { timeMs: 15000, text: '', masked: 9 }];
   const simulate = (page: Page, round: object, event = 'lyrics_round', roomOptions: object = options) => page.routeWebSocket(/socket\.io/, (ws) => {
     const send = (event: string, data: unknown) => ws.send('42' + JSON.stringify([event, data]));
     const room = {
@@ -445,7 +445,7 @@ test.describe('Modes de jeu', () => {
     await simulate(page, { phase: 'playing' });
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/spectator/ABCDE');
-    await expect(page.getByText('Ligne chantée en ce moment')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText('Ligne en cours')).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole('img', { name: '9 mots à trouver' })).toBeInViewport({ ratio: 1 });
     await expectNoPageScroll(page);
   });
@@ -496,7 +496,7 @@ test.describe('Modes de jeu', () => {
       await page.goto('/spectator/ABCDE');
       await expect(page.getByRole('timer', { name: '9 secondes' })).toBeInViewport({ ratio: 1 });
       await expect(page.getByText('1/1 réponse')).toBeInViewport({ ratio: 1 });
-      await expect(page.getByText('Ligne chantée en ce moment')).toBeInViewport({ ratio: 1 });
+      await expect(page.getByText('Ligne en cours')).toBeInViewport({ ratio: 1 });
       await expectNoPageScroll(page);
     });
   }
