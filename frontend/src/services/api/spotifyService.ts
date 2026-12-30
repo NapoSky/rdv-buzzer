@@ -143,6 +143,9 @@ export const resumePlayback = async (roomCode?: string) => {
   return makeSpotifyRequest('/play', 'POST', null, roomCode);
 };
 
+export const mutePlayback = (roomCode: string) => makeSpotifyRequest('/mute', 'POST', null, roomCode);
+export const unmutePlayback = (roomCode: string) => makeSpotifyRequest('/unmute', 'POST', null, roomCode);
+export const seekPlayback = (roomCode: string, positionMs: number) => makeSpotifyRequest('/seek', 'POST', { positionMs }, roomCode);
 export const skipToNext = (roomCode: string) => makeSpotifyRequest('/next', 'POST', null, roomCode);
 export const skipToPrevious = (roomCode: string) => makeSpotifyRequest('/previous', 'POST', null, roomCode);
 

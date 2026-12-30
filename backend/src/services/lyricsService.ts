@@ -8,6 +8,8 @@ export interface LyricLine {
   timeMs?: number;
   text: string;
   words?: { timeMs: number; endMs: number; text: string }[];
+  /** Ligne à deviner : son nombre de mots, à la place du texte. */
+  masked?: number;
 }
 
 export interface Lyrics {
@@ -45,7 +47,7 @@ const cache = new Map<string, Promise<LrclibRecord[]>>();
 // Fin de la pause réclamée par lrclib : elle vaut pour tous les morceaux, pas seulement celui refusé
 let pausedUntil = 0;
 
-const normalize = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+export const normalize = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
   .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 function alike(a: string, b: string) {
@@ -174,7 +176,7 @@ export function selectLyrics(records: LrclibRecord[], durationMs?: number): Lyri
   return { synced: false, lines: lines.filter(line => line.text) };
 }
 
-function currentPlayback({ playback, currentTrack }: RoomState) {
+export function currentPlayback({ playback, currentTrack }: RoomState) {
   if (!playback || playback.trackId !== currentTrack?.id) return null;
   const { positionMs, durationMs, playing, at } = playback;
   return { positionMs: positionMs + (playing ? Date.now() - at : 0), durationMs, playing };
@@ -195,6 +197,14 @@ export async function roomLyrics(roomCode: string) {
 
   const playback = currentPlayback(room);
   return { lyrics: selectLyrics(records, playback?.durationMs), playback };
+}
+
+/** Lignes horodatées du morceau en cours, vides sans synchro fiable. Elles contiennent la réponse. */
+export async function syncedLines(room: RoomState): Promise<LyricLine[]> {
+  const track = room.currentTrack;
+  if (!track?.artist || !track.title) return [];
+  const lyrics = selectLyrics(await candidates(track.artist, cleanTitle(track.title)), currentPlayback(room)?.durationMs);
+  return lyrics?.synced ? lyrics.lines : [];
 }
 
 /** Pour l'admin, qui connaît déjà la réponse : le niveau de détail disponible, jamais le texte. */

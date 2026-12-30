@@ -12,6 +12,7 @@ const api = {
   getMe: jest.fn(async () => ({ body: { id: 'owner' } })),
   skipToNext: jest.fn(async () => {}),
   skipToPrevious: jest.fn(async () => {}),
+  seek: jest.fn(async () => {}),
   getMyCurrentPlaybackState: jest.fn(async () => ({
     body: { is_playing: true, currently_playing_type: 'track', item: { id: 't1', name: 'N', artists: [], album: { images: [] } } },
   })),
@@ -35,6 +36,9 @@ test('skips both ways and reports a missing device', async () => {
   await expect(spotify.skipToPrevious(roomCode)).resolves.toEqual({ success: true });
   expect(api.skipToNext).toHaveBeenCalledTimes(1);
   expect(api.skipToPrevious).toHaveBeenCalledTimes(1);
+
+  await expect(spotify.seekPlayback(roomCode, 42_000)).resolves.toEqual({ success: true });
+  expect(api.seek).toHaveBeenCalledWith(42_000);
 
   api.skipToNext.mockRejectedValueOnce({ statusCode: 404 });
   await expect(spotify.skipToNext(roomCode)).resolves.toMatchObject({ success: false, error: 'NO_ACTIVE_DEVICE' });

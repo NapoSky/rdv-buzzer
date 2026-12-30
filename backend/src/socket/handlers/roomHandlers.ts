@@ -11,6 +11,7 @@ import { getRoomMusicProvider, musicProviders } from '../../services/musicProvid
 import analyticsService = require('../../services/analyticsService');
 import { lyricsDetail } from '../../services/lyricsService';
 import { verifyToken } from '../../services/authService';
+import { attachLyricsGameHandlers, sendRound } from '../../services/lyricsGameService';
 
 const unauthorized = { error: 'Session administrateur expirée, reconnectez-vous', unauthorized: true };
 
@@ -37,12 +38,16 @@ function attachEvents(socket, io) {
   socket.on('create_room', (options, callback) => handleCreateRoom(socket, options, callback));
   
   // Rejoindre une salle
-  socket.on('join_room', (data, callback) => handleJoinRoom(socket, io, data, callback));
+  socket.on('join_room', (data, callback) => {
+    handleJoinRoom(socket, io, data, callback);
+    sendRound(socket, data?.roomCode);
+  });
   
   // Mise en pause ou reprise de la partie
   socket.on('pause_game', (data) => handlePauseGame(socket, io, data));
   
   // Paroles de la vue spectateur
+  socket.on('set_lyrics_auto_next', (data) => handleSetLyricsOption(socket, io, data, 'lyricsAutoNext'));
   socket.on('set_lyrics_enabled', (data) => handleSetLyricsOption(socket, io, data, 'lyricsEnabled'));
   socket.on('set_lyrics_word_by_word', (data) => handleSetLyricsOption(socket, io, data, 'lyricsWordByWord'));
   socket.on('lyrics_detail', (data, callback) => handleLyricsDetail(socket, data, callback));
@@ -55,6 +60,8 @@ function attachEvents(socket, io) {
   
   // Déconnexion
   socket.on('disconnect', (reason) => handleDisconnect(socket, io, reason));
+
+  attachLyricsGameHandlers(socket, io);
 
   for (const provider of musicProviders.values()) provider.attachSocketHandlers?.(socket, io);
 }
@@ -82,6 +89,15 @@ function handleCreateRoom(socket, { token, ...options }, callback) {
       spotifyEnabled: typeof options?.spotifyEnabled === 'boolean' ? options.spotifyEnabled : defaultRoomOptions.spotifyEnabled,
     };
       
+    if (options?.lyricsGame === true) {
+      validatedOptions.lyricsGame = true;
+      if (options.lyricsAutoNext === false) validatedOptions.lyricsAutoNext = false;
+      for (const delay of ['lyricsAnswerDelay', 'lyricsNextDelay'] as const) {
+        if (Number.isInteger(options[delay])) validatedOptions[delay] = Math.min(60, Math.max(3, options[delay]));
+      }
+      validatedOptions.roomType = 'Standard';
+    }
+
     if (options?.musicProvider !== undefined) {
       validatedOptions.musicProvider = musicProviders.has(options.musicProvider) ? options.musicProvider : null;
       validatedOptions.spotifyEnabled = validatedOptions.musicProvider === 'spotify';
@@ -364,7 +380,7 @@ async function handleLyricsDetail(socket, data, callback) {
   }
 }
 
-function handleSetLyricsOption(socket, io, data, option: 'lyricsEnabled' | 'lyricsWordByWord') {
+function handleSetLyricsOption(socket, io, data, option: 'lyricsEnabled' | 'lyricsWordByWord' | 'lyricsAutoNext') {
   const room = Room.get(data?.roomCode);
   if (!room || room.adminId !== socket.id || typeof data.enabled !== 'boolean') return;
 

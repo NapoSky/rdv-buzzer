@@ -16,6 +16,9 @@ import {
 } from '@radix-ui/react-icons';
 
 import MusicTrackDisplay from '../MusicTrackDisplay/MusicTrackDisplay';
+import LyricsGap from '../../shared/LyricsGap';
+import LyricsClock from '../../shared/LyricsClock';
+import { useLyricsRound } from '../../../hooks/useLyricsRound';
 import { roomMusicProviderId, subscribeToTrackChanges } from '../../../services/music/roomMusic';
 import { useNotification } from '../../../contexts/NotificationContext';
 import { useServerTimeContext } from '../../../contexts/ServerTimeContext';
@@ -314,7 +317,17 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
   };
 
   // La pénalité prime sur tout ce qui réactive le buzzer (reprise, jugement d'un autre) ; seul le serveur la lève
-  const buzzerDisabled = isDisabled || penalty !== null;
+  const lyricsRound = useLyricsRound(socket);
+  const lyricsPending = !!roomOptions?.lyricsGame && !!musicTrackInfo && !foundArtist && !foundTitle;
+  const waitingForCut = lyricsPending && lyricsRound?.phase !== 'cut' && lyricsRound?.phase !== 'unavailable';
+  const lyricsShown = !!roomOptions?.lyricsGame && !!musicTrackInfo && (lyricsRound?.phase === 'revealed' || (lyricsPending && lyricsRound?.phase === 'cut'));
+  const buzzerDisabled = isDisabled || penalty !== null || waitingForCut;
+  // Un morceau sans paroles se joue en manche Standard : titre et artiste y sont bien à trouver
+  const lyricsHint = !roomOptions?.lyricsGame || foundArtist || foundTitle || lyricsRound?.phase === 'unavailable' ? undefined
+    : !musicTrackInfo ? 'En attente de la prochaine piste...'
+    : lyricsRound?.phase === 'playing' ? 'Écoute bien, la musique va se couper'
+    : lyricsRound?.phase === 'skip' ? 'Pas de refrain, morceau suivant...'
+    : 'La manche se prépare...';
 
   // Fonction pour buzzer (CORRIGÉE avec support touch optimisé)
 const handleBuzz = (e) => {
@@ -1459,7 +1472,7 @@ const handleBuzz = (e) => {
                   const showPenalty = !trackFullyFound && penaltySecondsLeft > 0;
                   return (
                     <div className={cn(buttonStatusClass, 'tw:bg-[rgba(0,0,0,0.2)]')}>
-                      {trackFullyFound ? 'Piste trouvée !' : 'Buzzer désactivé'}
+                      {trackFullyFound ? 'Piste trouvée !' : waitingForCut ? 'Attends la coupure…' : 'Buzzer désactivé'}
                       {showPenalty && (
                         <span className="tw:block tw:text-[0.85em] tw:tabular-nums tw:opacity-80">
                           {penaltySecondsLeft} s{penalty?.frozen ? ' · en attente' : ''}
@@ -1476,13 +1489,24 @@ const handleBuzz = (e) => {
 
         {/* Zone MusicTrackDisplay, sous le buzzer */}
         <div className={cn(balanceClass, 'tw:shrink-0', !isRankingExpanded && 'tw:grow')}>
-          {roomMusicProviderId(roomOptions) && ( // Afficher seulement si Spotify est activé pour la salle
+          {lyricsShown ? (
+            <div className="tw:mx-auto tw:my-4 tw:box-border tw:flex tw:w-[90%] tw:max-w-[650px] tw:items-center tw:gap-3 tw:rounded-xl tw:bg-white/80 tw:px-3 tw:py-2 tw:font-semibold tw:leading-[1.25] tw:compact:my-1 tw:dark:bg-[#1b2740] tw:dark:text-ink-dark">
+              {lyricsRound?.phase === 'cut' && <LyricsClock round={lyricsRound} className="tw:w-14" />}
+              <div className="tw:min-w-0 tw:flex-1 tw:text-center">
+                <LyricsGap round={lyricsRound!} />
+                {lyricsRound?.phase === 'revealed' && (
+                  <p className="tw:m-0 tw:mt-1 tw:text-[0.8em] tw:font-normal tw:opacity-75">{musicTrackInfo?.artist} · {musicTrackInfo?.title}</p>
+                )}
+              </div>
+            </div>
+          ) : roomMusicProviderId(roomOptions) && ( // Afficher seulement si Spotify est activé pour la salle
             <MusicTrackDisplay
               isVisible={true} // Ou basé sur une autre logique si nécessaire
               trackInfo={musicTrackInfo} // Passer l'objet trackInfo ou null
               roomType={roomOptions?.roomType || "Standard"}
               foundArtist={foundArtist}
               foundTitle={foundTitle}
+              lyricsHint={lyricsHint}
             />
           )}
         </div>

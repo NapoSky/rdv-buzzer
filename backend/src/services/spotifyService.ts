@@ -1,5 +1,6 @@
 import { roomMusicProviderId } from '../types/music';
 import { publishMusicTrack } from './musicTrack';
+import { followPlayback } from './lyricsGameService';
 import type { PlaylistInfo } from '../types/game';
 import SpotifyWebApi = require('spotify-web-api-node');
 import spotifyConfig = require('../config/spotify');
@@ -86,21 +87,21 @@ const resumePlayback = async (roomCode) => {
   }
 };
 
-// Piste suivante / précédente : le polling détecte ensuite la nouvelle piste et la publie
-const skipTrack = async (roomCode, direction: 'skipToNext' | 'skipToPrevious') => {
+// Changement de piste ou de position : le polling détecte ensuite le résultat et le publie
+const sendCommand = async (roomCode, command: (api: SpotifyWebApi) => Promise<unknown>) => {
   const spotifyApi = await initSpotifyApiForRoom(roomCode);
   if (!spotifyApi) {
     return { success: false, error: 'NOT_AUTHENTICATED' };
   }
 
   try {
-    await spotifyApi[direction]();
+    await command(spotifyApi);
     return { success: true };
   } catch (error) {
-    logger.error('SPOTIFY', 'Erreur lors du changement de piste Spotify', error);
+    logger.error('SPOTIFY', 'Commande Spotify en échec', error);
 
     if (error.statusCode === 403) {
-      return { success: false, error: 'FORBIDDEN', message: 'Spotify refuse ce changement de piste.' };
+      return { success: false, error: 'FORBIDDEN', message: 'Spotify refuse cette commande.' };
     } else if (error.statusCode === 404) {
       return { success: false, error: 'NO_ACTIVE_DEVICE', message: 'Aucun appareil actif trouvé.' };
     }
@@ -109,8 +110,31 @@ const skipTrack = async (roomCode, direction: 'skipToNext' | 'skipToPrevious') =
   }
 };
 
-const skipToNext = (roomCode) => skipTrack(roomCode, 'skipToNext');
-const skipToPrevious = (roomCode) => skipTrack(roomCode, 'skipToPrevious');
+const mutedVolumes = new Map<string, { volume: number; timer: ReturnType<typeof setTimeout> }>();
+// La page de l'admin peut disparaître pendant le silence : le volume revient quand même
+const MUTE_LIMIT_MS = 15_000;
+
+const mute = (roomCode) => sendCommand(roomCode, async api => {
+  if (!mutedVolumes.has(roomCode)) {
+    const device = (await api.getMyCurrentPlaybackState()).body?.device as { supports_volume?: boolean; volume_percent?: number };
+    // iPhone, iPad et certaines enceintes ne laissent pas régler leur volume
+    if (!device?.supports_volume) throw new Error('Volume non réglable sur cet appareil');
+    mutedVolumes.set(roomCode, { volume: device.volume_percent, timer: setTimeout(() => void unmute(roomCode), MUTE_LIMIT_MS).unref() });
+  }
+  await api.setVolume(0);
+});
+
+const unmute = async (roomCode) => {
+  const muted = mutedVolumes.get(roomCode);
+  if (!muted) return { success: true };
+  clearTimeout(muted.timer);
+  mutedVolumes.delete(roomCode);
+  return sendCommand(roomCode, api => api.setVolume(muted.volume));
+};
+
+const skipToNext = (roomCode) => sendCommand(roomCode, api => api.skipToNext());
+const skipToPrevious = (roomCode) => sendCommand(roomCode, api => api.skipToPrevious());
+const seekPlayback = (roomCode, positionMs: number) => sendCommand(roomCode, api => api.seek(positionMs));
 
 // Générer l'URL d'authentification
 const getAuthorizationUrl = (roomCode) => {
@@ -624,6 +648,7 @@ async function checkAndNotifyTrackChange(roomCode) {
         } else {
              // logger.info('SPOTIFY_POLL_INFO', `Aucun changement d'ID de piste détecté pour ${roomCode}.`);
         }
+        void followPlayback(io, roomCode);
 
     } catch (error) { // <--- Bloc catch pour toute erreur dans la fonction ---
         // S'assurer que io est défini avant de l'utiliser dans le catch (peu probable mais par sécurité)
@@ -706,6 +731,9 @@ export = {
   pausePlayback,
   resumePlayback,
   skipToNext,
+  seekPlayback,
+  mute,
+  unmute,
   skipToPrevious,
   getAuthorizationUrl,
   storeTokenForRoom,

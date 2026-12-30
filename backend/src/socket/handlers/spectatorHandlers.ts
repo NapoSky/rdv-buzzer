@@ -1,7 +1,8 @@
 import modelsRoomModule = require('../../models/Room');
 const { Room } = modelsRoomModule;
 import logger = require('../../utils/logger');
-import { roomLyrics } from '../../services/lyricsService';
+import { currentPlayback, roomLyrics } from '../../services/lyricsService';
+import { maskedLines, sendRound } from '../../services/lyricsGameService';
 
 /**
  * Gère la connexion d'un spectateur à une salle
@@ -98,11 +99,16 @@ function syncSpectatorsAfterScoreUpdate(io, roomCode, room) {
  * Attache les événements de spectateur au socket
  */
 function attachEvents(socket, io) {
-  socket.on('join_as_spectator', (data) => handleJoinAsSpectator(socket, io, data));
+  socket.on('join_as_spectator', (data) => {
+    handleJoinAsSpectator(socket, io, data);
+    sendRound(socket, data?.roomCode);
+  });
   socket.on('spectator_lyrics', async (data, callback) => {
     if (typeof callback !== 'function') return;
     try {
-      callback(await roomLyrics(data?.roomCode));
+      const room = Room.get(data?.roomCode);
+      const lines = room && !room.trackIsFullyFound && room.options.lyricsEnabled !== false && maskedLines(room);
+      callback(lines ? { lyrics: { synced: true, lines }, playback: currentPlayback(room) } : await roomLyrics(data?.roomCode));
     } catch {
       // Déjà journalisé par le service : la vue reste simplement sans paroles
       callback({ lyrics: null, playback: null });

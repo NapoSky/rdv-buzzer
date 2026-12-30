@@ -11,6 +11,16 @@ export interface RoomOptions {
   lyricsEnabled?: boolean;
   /** Absent : la couleur suit le chant mot à mot quand les paroles le permettent. */
   lyricsWordByWord?: boolean;
+  /** « Finis les paroles » : salle Standard où la musique se coupe avant une ligne à deviner. */
+  lyricsGame?: boolean;
+  /** Avance de la coupure ; absent : selon le service de musique. */
+  lyricsCutLeadMs?: number;
+  /** Absent : après une bonne réponse, le morceau suivant démarre tout seul. */
+  lyricsAutoNext?: boolean;
+  /** Secondes pour buzzer après la coupure ; absent : 10. */
+  lyricsAnswerDelay?: number;
+  /** Secondes entre une bonne réponse et le morceau suivant ; absent : 15. */
+  lyricsNextDelay?: number;
 }
 
 export interface Player {
@@ -39,6 +49,8 @@ export interface Track {
   title?: string;
   artworkUrl?: string;
   playlistInfo?: PlaylistInfo | null;
+  /** « Finis les paroles » : une ligne peut être devinée, titre et artiste ne sont pas à trouver. */
+  hasLyrics?: boolean;
 }
 
 /** Position du lecteur, relevée à l'instant `at`. */

@@ -47,6 +47,8 @@ const checkRoomExists = async (roomCode, error, setRoomCodeFn = null) => {
   }
 };
 
+const LYRICS_GAME = 'lyricsGame';
+
 function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | null) => void }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -76,6 +78,10 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
   const hideRoomCode = scannedRoom && Boolean(roomCode) && roomExists !== false;
   const [roomOptions, setRoomOptions] = useState({
     roomType: 'Titre/Artiste',
+    lyricsGame: false,
+    lyricsAutoNext: true,
+    lyricsAnswerDelay: 10,
+    lyricsNextDelay: 15,
     pointsCorrect: 10,
     pointsWrong: 9,
     penaltyDelay: 5,
@@ -233,6 +239,12 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
           ? (name === 'correctAnswerDelay' ? parseFloat(value) : parseInt(value, 10))
           : value)
     }));
+  };
+
+  // « Finis les paroles » se juge comme une salle Standard : bonne ou mauvaise réponse
+  const handleRoomTypeChange = ({ target: { value } }) => {
+    const lyricsGame = value === LYRICS_GAME;
+    setRoomOptions(prevOptions => ({ ...prevOptions, lyricsGame, roomType: lyricsGame ? 'Standard' : value }));
   };
 
   // Fonction pour finaliser la création (pour l'instant, ferme juste le dialogue)
@@ -455,14 +467,59 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
           <select 
             name="roomType" 
             className={inputClass}
-            value={roomOptions.roomType} 
-            onChange={handleOptionChange}
+            value={roomOptions.lyricsGame ? LYRICS_GAME : roomOptions.roomType} 
+            onChange={handleRoomTypeChange}
             autoFocus
           >
             <option value="Standard">Standard</option>
             <option value="Titre/Artiste">Titre/Artiste</option>
+            <option value={LYRICS_GAME}>Finis les paroles</option>
           </select>
+          {roomOptions.lyricsGame && (
+            <small className="tw:mt-1 tw:block tw:opacity-75">
+              La musique se coupe avant une ligne : le premier qui buzze chante la suite. Spotify ou YouTube est nécessaire.
+            </small>
+          )}
         </Field>
+
+        {roomOptions.lyricsGame && (
+          <>
+            <Field label="Temps pour buzzer après la coupure (secondes) :">
+              <Input
+                type="number"
+                name="lyricsAnswerDelay"
+                min={3}
+                max={60}
+                value={roomOptions.lyricsAnswerDelay}
+                onChange={handleOptionChange}
+              />
+            </Field>
+
+            <label className="tw:mb-3 tw:flex tw:items-center tw:gap-2">
+              <input
+                type="checkbox"
+                name="lyricsAutoNext"
+                className="tw:size-4 tw:shrink-0 tw:accent-brand"
+                checked={roomOptions.lyricsAutoNext}
+                onChange={handleOptionChange}
+              />
+              Morceau suivant automatique quand quelqu'un a trouvé
+            </label>
+
+            {roomOptions.lyricsAutoNext && (
+              <Field label="Délai avant le morceau suivant (secondes) :">
+                <Input
+                  type="number"
+                  name="lyricsNextDelay"
+                  min={3}
+                  max={60}
+                  value={roomOptions.lyricsNextDelay}
+                  onChange={handleOptionChange}
+                />
+              </Field>
+            )}
+          </>
+        )}
 
         <Field label="Points par bonne réponse :">
           <Input 

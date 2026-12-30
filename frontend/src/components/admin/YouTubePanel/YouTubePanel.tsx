@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Cross2Icon } from '@radix-ui/react-icons';
 import Button from '../../ui/Button';
@@ -54,12 +54,16 @@ interface Props {
   onOpen: () => void;
   onClose: () => void;
   onPlayingChange: (playing: boolean) => void;
+  onNext: () => void;
+  /** Une autre vidéo démarre, avant que le serveur ne le sache. */
+  onNewVideo: () => void;
 }
 
 const YouTubePanel = ({
   roomCode, track, open, active, buzzed, foundTitle, foundArtist,
-  onForceShowTitle, onForceShowArtist, onForceHideTitle, onForceHideArtist, onOpen, onClose, onPlayingChange,
+  onForceShowTitle, onForceShowArtist, onForceHideTitle, onForceHideArtist, onOpen, onClose, onPlayingChange, onNext, onNewVideo,
 }: Props) => {
+  const newVideo = useEffectEvent(onNewVideo);
   const [input, setInput] = useState('');
   const [playlistId, setPlaylistId] = useState<string | null>(null);
   const [message, setMessage] = useState('');
@@ -91,6 +95,7 @@ const YouTubePanel = ({
     let disposed = false;
     let instance: YouTubePlayer | null = null;
     let skipped = 0;
+    let lastVideo: string | undefined;
     const host = document.createElement('div');
     container.current!.appendChild(host);
 
@@ -133,6 +138,9 @@ const YouTubePanel = ({
             setActiveYouTubePlayer(instance);
           },
           onStateChange: ({ data }: { data: number }) => {
+            const video = instance!.getPlaylist()?.[instance!.getPlaylistIndex()];
+            if (video && lastVideo && video !== lastVideo) newVideo();
+            lastVideo = video ?? lastVideo;
             onPlayingChange(data === PLAYING || data === BUFFERING);
             reportPosition();
             if (data !== PLAYING) return;
@@ -229,7 +237,7 @@ const YouTubePanel = ({
                 )}
                 <div className={actionRow}>
                   <Button variant="ghost" className={cn(action, 'tw:text-brand!')} onClick={() => player.current?.previousVideo()}>⏮ Précédente</Button>
-                  <Button className={action} onClick={() => player.current?.nextVideo()}>Suivante ⏭</Button>
+                  <Button className={action} onClick={onNext}>Suivante ⏭</Button>
                 </div>
                 <div className={actionRow}>
                   <Button variant="ghost" className={cn(action, 'tw:text-warning-strong!')} onClick={foundTitle ? onForceHideTitle : onForceShowTitle}>

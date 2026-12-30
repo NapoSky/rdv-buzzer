@@ -8,11 +8,44 @@ export interface RoomOptions {
   lyricsEnabled?: boolean;
   /** Absent : la couleur suit le chant mot à mot quand les paroles le permettent. */
   lyricsWordByWord?: boolean;
+  /** « Finis les paroles » : salle Standard où la musique se coupe avant une ligne à deviner. */
+  lyricsGame?: boolean;
+  /** Avance de la coupure ; absent : selon le service de musique. */
+  lyricsCutLeadMs?: number;
+  /** Absent : après une bonne réponse, le morceau suivant démarre tout seul. */
+  lyricsAutoNext?: boolean;
+  /** Secondes pour buzzer après la coupure ; absent : 10. */
+  lyricsAnswerDelay?: number;
+  /** Secondes entre une bonne réponse et le morceau suivant ; absent : 15. */
+  lyricsNextDelay?: number;
   pointsCorrect?: number;
   pointsWrong?: number;
   penaltyDelay?: number;
   correctAnswerDelay?: number;
   saveRoom?: boolean;
+}
+
+/** `before` et `words` arrivent à la coupure, `answer` à la révélation ; l'admin a tout dès le début. */
+export interface LyricsRound {
+  phase: 'loading' | 'skip' | 'choose' | 'playing' | 'cut' | 'revealed' | 'unavailable';
+  before?: string;
+  words?: number;
+  answer?: string;
+  /** Temps restant pour buzzer, puis avant le morceau suivant. */
+  remainingMs?: number;
+  running?: boolean;
+  /** Durée totale du compte à rebours pour buzzer. */
+  totalMs?: number;
+  /** Personne n'a trouvé : un autre passage du morceau suit. */
+  again?: boolean;
+  /** Pour l'admin : le lecteur joue. */
+  playing?: boolean;
+  /** Heure locale de réception. */
+  receivedAt?: number;
+  cutAtMs?: number;
+  leadMs?: number;
+  hasPrevious?: boolean;
+  hasNext?: boolean;
 }
 
 export interface Player {

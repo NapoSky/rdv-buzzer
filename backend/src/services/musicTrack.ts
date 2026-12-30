@@ -13,6 +13,17 @@ export function publishMusicTrack(server: Server, roomCode: string, track: Track
   const { Room } = roomModule;
   if (!Room.resetMusicTrack(roomCode, track)) return;
 
-  emitWithTrack(server, roomCode, event, visible => ({ roomCode, track: visible, newTrack: visible }));
-  server.to(roomCode).emit('update_players', Room.get(roomCode).players);
+  const { adminId, options, players } = Room.get(roomCode);
+  // « Finis les paroles » : les écrans n'apprennent le morceau qu'avec `announceTrack`, une fois les paroles cherchées
+  if (options.lyricsGame && track) {
+    if (adminId) server.to(adminId).emit(event, { roomCode, track, newTrack: track });
+  } else {
+    emitWithTrack(server, roomCode, event, visible => ({ roomCode, track: visible, newTrack: visible }));
+  }
+  server.to(roomCode).emit('update_players', players);
+}
+
+export function announceTrack(server: Server, roomCode: string) {
+  const track = roomModule.Room.getPublicTrack(roomCode);
+  server.to(roomCode).except(roomModule.Room.get(roomCode).adminId ?? []).emit('music_track_changed', { roomCode, track, newTrack: track });
 }

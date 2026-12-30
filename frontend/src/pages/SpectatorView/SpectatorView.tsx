@@ -13,6 +13,7 @@ import { cn } from '../../components/ui/cn';
 import BuzzOverlay, { type BuzzVerdict } from './BuzzOverlay';
 import CountdownOverlay from './CountdownOverlay';
 import FadeOut from './FadeOut';
+import { useLyricsRound } from '../../hooks/useLyricsRound';
 
 // Transparences écrites en `rgba` : sans `color-mix` (Safari < 16.2), `bg-black/5` devient opaque.
 // `spectator-view` : crochet de la coque de hauteur (`styles/base.css`)
@@ -56,6 +57,7 @@ function ErrorScreen({ title, message, children }: React.PropsWithChildren<{ tit
 function SpectatorView() {
   const { roomCode } = useParams();
   const socketContext = useContext(SocketContext);
+  const lyricsRound = useLyricsRound(socketContext?.socket);
   const [roomData, setRoomData] = useState(null);
   const [players, setPlayers] = useState<Players>({});
   const [buzzedBy, setBuzzedBy] = useState('');
@@ -267,6 +269,15 @@ function SpectatorView() {
       title: complete || data.titleFound ? track.title : undefined,
       artworkUrl: complete ? track.artworkUrl : undefined
     } : null;
+
+    // « Finis les paroles » : la réponse est une phrase, montrée sur la scène dès que la musique reprend
+    if (roomOptions?.lyricsGame) {
+      if (data.verdict) {
+        setBuzzedBy('');
+        setVerdict({ ...data.verdict, id: Date.now(), final: false, answer: null });
+      }
+      return;
+    }
 
     if (data.verdict) {
       // Clear le buzz après jugement
@@ -567,13 +578,18 @@ useEffect(() => {
     window.dispatchEvent(new Event('toggleSpectatorHeader'));
   };
 
+  const lyricsPending = Boolean(roomOptions?.lyricsGame) && !foundArtist && !foundTitle;
+  const lyricsGap = roomOptions?.lyricsGame && (lyricsRound?.phase === 'revealed' || (lyricsPending && lyricsRound?.phase === 'cut')) ? lyricsRound : null;
+  const lyricsSinging = lyricsPending && lyricsRound?.phase === 'playing' ? lyricsRound : null;
   const hasTrack = Boolean(roomMusicProviderId(roomOptions) && musicTrackInfo);
   // Un masquage est immédiat (jamais de réponse qui fuit), une révélation attend `announced`
   const artistShown = foundArtist && announced.artist;
   const titleShown = foundTitle && announced.title;
   const isStandard = (roomOptions?.roomType || 'Standard') === 'Standard';
-  const artistRevealed = isStandard ? artistShown || titleShown : artistShown;
-  const titleRevealed = isStandard ? artistShown || titleShown : titleShown;
+  // « Finis les paroles » : le serveur donne titre et artiste d'office quand le morceau a des paroles
+  const given = Boolean(roomOptions?.lyricsGame && lyricsRound?.phase !== 'unavailable' && musicTrackInfo?.artist && musicTrackInfo.title);
+  const artistRevealed = given || (isStandard ? artistShown || titleShown : artistShown);
+  const titleRevealed = given || (isStandard ? artistShown || titleShown : titleShown);
 
   const hiddenCount = totalPlayers - 11;
 
@@ -647,12 +663,15 @@ useEffect(() => {
               key={musicTrackInfo.id || `${musicTrackInfo.artist}-${musicTrackInfo.title}`}
               roomCode={roomCode}
               track={musicTrackInfo}
-              lyricsWanted={roomOptions?.lyricsEnabled !== false && (isStandard ? foundArtist || foundTitle : foundArtist && foundTitle)}
+              oneLine={Boolean(roomOptions?.lyricsGame) && lyricsRound?.phase !== 'unavailable'}
+              lyricsWanted={roomOptions?.lyricsEnabled !== false && (lyricsSinging !== null || (isStandard ? foundArtist || foundTitle : foundArtist && foundTitle))}
               wordByWord={roomOptions?.lyricsWordByWord !== false}
               artistRevealed={artistRevealed}
               titleRevealed={titleRevealed}
-              spinning={gameStatus !== 'paused' && !buzzedBy}
+              spinning={gameStatus !== 'paused' && !buzzedBy && lyricsGap?.phase !== 'cut'}
               waiting={trackChangeCountdown !== null}
+              gap={lyricsGap}
+              singing={lyricsSinging}
             />
           ) : (
             <div className="tw:flex tw:h-full tw:min-h-0 tw:w-full tw:flex-col tw:items-center tw:justify-center tw:gap-4">
