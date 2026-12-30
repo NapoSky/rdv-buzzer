@@ -21,6 +21,7 @@ import { useNotification } from '../../../contexts/NotificationContext';
 import { useServerTimeContext } from '../../../contexts/ServerTimeContext';
 import TimeSyncWarning from '../../common/TimeSyncWarning/TimeSyncWarning';
 import { brand } from '../../../config/brand';
+import { enterFullscreen, exitFullscreen } from '../../../utils/fullscreen';
 import { 
   getSocket, 
   joinRoom, 
@@ -832,6 +833,21 @@ const handleBuzz = (e) => {
     }
     // NE PAS réactiver automatiquement ici - laisser les autres mécanismes le faire
   }, [foundArtist, foundTitle, roomOptions, joined, isDisabled]);
+
+  // Le plein écran est réservé à la salle : il s'arrête en quittant la page ou sur une erreur.
+  useEffect(() => exitFullscreen, []);
+
+  useEffect(() => {
+    if (roomError) exitFullscreen();
+  }, [roomError]);
+
+  // Après un rechargement, aucun bouton « Rejoindre » n'a été touché : le premier appui le remplace.
+  // Une seule fois, pour ne pas contrarier un joueur qui quitte ensuite le plein écran.
+  useEffect(() => {
+    if (!joined || roomError) return;
+    window.addEventListener('pointerup', enterFullscreen, { once: true });
+    return () => window.removeEventListener('pointerup', enterFullscreen);
+  }, [joined, roomError]);
 
   // Effet simple pour le Wake Lock - empêche l'écran de s'éteindre
   useEffect(() => {

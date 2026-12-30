@@ -8,6 +8,7 @@ import './HomePage.css';  // Import du CSS local
 import { useNotification } from '../../contexts/NotificationContext';
 import { storage } from '../../utils/storage';
 import { brand, brandAssets } from '../../config/brand';
+import { enterFullscreen } from '../../utils/fullscreen';
 
 const ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD;
 const OPERATOR_PASSWORD = import.meta.env.VITE_OPERATOR_PASSWORD;
@@ -188,6 +189,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     }
     
     // La salle existe, on peut continuer
+    enterFullscreen();
     storage.setItem('roomCode', roomCode);
     storage.setItem('pseudo', pseudo);
     
@@ -230,6 +232,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     }
     
     // La salle existe, on peut continuer
+    enterFullscreen();
     setActiveRoomCode(savedRoomCode);
     navigate(`/client?roomCode=${encodeURIComponent(savedRoomCode)}&pseudo=${encodeURIComponent(savedPseudo)}`);
   };

@@ -7,7 +7,8 @@
 
  -webkit-backdrop-filter: blur(10px);
  backdrop-filter: blur(10px);
- padding: 1rem 0;
+ /* env() vaut 0 sauf sous une encoche ou un poinçon caméra (plein écran Android, iPhone en paysage) */
+ padding: max(1rem, env(safe-area-inset-top)) env(safe-area-inset-right) 1rem env(safe-area-inset-left);
  transition: all .3s ease;
 }
 
@@ -280,26 +281,8 @@ body.dark-mode .modern-header {
 
 /* RESPONSIVE BREAKPOINTS - Nettoyés et optimisés */
 
-/* Mobile standard (jusqu'à 479px) */
-@media (max-width: 479px) {
- .desktop-nav,
- .desktop-actions {
-  display: none;
- }
-
- .mobile-menu-trigger {
-  display: block;
-
-  margin-left: auto;
- }
-
- .header-container {
-  padding: 0 1rem;
- }
-}
-
-/* Grand smartphone et petites tablettes (480px à 767px) */
-@media (min-width: 480px) and (max-width: 767px) {
+/* En dessous de 1200px la navigation complète (admin avec « Ma salle ») ne tient pas */
+@media (max-width: 1199px) {
  .desktop-nav,
  .desktop-actions {
   display: none;
@@ -316,60 +299,22 @@ body.dark-mode .modern-header {
  }
 }
 
-/* Tablette classique (768px à 1023px) - CONSERVER CE BLOC ET REMPLACER PAR CECI */
-@media (min-width: 768px) and (max-width: 1023px) {
- .mobile-menu-trigger {
-  display: none;
- }
-
+@media (max-width: 479px) {
  .header-container {
-  justify-content: flex-start;
   padding: 0 1rem;
- }
-
- /* Style du toggle theme sur tablette */
- .theme-toggle-wrapper {
-  display: flex;
-  flex-direction: row;
-  background: rgba(var(--primary-rgb), .1);
-
-  align-items: center;
-  border-radius: 8px;
-  gap: .15rem; /* Plus petit écart entre le texte et l'icône */
-  padding: .5rem .75rem;
- }
-
- .theme-label {
-  display: inline-block;
-
-  font-size: .95rem;
-  margin-right: 0; /* Supprime la marge à droite */
-  white-space: nowrap;
- }
-
- /* Pas de flèche sur tablette */
- .theme-label::after {
-  content: ' →';
- }
-
- .theme-toggle {
-  display: flex;
-
-  align-items: center;
-  margin: 0;
-  padding: 0;
- }
-
- .theme-icon {
-  display: inline-block;
-
-  font-size: 1rem;
-  line-height: 1;
  }
 }
 
-/* Desktop (1024px et plus) */
-@media (min-width: 1024px) {
+/* Téléphone couché : le header rend de la hauteur au jeu */
+@media (max-height: 500px) {
+ .modern-header {
+  padding-top: max(.25rem, env(safe-area-inset-top));
+  padding-bottom: .25rem;
+ }
+}
+
+/* Desktop (1200px et plus) */
+@media (min-width: 1200px) {
  .mobile-menu-trigger {
   display: none;
  }

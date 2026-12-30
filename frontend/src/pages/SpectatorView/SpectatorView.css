@@ -51,8 +51,6 @@
   --text-primary: var(--text-light, #333333);
   --text-secondary: #5f6670;
   
-  height: 100vh;
-  max-height: 100vh;
   padding: 20px 1rem 1rem 1rem; /* Réduit de 30px à 20px en haut */
   background: var(--bg-light, #ffffff);
   color: var(--text-light);
@@ -654,7 +652,7 @@
   border: 2px solid var(--border-light);
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
   max-width: 95vw;
-  max-height: 95vh;
+  max-height: 95dvh;
   overflow: hidden;
   animation: modalSlideIn 0.3s ease-out;
 }
@@ -1378,7 +1376,8 @@
 
 /* === ÉCRAN D'ERREUR === */
 .spectator-error-container {
-  min-height: 100vh;
+  flex: 1;
+  min-height: 0;
   @apply flex items-center justify-center;
   padding: 2rem;
 }

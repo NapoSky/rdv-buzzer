@@ -39,9 +39,28 @@ span.theme-text {
     margin-left: 4px;
 }
 
+/* Écrans de jeu : la hauteur visible est partagée entre le header et la vue.
+   Aucune vue ne doit fixer sa propre hauteur en vh. */
+#root:has(> .client-view, > .admin-container, > .spectator-view) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+#root > .client-view,
+#root > .admin-container,
+#root > .spectator-view {
+  flex: 1;
+  min-height: 0;
+}
+
+#root > .modern-header {
+  flex-shrink: 0;
+}
+
 /* Styles de base pour le body */
 body {
-  min-height: 100vh;
+  min-height: 100dvh;
   position: relative;
   background-attachment: fixed;
   transition: all 0.3s ease;

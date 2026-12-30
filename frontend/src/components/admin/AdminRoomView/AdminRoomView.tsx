@@ -616,7 +616,9 @@ function AdminRoomView() {
           videoElement.setAttribute('loop', '');
           videoElement.style.width = '1px';
           videoElement.style.height = '1px';
-          videoElement.style.position = 'absolute';
+          videoElement.style.position = 'fixed';
+          videoElement.style.top = '0';
+          videoElement.style.left = '0';
           videoElement.style.opacity = '0';
           videoElement.style.pointerEvents = 'none';
           document.body.appendChild(videoElement);

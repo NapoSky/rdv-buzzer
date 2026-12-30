@@ -44,9 +44,6 @@
 
 /* Base styles */
 .client-view {
-  height: 91.5vh;
-  max-height: 91.5vh;
-  /* Important: limiter la hauteur au viewport */
   width: 100%;
   overflow: hidden;
   /* Empêcher le scroll de page */
@@ -73,8 +70,8 @@
   padding-bottom: 70px; /* Hauteur du footer + marge */
   gap: 0;
   /* Supprimer les espaces entre les flex items */
-  overflow: hidden;
-  /* Important: désactiver le scroll global */
+  /* La page ne défile pas : ce qui ne tient pas reste atteignable ici */
+  overflow: hidden auto;
 }
 
 
@@ -1137,12 +1134,17 @@ tr.buzzed-player {
   max-width: 500px;
   z-index: 51;
   animation: slideUp 0.3s ease;
-  max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
 }
 
 .dark-mode .dialog-content {
   background-color: var(--bg-dark-secondary);
+}
+
+/* Une fenêtre sans bouton reçoit elle-même le focus : pas de contour natif autour d'elle. */
+.dialog-content:focus {
+  outline: none;
 }
 
 @keyframes slideUp {
@@ -1355,7 +1357,8 @@ tr.buzzed-player {
 .client-error-container,
 .client-connecting-container {
   @apply flex flex-col items-center justify-center;
-  min-height: 100vh;
+  flex: 1;
+  min-height: 0;
   text-align: center;
   padding: 2rem;
 }
@@ -1540,8 +1543,6 @@ tr.buzzed-player {
 @media (max-width: 768px) {
 
   .client-view {
-    height: 93vh;
-    max-height: 93vh;
     padding-bottom: 8px;
   }
 
@@ -1690,7 +1691,6 @@ tr.buzzed-player {
 
   /* Garantir que le conteneur ne dépassera pas le viewport moins 10px */
   .client-container {
-    max-height: 92vh;
     padding: 0.75rem;
   }
 
@@ -2501,7 +2501,7 @@ tr.buzzed-player {
 
 /* Taille du buzzer, au-dessus des réglages par écran : il grandit avec le téléphone */
 .client-view {
-  --buzzer: clamp(200px, min(62vw, 32vh), 250px);
+  --buzzer: clamp(200px, min(62vw, 32dvh), 250px);
 }
 
 .client-view .buzz-button-wrapper {
@@ -2613,7 +2613,7 @@ tr.buzzed-player {
 }
 
 /* Petits écrans : le buzzer et les marges se resserrent pour que le morceau reste au-dessus du classement */
-@media (max-height: 600px) {
+@media (max-height: 660px) {
   .client-view {
     --buzzer: 160px;
   }
@@ -2689,5 +2689,30 @@ tr.buzzed-player {
   /* L'horloge ne reste que tant qu'elle se synchronise */
   .client-view .time-sync-status.synced {
     display: none;
+  }
+}
+
+/* La salle se joue en portrait. Là où le navigateur ne sait pas verrouiller l'orientation
+   (iPhone, Android hors plein écran), le paysage est masqué. */
+@media (orientation: landscape) and (pointer: coarse) {
+  .client-view::after {
+    content: '📱 Remettez votre appareil en mode portrait pour jouer';
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    background: #f5f7fa;
+    color: var(--text-light);
+    font-size: 1.25rem;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .client-view.dark-mode::after {
+    background: #141e30;
+    color: var(--text-dark);
   }
 }

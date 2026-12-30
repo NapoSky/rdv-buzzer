@@ -11,6 +11,38 @@ function Changelog() {
   // Données du changelog - vous pouvez les externaliser dans un fichier JSON plus tard
   const changelogEntries = [
     {
+      version: "2.9.0",
+      date: "2026-12-30",
+      type: "minor",
+      title: "Tout tient à l’écran",
+      changes: [
+        {
+          type: "feature",
+          text: "Client : Sur Android, la salle s’affiche en plein écran."
+        },
+        {
+          type: "improvement",
+          text: "Client : La salle se joue en portrait, le paysage est bloqué."
+        },
+        {
+          type: "fix",
+          text: "Admin : La liste des joueurs reste lisible sur les écrans bas, les tablettes et en écran partagé."
+        },
+        {
+          type: "fix",
+          text: "Admin : Le menu ne déborde plus, il passe derrière le bouton ☰ sur les fenêtres étroites."
+        },
+        {
+          type: "fix",
+          text: "Client : Plus rien n’est coupé par les barres du navigateur."
+        },
+        {
+          type: "fix",
+          text: "Spectateur : La page tient dans la hauteur visible des téléphones et tablettes."
+        }
+      ]
+    },
+    {
       version: "2.8.0",
       date: "2026-12-29",
       type: "minor",
