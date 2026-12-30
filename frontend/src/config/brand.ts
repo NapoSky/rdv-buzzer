@@ -38,6 +38,8 @@ try {
  *   title: string,
  *   instagram: { url: string, handle: string },
  *   wifi: { ssid: string, password: string, encryption: string },
+ *   leaderTitle?: string,
+ *   colors?: { accent: string, accentGradient: string, accentDark: string, highlightDark: string },
  *   promo: { session: string, monthly: string }
  * }}
  */

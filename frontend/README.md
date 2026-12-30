@@ -200,12 +200,29 @@ frontend/
     "password": "monmotdepasse",
     "encryption": "WPA"
   },
+  "leaderTitle": "Numéro 1",
+  "colors": {
+    "accent": "#007bff",
+    "accentGradient": "#40c9ff",
+    "accentDark": "#2563eb",
+    "highlightDark": "#60a5fa"
+  },
   "promo": {
     "session": "🏆 Gagne la session et remporte un lot !",
     "monthly": "🥇 Termine 1er du mois pour un prix spécial !"
   }
 }
 ```
+
+| Champ | Effet |
+|---|---|
+| `leaderTitle` | Nom donné au premier du mois (accueil et classement) |
+| `colors.accent` | Boutons, liens et scores en mode clair |
+| `colors.accentGradient` | Fin du dégradé de l'en-tête de salle en mode clair |
+| `colors.accentDark` | Boutons en mode sombre |
+| `colors.highlightDark` | Scores et textes mis en avant en mode sombre |
+
+Les couleurs sont au format `#rrggbb` et figées au build (`src/styles/brand-colors.css`, généré). `accent` et `accentDark` portent du texte blanc : à choisir assez foncées. L'écran spectateur garde `accent` dans les deux modes.
 
 2. **Créer le dossier d'assets** `brand-assets/monbrand/` avec :
    - `logo.png` ou `logo.svg` — Logo de l'établissement (le format doit correspondre à `logo.format` dans le JSON)

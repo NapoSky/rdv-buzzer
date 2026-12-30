@@ -13,6 +13,13 @@
     "password": "monmotdepasse",
     "encryption": "WPA"
   },
+  "leaderTitle": "Numéro 1",
+  "colors": {
+    "accent": "#007bff",
+    "accentGradient": "#40c9ff",
+    "accentDark": "#2563eb",
+    "highlightDark": "#60a5fa"
+  },
   "promo": {
     "session": "🏆 Gagne la session et remporte un lot !",
     "monthly": "🥇 Termine 1er du mois pour un prix spécial !"

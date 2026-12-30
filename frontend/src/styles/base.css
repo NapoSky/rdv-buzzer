@@ -53,8 +53,8 @@
   b, strong { font-weight: bolder; }
   small { font-size: 0.875em; }
 
-  a { color: #0d6efd; text-decoration: underline; }
-  a:hover { color: #0a58ca; }
+  a { color: var(--brand); text-decoration: underline; }
+  a:hover { color: var(--brand); filter: brightness(0.8); }
   a:not([href]):not([class]) { color: inherit; text-decoration: none; }
 
   pre, code, kbd, samp { font-family: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; font-size: 1em; }
@@ -80,6 +80,25 @@
   [type="search"] { -webkit-appearance: textfield; outline-offset: -2px; }
   ::-webkit-file-upload-button { font: inherit; -webkit-appearance: button; }
   [hidden] { display: none !important; }
+}
+
+/* Surfaces du mode sombre : bleutées, sur le fond bleu nuit */
+:root {
+  --surface-dark: #1e2941;
+  --surface-alt-dark: #2a354f;
+  --line-dark: #404b5e;
+  --toast-dark: rgb(28 39 60 / 0.85);
+}
+
+/* L'écran spectateur reste sur ses gris d'origine */
+body .spectator-view {
+  --surface-dark: #1e1e23;
+  --surface-alt-dark: #2a2a31;
+  --line-dark: #404040;
+}
+
+body:has(.spectator-view) {
+  --toast-dark: rgb(28 28 30 / 0.85);
 }
 
 /* Écrans de jeu : la hauteur visible est partagée entre le header et la vue.

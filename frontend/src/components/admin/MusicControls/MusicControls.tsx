@@ -12,7 +12,7 @@ interface Props {
 }
 
 const control = 'tw:size-11! tw:rounded-full! tw:touch-manipulation tw:hover:translate-y-0 tw:active:scale-90 tw:disabled:opacity-40! tw:disabled:active:scale-100 tw:[&_svg]:size-5';
-const skip = cn(control, 'tw:bg-brand/12!');
+const skip = cn(control, 'tw:bg-[rgb(var(--brand-rgb)/0.12)]!');
 
 const MusicControls = ({ playing, disabled, onPrevious, onToggle, onNext }: Props) => {
   const toggleLabel = playing ? 'Mettre la musique en pause' : 'Lancer la musique';

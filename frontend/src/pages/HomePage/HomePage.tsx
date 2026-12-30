@@ -1,6 +1,7 @@
 // src/components/HomePage.js
 import React, { useState, useContext, useEffect, useEffectEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { currentMonth } from '../../utils/currentMonth';
 import { AdminAuthContext } from '../../contexts/AdminAuthContext';
 import { useNotification } from '../../contexts/NotificationContext';
 import Button from '../../components/ui/Button';
@@ -73,6 +74,15 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
   const [showCreateRoomDialog, setShowCreateRoomDialog] = useState(false);
   const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [scannedRoom, setScannedRoom] = useState(false);
+  const [monthLeader, setMonthLeader] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Simple accroche : si le classement ne répond pas, la ligne n'apparaît pas
+    fetch(`${import.meta.env.VITE_BACKEND_URL}/api/ranking?${new URLSearchParams(currentMonth())}`)
+      .then((response) => response.json())
+      .then((ranking) => setMonthLeader(ranking[0]?.pseudo ?? null))
+      .catch(() => setMonthLeader(null));
+  }, []);
   // Arrivé par QR code, le code est déjà bon : on ne le redemande que si la salle n'existe pas
   const hideRoomCode = scannedRoom && Boolean(roomCode) && roomExists !== false;
   const [roomOptions, setRoomOptions] = useState({
@@ -335,9 +345,9 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
   );
 
   return (
-    <div className="home-view tw:mx-auto tw:flex tw:w-full tw:max-w-[1200px] tw:flex-col tw:gap-[clamp(1.5rem,3vw,2.5rem)] tw:p-[clamp(1.5rem,5vw,3rem)] tw:phone-short:gap-3 tw:phone-short:py-3">
+    <div className="home-view tw:mx-auto tw:flex tw:w-full tw:max-w-[1200px] tw:flex-col tw:gap-[clamp(1.5rem,3vw,2.5rem)] tw:p-[clamp(1.5rem,5vw,3rem)]     tw:phone-short:gap-3 tw:phone-short:py-3 tw:max-[601px]:compact:gap-2!">
       {/* Sur téléphone, le logo ne prend que la hauteur libre : l'en-tête l'affiche déjà */}
-      <img className="tw:-mb-[clamp(0.75rem,2vw,1.5rem)] tw:max-h-21 tw:min-h-0 tw:w-full tw:grow tw:basis-0 tw:object-contain tw:animate-slide-up tw:[animation-delay:0.1s] tw:max-[601px]:compact:hidden tw:min-[601px]:h-[clamp(96px,16vh,180px)] tw:min-[601px]:max-h-none tw:min-[601px]:grow-0 tw:min-[601px]:basis-auto" src={brandAssets.logo} alt={`Logo ${brand.name}`} />
+      <img className="tw:-mb-[clamp(0.75rem,2vw,1.5rem)] tw:max-h-21 tw:min-h-0 tw:w-full tw:grow tw:basis-0 tw:object-contain tw:animate-slide-up tw:[animation-delay:0.1s] tw:min-[601px]:h-[clamp(96px,16vh,180px)] tw:min-[601px]:max-h-none tw:min-[601px]:grow-0 tw:min-[601px]:basis-auto" src={brandAssets.logo} alt={`Logo ${brand.name}`} />
       <h1 className="tw:mt-0 tw:mb-4 tw:text-center tw:text-[1.3rem] tw:font-bold tw:leading-tight tw:tracking-tight tw:animate-slide-up tw:[animation-delay:0.2s] tw:phone-short:mb-0 tw:phone-short:text-[1.15rem] tw:min-[601px]:mb-10 tw:min-[601px]:text-[clamp(2rem,5vw,3.2rem)]">Prêt(e) pour un blindtest ? 😏</h1>
       
       {/* Connecté, le patron trouve « Créer une salle » sans défiler */}
@@ -421,6 +431,12 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
           </div>
         </form>
       </Card>
+
+      {monthLeader && (
+        <Link to="/classement" className={`${linkClass} tw:self-center tw:text-center`}>
+          👑 {brand.leaderTitle || 'Numéro 1'} du mois : <strong>{monthLeader}</strong>
+        </Link>
+      )}
 
       {!isAdminAuthenticated && (showAdminLogin ? adminCard : (
         <button type="button" className="tw:cursor-pointer tw:self-center tw:border-0 tw:bg-transparent tw:px-4 tw:py-2 tw:text-sm tw:text-inherit tw:animate-slide-up tw:[animation-delay:0.4s] tw:phone-short:py-1 tw:hover:underline" onClick={() => setShowAdminLogin(true)}>

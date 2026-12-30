@@ -15,9 +15,12 @@ export type ModalProps = React.PropsWithChildren<{
   // false : ni Échap ni un appui à côté ne ferment la fenêtre
   dismissible?: boolean;
   className?: string;
+  bodyClassName?: string;
+  // La fenêtre prend le focus à l'ouverture : aucun bouton n'est entouré d'office
+  focusDialog?: boolean;
 }>;
 
-export default function Modal({ open, title, description, footer, size = 'md', onClose, dismissible = Boolean(onClose), className, children }: ModalProps) {
+export default function Modal({ open, title, description, footer, size = 'md', onClose, dismissible = Boolean(onClose), className, bodyClassName, focusDialog, children }: ModalProps) {
   const keepOpen = (event: Event) => {
     if (!dismissible) event.preventDefault();
   };
@@ -29,6 +32,11 @@ export default function Modal({ open, title, description, footer, size = 'md', o
         <Dialog.Content
           onEscapeKeyDown={keepOpen}
           onInteractOutside={keepOpen}
+          onOpenAutoFocus={(event) => {
+            if (!focusDialog) return;
+            event.preventDefault();
+            (event.currentTarget as HTMLElement).focus();
+          }}
           {...(!description && { 'aria-describedby': undefined })}
           className={cn('tw:fixed tw:top-1/2 tw:left-1/2 tw:z-[1100] tw:flex tw:max-h-[90dvh] tw:w-[calc(100%-2rem)] tw:-translate-x-1/2 tw:-translate-y-1/2 tw:flex-col tw:overflow-hidden tw:rounded-card tw:bg-white tw:text-ink tw:shadow-2xl tw:outline-none tw:animate-fade-in tw:dark:bg-surface-dark tw:dark:text-ink-dark', widths[size], className)}
         >
@@ -40,7 +48,7 @@ export default function Modal({ open, title, description, footer, size = 'md', o
               </Dialog.Close>
             )}
           </div>
-          <div className="tw:min-h-0 tw:overflow-y-auto tw:px-5 tw:py-4">
+          <div className={cn('tw:min-h-0 tw:overflow-y-auto tw:px-5 tw:py-4', bodyClassName)}>
             {description && <Dialog.Description className="tw:mt-0">{description}</Dialog.Description>}
             {children}
           </div>

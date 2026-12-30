@@ -38,7 +38,7 @@ function Toggle({ label, hint, checked, disabled, onChange }: {
 }) {
   return (
     <DropdownMenu.CheckboxItem
-      className="tw:group tw:flex tw:min-h-12 tw:cursor-pointer tw:select-none tw:items-center tw:justify-between tw:gap-3 tw:border-0 tw:border-t tw:border-solid tw:border-gray-500/30 tw:px-3 tw:py-1.5 tw:leading-[1.2] tw:outline-none tw:data-[highlighted]:bg-brand/15 tw:data-[disabled]:cursor-not-allowed tw:data-[disabled]:opacity-40"
+      className="tw:group tw:flex tw:min-h-12 tw:cursor-pointer tw:select-none tw:items-center tw:justify-between tw:gap-3 tw:border-0 tw:border-t tw:border-solid tw:border-gray-500/30 tw:px-3 tw:py-1.5 tw:leading-[1.2] tw:outline-none tw:data-[highlighted]:bg-[rgb(var(--brand-rgb)/0.15)] tw:data-[disabled]:cursor-not-allowed tw:data-[disabled]:opacity-40"
       checked={checked}
       disabled={disabled}
       onCheckedChange={onChange}
@@ -104,8 +104,8 @@ const MusicMenu = ({ roomCode, trackId, activeId, connected, disabled, buzzed, o
                 <DropdownMenu.Item
                   key={provider.id}
                   className={cn(
-                    'tw:flex tw:w-[104px] tw:cursor-pointer tw:select-none tw:flex-col tw:items-center tw:gap-1 tw:rounded-2xl tw:px-1.5 tw:py-2.5 tw:text-center tw:leading-[1.2] tw:outline-none tw:data-[highlighted]:bg-brand/15 tw:data-[disabled]:cursor-not-allowed tw:data-[disabled]:opacity-40',
-                    isActive && 'tw:shadow-[inset_0_0_0_2px_rgb(0_123_255/0.6)]',
+                    'tw:flex tw:w-[104px] tw:cursor-pointer tw:select-none tw:flex-col tw:items-center tw:gap-1 tw:rounded-2xl tw:px-1.5 tw:py-2.5 tw:text-center tw:leading-[1.2] tw:outline-none tw:data-[highlighted]:bg-[rgb(var(--brand-rgb)/0.15)] tw:data-[disabled]:cursor-not-allowed tw:data-[disabled]:opacity-40',
+                    isActive && 'tw:shadow-[inset_0_0_0_2px_rgb(var(--brand-rgb)/0.6)]',
                   )}
                   disabled={locked}
                   onSelect={() => onSelect(provider.id)}

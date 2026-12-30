@@ -19,7 +19,7 @@ const toastClass = cn(
   'tw:mx-auto! tw:mt-0! tw:mb-4! tw:w-[90%]! tw:max-w-[90%]! tw:p-3! tw:md:mb-0! tw:md:w-auto! tw:md:max-w-[400px]! tw:md:p-4!',
   'tw:rounded-xl! tw:border! tw:border-solid! tw:border-[rgba(0,0,0,0.08)]! tw:bg-[rgba(250,250,250,0.85)]! tw:text-[#1c1c1e]! tw:shadow-[0_8px_32px_rgba(0,0,0,0.1)]! tw:backdrop-blur-[10px]!',
   'tw:font-[Inter,system-ui,sans-serif]! tw:text-[0.9rem]! tw:font-medium! tw:break-words! tw:md:text-[0.95rem]!',
-  'tw:dark:border-[rgba(255,255,255,0.08)]! tw:dark:bg-[rgba(28,28,30,0.85)]! tw:dark:text-white! tw:dark:shadow-[0_8px_32px_rgba(0,0,0,0.4)]!',
+  'tw:dark:border-[rgba(255,255,255,0.08)]! tw:dark:bg-(--toast-dark)! tw:dark:text-white! tw:dark:shadow-[0_8px_32px_rgba(0,0,0,0.4)]!',
 );
 
 const toastIconClass = 'tw:mr-2 tw:flex tw:size-5 tw:items-center tw:justify-center tw:rounded-full tw:text-[0.8rem] tw:font-bold tw:md:mr-3 tw:md:size-6 tw:md:text-[0.9rem]';

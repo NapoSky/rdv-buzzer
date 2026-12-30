@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type WebSocketRoute } from '@playwright/test';
 import { io, type Socket } from 'socket.io-client';
 
 // Chaque écran doit tenir dans la fenêtre : ces cas sont ceux qui ont déjà été coupés.
@@ -78,24 +78,71 @@ for (const [name, width, height] of PHONES) {
       await expectNoPageScroll(page);
     });
 
+    test('fin de salle : boutons visibles, le classement défile', async ({ page }) => {
+      const roomCode = await createRoom(24);
+      const owner = sockets[0];
+      let connection: WebSocketRoute | undefined;
+      await page.routeWebSocket(/socket\.io/, (ws) => {
+        connection = ws;
+        ws.connectToServer();
+      });
+      await remember(page, { roomCode, pseudo: 'Testeur' });
+      await page.goto(`/client?roomCode=${roomCode}&pseudo=Testeur`);
+      await expect(page.getByRole('button', { name: /BUZZ/ })).toBeVisible();
+      await emit(owner, 'close_room', { roomCode });
+
+      const dialog = page.getByRole('dialog');
+      // Aucun bouton entouré à l'ouverture
+      await expect(dialog).toBeFocused();
+      await expect(dialog.getByRole('link', { name: /Instagram/ })).toBeInViewport({ ratio: 1 });
+      await expect(dialog.getByRole('button', { name: /accueil/ })).toBeInViewport({ ratio: 1 });
+      await expect(dialog.getByRole('list', { name: 'Podium' })).toBeInViewport({ ratio: 1 });
+      // Les notifications masqueraient les boutons, y compris celles qui suivraient (ici, coupure réseau)
+      await expect(page.locator('.Toastify__toast')).toHaveCount(0);
+      await connection!.close();
+      await page.waitForTimeout(1000);
+      // Compte immédiat : `toHaveCount` attendrait qu'une notification disparaisse d'elle-même
+      expect(await page.locator('.Toastify__toast').count()).toBe(0);
+
+      const last = dialog.getByRole('row').last();
+      await expect(last).not.toBeInViewport();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport();
+    });
+
     test('accueil : tout tient sans défiler', async ({ page }) => {
+      // Avec le premier du mois, ligne la plus haute possible
+      await page.route('**/api/ranking*', (route) => route.fulfill({ json: [{ pseudo: 'Blah', score: 10 }] }));
       await page.goto('/');
       await page.locator('input[maxlength="5"]').fill(await createRoom(1));
       // Cas le plus haut : salle trouvée, donc les deux boutons
       await expect(page.getByRole('button', { name: /spectateur/ })).toBeVisible();
+      await expect(page.getByRole('link', { name: /du mois/ })).toBeInViewport({ ratio: 1 });
       await expectNoPageScroll(page);
     });
 
     test('classement : la page tient, seule la liste défile', async ({ page }) => {
       const entries = Array.from({ length: 25 }, (_, i) => ({ pseudo: `Joueur ${i + 1}`, score: 250 - i }));
       await page.route('**/api/ranking*', (route) => route.fulfill({ json: entries }));
+      await remember(page, { pseudo: 'Joueur 7' });
+      const request = page.waitForRequest('**/api/ranking*');
       await page.goto('/classement');
+      // Ouvert sur le mois en cours
+      expect(new URL((await request).url()).searchParams.get('month')).toMatch(/^\d{2}$/);
+      await expect(page.getByRole('list', { name: 'Podium' })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByText('Toi : 7e, à 1 point du 6e')).toBeInViewport({ ratio: 1 });
       await expect(page.getByRole('button', { name: '3', exact: true })).toBeInViewport({ ratio: 1 });
-      await expect(page.getByRole('cell', { name: 'Joueur 3', exact: true })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('cell', { name: 'Joueur 4', exact: true })).toBeInViewport({ ratio: 1 });
       await expectNoPageScroll(page);
     });
   });
 }
+
+test('accueil, grand Android avec toutes les barres : le logo reste visible', async ({ page }) => {
+  await page.setViewportSize({ width: 384, height: 620 });
+  await page.goto('/');
+  await expect.poll(async () => (await page.locator('.home-view > img').boundingBox())?.height ?? 0).toBeGreaterThan(40);
+});
 
 test('joueur sur grand téléphone : le buzzer est centré', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });

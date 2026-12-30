@@ -20,51 +20,31 @@ function Changelog() {
       changes: [
         {
           type: "feature",
-          text: "Admin : Un interrupteur « Mot à mot » dans le menu musique arrête la couleur qui suit le chant."
+          text: "Admin : Un interrupteur « Mot à mot » arrête la couleur qui suit le chant."
         },
         {
           type: "feature",
-          text: "Client : Sur Android, la salle s’affiche en plein écran, en portrait."
+          text: "Client : Sur Android, la salle s’affiche en plein écran."
+        },
+        {
+          type: "feature",
+          text: "Client : Le classement montre le mois en cours, avec un podium et ta position."
         },
         {
           type: "improvement",
-          text: "Admin : La liste des joueurs reste visible sur tablette, et « Kick joueur » comme « Modif. score » l’affichent en colonnes."
+          text: "Admin : La liste des joueurs reste visible sur tablette."
         },
         {
           type: "improvement",
-          text: "Admin : « Créer une salle » est en haut de l’accueil une fois connecté."
+          text: "Client : Sur téléphone, l’accueil, la salle et le classement s’affichent sans faire défiler la page."
         },
         {
           type: "improvement",
-          text: "Client : Le buzzer est plus gros et mieux centré."
+          text: "Client : Le buzzer est plus gros."
         },
         {
           type: "improvement",
-          text: "Client : Sur téléphone, toute la page d’accueil s’affiche sans avoir à faire défiler."
-        },
-        {
-          type: "improvement",
-          text: "Client : Sur téléphone, le classement général tient à l’écran ; seule la liste des joueurs défile."
-        },
-        {
-          type: "improvement",
-          text: "Client : Avec le QR code, seul le pseudo est demandé."
-        },
-        {
-          type: "improvement",
-          text: "Client : Le bouton « Revenir dans la salle » disparaît, « Rejoindre » fait la même chose."
-        },
-        {
-          type: "fix",
-          text: "Client : La touche « Entrée » du clavier permet de rejoindre la salle."
-        },
-        {
-          type: "fix",
-          text: "Client : Quand le serveur ne répond pas, l’accueil affiche « Serveur injoignable » au lieu de « Cette salle n’existe pas »."
-        },
-        {
-          type: "fix",
-          text: "Client : Les barres du navigateur ne cachent plus le bas de l’écran de jeu."
+          text: "Client : Le mode sombre passe au bleu nuit."
         },
         {
           type: "fix",
@@ -638,8 +618,8 @@ function Changelog() {
     <div className="tw:mx-auto tw:max-w-[1000px] tw:px-4 tw:py-6 tw:min-[769px]:px-6 tw:min-[769px]:py-8">
       <div className="tw:mb-12 tw:text-center">
         {/* En sombre le titre est uni, pas en dégradé */}
-        <h1 className="tw:mt-0 tw:mb-4 tw:flex tw:flex-col tw:items-center tw:justify-center tw:gap-2 tw:bg-linear-to-br tw:from-brand tw:to-[#6610f2] tw:bg-clip-text tw:text-[2rem] tw:font-bold tw:text-transparent tw:min-[481px]:flex-row tw:min-[481px]:gap-3 tw:min-[769px]:text-[2.5rem] tw:dark:bg-none tw:dark:text-ink-dark">
-          <Component1Icon className="tw:size-8 tw:text-brand! tw:min-[769px]:size-10 tw:dark:text-[#40c9ff]!" />
+        <h1 className="tw:mt-0 tw:mb-4 tw:flex tw:flex-col tw:items-center tw:justify-center tw:gap-2 tw:bg-linear-to-br tw:from-brand tw:to-brand-strong tw:bg-clip-text tw:text-[2rem] tw:font-bold tw:text-transparent tw:min-[481px]:flex-row tw:min-[481px]:gap-3 tw:min-[769px]:text-[2.5rem] tw:dark:bg-none tw:dark:text-ink-dark">
+          <Component1Icon className="tw:size-8 tw:text-brand! tw:min-[769px]:size-10 tw:dark:text-brand-neon!" />
           Nouveautés
         </h1>
         <p className="tw:mx-auto tw:my-0 tw:max-w-[600px] tw:text-[1.1rem] tw:leading-relaxed tw:text-ink-soft tw:min-[769px]:text-[1.2rem] tw:dark:text-ink-soft-dark!">
@@ -649,7 +629,7 @@ function Changelog() {
 
       <div className="tw:flex tw:flex-col tw:gap-10">
         {changelogEntries.map((entry, index) => (
-          <Card key={index} className="tw:border tw:border-solid tw:border-black/10 tw:p-4 tw:transition tw:duration-300 tw:hover:-translate-y-0.5 tw:min-[481px]:p-6 tw:min-[769px]:p-8 tw:dark:border-white/10">
+          <Card key={index} className="tw:border tw:border-solid tw:border-black/10 tw:p-4 tw:transition tw:duration-300 tw:hover:-translate-y-0.5 tw:min-[481px]:p-6 tw:min-[769px]:p-8 tw:dark:border-transparent">
             <div className="tw:mb-6">
               <div className="tw:mb-3 tw:flex tw:flex-col tw:items-start tw:gap-2 tw:min-[769px]:flex-row tw:min-[769px]:items-center tw:min-[769px]:gap-4">
                 <span className={`tw:inline-flex tw:items-center tw:rounded-full tw:bg-linear-to-br tw:px-4 tw:py-1.5 tw:text-sm tw:font-semibold tw:tracking-wide ${getVersionTypeClass(entry.type)}`}>
