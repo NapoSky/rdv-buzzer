@@ -93,6 +93,25 @@ test('skips timestamps copied from a longer version under the right duration', (
   expect(selectLyrics([copied], 200000)).toMatchObject({ synced: false });
 });
 
+// La pause est globale au service : ce test avance l'horloge au-delà avant de rendre la main
+test.each([429, 503])('leaves lrclib alone for as long as a %i asks, whatever the track', async status => {
+  jest.useFakeTimers({ now: Date.now() + status * 1000000 });
+  jest.spyOn(Math, 'random').mockReturnValue(0);
+  const fetch = playing(`Refusée ${status}`, []);
+  fetch.mockImplementation(async () => new Response('', { status, headers: { 'Retry-After': '120' } }));
+  await expect(lyricsDetail(roomCode)).rejects.toThrow(String(status));
+
+  Room.resetMusicTrack(roomCode, { id: 'next', artist: 'Les Testeurs', title: `Suivante ${status}` });
+  fetch.mockImplementation(async () => Response.json([record(200, { trackName: `Suivante ${status}` })]));
+  await jest.advanceTimersByTimeAsync(119000);
+  await expect(lyricsDetail(roomCode)).rejects.toThrow('pause');
+  expect(fetch).toHaveBeenCalledTimes(1);
+
+  await jest.advanceTimersByTimeAsync(1000);
+  await expect(lyricsDetail(roomCode)).resolves.toBe('lines');
+  jest.useRealTimers();
+});
+
 test.each([
   ['Ma Chanson - Remastered 2011', 'Ma Chanson'],
   ['Ma Chanson (feat. Quelqu\'un)', 'Ma Chanson'],

@@ -42,6 +42,8 @@ const CACHE_SIZE = 50;
 const RETRY_DELAY_MS = 30000;
 
 const cache = new Map<string, Promise<LrclibRecord[]>>();
+// Fin de la pause réclamée par lrclib : elle vaut pour tous les morceaux, pas seulement celui refusé
+let pausedUntil = 0;
 
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
   .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -59,10 +61,16 @@ export function cleanTitle(title: string) {
 }
 
 async function search(params: Record<string, string>) {
+  if (Date.now() < pausedUntil) throw new Error('lrclib a demandé une pause');
   const response = await fetch(`https://lrclib.net/api/search?${new URLSearchParams(params)}`, {
     headers: { 'User-Agent': 'rdv-buzzer (https://github.com/NapoSky/rdv-buzzer)' },
     signal: AbortSignal.timeout(8000),
   });
+  if (response.status === 429 || response.status === 503) {
+    const delay = Number(response.headers.get('retry-after')) * 1000 || RETRY_DELAY_MS;
+    // lrclib demande un peu d'aléa pour que les clients bridés ne reviennent pas tous ensemble
+    pausedUntil = Math.max(pausedUntil, Date.now() + delay * (1 + Math.random() * 0.3));
+  }
   if (!response.ok) throw new Error(`lrclib a répondu ${response.status}`);
   return await response.json() as LrclibRecord[];
 }
@@ -88,7 +96,8 @@ function candidates(artist: string, title: string) {
     if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value);
     result.catch(error => {
       logger.warn('LYRICS', 'Paroles indisponibles', { artist, title, error: String(error) });
-      setTimeout(() => cache.delete(key), RETRY_DELAY_MS).unref();
+      const pause = pausedUntil - Date.now();
+      setTimeout(() => cache.delete(key), pause > 0 ? pause : RETRY_DELAY_MS).unref();
     });
   }
   return result;
