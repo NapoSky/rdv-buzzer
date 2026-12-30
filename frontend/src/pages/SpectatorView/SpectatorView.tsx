@@ -653,7 +653,7 @@ useEffect(() => {
             />
           ) : (
             <div className="tw:flex tw:h-full tw:min-h-0 tw:w-full tw:flex-col tw:items-center tw:justify-center tw:gap-4">
-              <img className="tw:min-h-0 tw:max-h-[52vh] tw:w-[min(100%,520px)] tw:flex-[0_1_auto] tw:object-contain tw:animate-idle-float tw:spec-md:max-h-[25vh] tw:spec-md:shrink-0" src={brandAssets.logo} alt={`Logo ${brand.name}`} />
+              <img className="tw:min-h-0 tw:max-h-[52vh] tw:w-[min(100%,520px)] tw:flex-[0_1_auto] tw:object-contain tw:animate-idle-float tw:spec-md:max-h-[12vh] tw:spec-md:shrink-0 tw:spec-md:compact:hidden" src={brandAssets.logo} alt={`Logo ${brand.name}`} />
               <div className="tw:w-3/5 tw:max-w-[400px] tw:rounded-[20px] tw:border-2 tw:border-dashed tw:border-[rgba(255,255,255,0.3)] tw:bg-[rgba(255,255,255,0.1)] tw:p-6 tw:text-center tw:dark:border-transparent tw:dark:bg-transparent tw:spec-md:w-4/5 tw:spec-md:max-w-[300px] tw:spec-md:p-5 tw:spec-sm:w-[90%] tw:spec-sm:max-w-[280px] tw:spec-sm:p-4 tw:spec-xs:w-[95%] tw:spec-xs:p-[0.8rem]">
                 <h2 className="tw:mt-0 tw:mb-[0.8rem] tw:text-[1.4rem] tw:text-ink tw:dark:text-ink-dark tw:spec-md:text-[1.2rem] tw:spec-sm:mb-[0.6rem] tw:spec-sm:text-[1.1rem] tw:spec-xs:mb-2 tw:spec-xs:text-[1rem]">🎵 Blindtest en cours</h2>
                 <p className="tw:mt-0 tw:text-[0.9rem] tw:leading-[1.4] tw:opacity-80 tw:spec-md:text-[0.85rem] tw:spec-sm:text-[0.8rem] tw:spec-xs:text-[0.75rem]">
