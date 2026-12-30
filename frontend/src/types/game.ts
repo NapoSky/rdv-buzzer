@@ -12,8 +12,12 @@ export interface RoomOptions {
   lyricsGame?: boolean;
   /** Avance de la coupure ; absent : selon le service de musique. */
   lyricsCutLeadMs?: number;
-  /** Absent : le morceau suivant démarre tout seul après la révélation. */
+  /** Absent : après une bonne réponse, le morceau suivant démarre tout seul. */
   lyricsAutoNext?: boolean;
+  /** Secondes pour buzzer après la coupure ; absent : 10. */
+  lyricsAnswerDelay?: number;
+  /** Secondes entre une bonne réponse et le morceau suivant ; absent : 15. */
+  lyricsNextDelay?: number;
   pointsCorrect?: number;
   pointsWrong?: number;
   penaltyDelay?: number;
@@ -23,13 +27,19 @@ export interface RoomOptions {
 
 /** `before` et `words` arrivent à la coupure, `answer` à la révélation ; l'admin a tout dès le début. */
 export interface LyricsRound {
-  phase: 'loading' | 'choose' | 'playing' | 'cut' | 'revealed' | 'unavailable';
+  phase: 'loading' | 'skip' | 'choose' | 'playing' | 'cut' | 'revealed' | 'unavailable';
   before?: string;
   words?: number;
   answer?: string;
   /** Temps restant pour buzzer, puis avant le morceau suivant. */
   remainingMs?: number;
   running?: boolean;
+  /** Durée totale du compte à rebours pour buzzer. */
+  totalMs?: number;
+  /** Personne n'a trouvé : un autre passage du morceau suit. */
+  again?: boolean;
+  /** Pour l'admin : le lecteur joue. */
+  playing?: boolean;
   /** Heure locale de réception. */
   receivedAt?: number;
   cutAtMs?: number;

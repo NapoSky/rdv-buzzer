@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { cn } from '../ui/cn';
 import type { LyricsRound } from '../../types/game';
 
-const ANSWER_MS = 10_000;
 const URGENT_S = 3;
 
 /** Secondes restantes, figées pendant un buzz ou une pause. */
@@ -38,7 +37,7 @@ const LyricsClock = ({ round, className }: { round: LyricsRound; className?: str
           r="44"
           pathLength="100"
           strokeDasharray="100"
-          strokeDashoffset={100 - Math.min(100, seconds * 1000 / ANSWER_MS * 100)}
+          strokeDashoffset={100 - Math.min(100, seconds * 1000 / (round.totalMs ?? 10_000) * 100)}
         />
       </svg>
       {/* La clé relance l'animation à chaque seconde */}

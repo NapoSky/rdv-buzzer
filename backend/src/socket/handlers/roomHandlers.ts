@@ -92,6 +92,9 @@ function handleCreateRoom(socket, { token, ...options }, callback) {
     if (options?.lyricsGame === true) {
       validatedOptions.lyricsGame = true;
       if (options.lyricsAutoNext === false) validatedOptions.lyricsAutoNext = false;
+      for (const delay of ['lyricsAnswerDelay', 'lyricsNextDelay'] as const) {
+        if (Number.isInteger(options[delay])) validatedOptions[delay] = Math.min(60, Math.max(3, options[delay]));
+      }
       validatedOptions.roomType = 'Standard';
     }
 

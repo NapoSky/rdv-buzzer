@@ -31,18 +31,24 @@ const LyricsRoundBar = ({ round, disabled, autoNext, onAutoNextChange, onReveal,
     <div className="tw:mb-2 tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:rounded-xl tw:bg-brand/10 tw:px-3 tw:py-2 tw:text-[0.9rem]" role="status">
       {phase === 'revealed' && (
         <>
-          <span>{left ? `🎤 Morceau suivant dans ${left}` : '🎤 Réponse dévoilée'}</span>
+          <span>{left ? `🎤 Morceau suivant dans ${left}` : `🎤 Réponse dévoilée${round?.again ? ' · un autre trou arrive' : ''}`}</span>
           <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
             <label className="tw:flex tw:items-center tw:gap-1.5">
               <input type="checkbox" className="tw:size-4 tw:accent-brand" checked={autoNext} onChange={e => onAutoNextChange(e.target.checked)} />
-              Enchaîner seul
+              Enchaîner si trouvé
             </label>
             {left && <Button size="sm" variant="secondary" onClick={onStay}>Rester</Button>}
             <Button size="sm" onClick={onNext}>Suivant</Button>
           </div>
         </>
       )}
-      {!ready && phase !== 'revealed' && (
+      {phase === 'skip' && (
+        <>
+          <span>🎤 Pas de refrain trouvé : morceau suivant…</span>
+          <Button size="sm" onClick={onNext}>Suivant</Button>
+        </>
+      )}
+      {!ready && phase !== 'revealed' && phase !== 'skip' && (
         <span>{phase === 'loading'
           ? '🎤 Recherche des paroles…'
           : '🎤 Pas de paroles synchronisées : morceau joué en manche Standard'}

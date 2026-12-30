@@ -12,11 +12,34 @@ const artistClass = 'tw:m-0 tw:max-w-full tw:truncate tw:text-[1rem] tw:font-sem
 const titleClass = 'tw:m-0 tw:max-w-full tw:truncate tw:text-[0.85rem] tw:opacity-75 tw:max-[769px]:text-[0.8rem] tw:max-[481px]:text-[0.75rem] tw:max-[321px]:text-[0.7rem] tw:dark:opacity-70';
 const playlistBadgeClass = 'tw:absolute tw:top-[0.5px] tw:right-[0.5px] tw:z-10 tw:rounded-xl tw:border tw:border-solid tw:border-transparent tw:bg-[#1e7e34] tw:px-2 tw:py-1 tw:text-[0.75rem] tw:font-semibold tw:whitespace-nowrap tw:text-white tw:shadow-[0_2px_4px_rgba(40,167,69,0.15)] tw:max-[769px]:-top-px tw:max-[769px]:-right-px tw:max-[769px]:px-1.5 tw:max-[769px]:py-[3px] tw:max-[769px]:text-[0.7rem] tw:max-[481px]:-top-[0.5px] tw:max-[481px]:-right-[0.5px] tw:max-[481px]:rounded-[10px] tw:max-[481px]:px-[5px] tw:max-[481px]:py-0.5 tw:max-[481px]:text-[0.65rem] tw:max-[321px]:-top-1 tw:max-[321px]:-right-1 tw:max-[321px]:px-1 tw:max-[321px]:text-[0.6rem] tw:dark:bg-[#232e46] tw:dark:text-[#8b8b94] tw:dark:shadow-none';
 
-const MusicTrackDisplay = ({ trackInfo, roomType = 'Standard', foundArtist = false, foundTitle = false, isVisible = true }) => {
+const MusicTrackDisplay = ({ trackInfo, roomType = 'Standard', foundArtist = false, foundTitle = false, isVisible = true, lyricsHint = undefined as string | undefined }) => {
 
   // Si le composant ne doit pas être visible, ne rien rendre
   if (!isVisible) {
     return null;
+  }
+
+  const hasPlaylistInfo = trackInfo?.playlistInfo && trackInfo.playlistInfo.total > 0;
+  const playlistBadge = hasPlaylistInfo && (
+    <div className={playlistBadgeClass}>
+      🎵 {trackInfo.playlistInfo.position}/{trackInfo.playlistInfo.total}
+    </div>
+  );
+  // La ligne du haut s'arrête avant le badge, posé par-dessus le coin
+  const firstLineClass = cn(artistClass, hasPlaylistInfo && 'tw:mr-20 tw:max-[481px]:mr-[4.25rem]');
+
+  // « Finis les paroles » : on devine une phrase, le titre et l'artiste ne manquent à personne
+  if (lyricsHint) {
+    return (
+      <div className={containerClass}>
+        {playlistBadge}
+        <div className={cn(artworkContainerClass, 'tw:text-[2rem]')} aria-hidden="true">🎤</div>
+        <div className={trackInfoClass}>
+          <p className={firstLineClass}>Finis les paroles</p>
+          <p className={titleClass}>{lyricsHint}</p>
+        </div>
+      </div>
+    );
   }
 
   // Si aucune information de piste n'est disponible, afficher un état vide ou des placeholders
@@ -69,16 +92,11 @@ const MusicTrackDisplay = ({ trackInfo, roomType = 'Standard', foundArtist = fal
   const displayArtist = showArtist ? trackInfo.artist : 'Artiste manquant';
   const displayTitle = showTitle ? trackInfo.title : 'Titre manquant';
   const artworkUrl = showArtwork && trackInfo.artworkUrl ? trackInfo.artworkUrl : defaultAlbumArt;
-  const hasPlaylistInfo = trackInfo.playlistInfo && trackInfo.playlistInfo.total > 0;
 
   return (
     <div className={containerClass}>
       {/* Badge en coin supérieur droit */}
-      {hasPlaylistInfo && (
-        <div className={playlistBadgeClass}>
-          🎵 {trackInfo.playlistInfo.position}/{trackInfo.playlistInfo.total}
-        </div>
-      )}
+      {playlistBadge}
       <div className={artworkContainerClass}>
         <img
           src={artworkUrl}
@@ -90,7 +108,7 @@ const MusicTrackDisplay = ({ trackInfo, roomType = 'Standard', foundArtist = fal
       </div>
       <div className={trackInfoClass}>
         {/* La ligne de l'artiste s'arrête avant le badge, posé par-dessus le coin */}
-        <p className={cn(artistClass, hasPlaylistInfo && 'tw:mr-20 tw:max-[481px]:mr-[4.25rem]')}>{displayArtist}</p>
+        <p className={firstLineClass}>{displayArtist}</p>
         <p className={titleClass}>{displayTitle}</p>
       </div>
     </div>

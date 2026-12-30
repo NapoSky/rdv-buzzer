@@ -221,6 +221,8 @@ async function sendCommand(req, res, command: typeof spotifyService.skipToNext) 
 
 const skipToNext = (req, res) => sendCommand(req, res, spotifyService.skipToNext);
 const skipToPrevious = (req, res) => sendCommand(req, res, spotifyService.skipToPrevious);
+const mute = (req, res) => sendCommand(req, res, spotifyService.mute);
+const unmute = (req, res) => sendCommand(req, res, spotifyService.unmute);
 
 async function seekPlayback(req, res) {
   const positionMs = req.body?.positionMs;
@@ -239,7 +241,9 @@ export = {
   resumePlayback,
   skipToNext,
   skipToPrevious,
-  seekPlayback
+  seekPlayback,
+  mute,
+  unmute
 };
 
 /**

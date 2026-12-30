@@ -20,7 +20,7 @@ function Changelog() {
       changes: [
         {
           type: "feature",
-          text: "Nouveau mode « Finis les paroles » : la musique se coupe avant le refrain, dix secondes pour buzzer et chanter la suite."
+          text: "Nouveau mode « Finis les paroles » : la musique se coupe avant le refrain, le premier qui buzze chante la suite."
         }
       ]
     },
