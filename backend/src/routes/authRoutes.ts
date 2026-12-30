@@ -1,19 +1,10 @@
 import express = require('express');
-import { rateLimit } from 'express-rate-limit';
 import { login } from '../services/authService';
 
 const router = express.Router();
 
-// Seuls les échecs comptent. Fenêtre courte : derrière un proxy, tout le monde partage la même adresse
-router.use(rateLimit({
-  windowMs: 60_000,
-  limit: 10,
-  skipSuccessfulRequests: true,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: { error: 'Trop de tentatives, réessayez dans une minute' },
-}));
-
+// Pas de limite d'essais : sur un même Wi-Fi ou derrière un proxy, tout le monde a la même adresse,
+// et un joueur pourrait bloquer l'admin. La protection est la longueur des mots de passe.
 router.post('/login', (req, res) => {
   const token = login(req.body?.password);
   if (!token) return res.status(401).json({ error: 'Mot de passe incorrect' });

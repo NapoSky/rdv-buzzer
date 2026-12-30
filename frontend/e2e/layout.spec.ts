@@ -315,6 +315,30 @@ test('accueil : le mot de passe est vérifié par le serveur', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Créer une salle' })).toBeVisible();
 });
 
+test('admin : un onglet joueur dans le même navigateur ne ferme pas sa session', async ({ page, context }) => {
+  const connections: WebSocketRoute[] = [];
+  await page.routeWebSocket(/socket\.io/, (ws) => {
+    connections.push(ws);
+    ws.connectToServer();
+  });
+  await openAdmin(page, 1);
+  const roomCode = new URL(page.url()).searchParams.get('roomCode')!;
+  const rows = page.locator('.admin-container tbody tr');
+
+  const player = await context.newPage();
+  await player.goto(`/?room=${roomCode}`);
+  await player.getByPlaceholder('30 caractères max').fill('Testeur');
+  await player.keyboard.press('Enter');
+  await expect(rows).toHaveCount(2);
+
+  // Après une coupure réseau, l'admin doit reprendre sa salle
+  await connections[0].close();
+  await expect.poll(() => connections.length).toBe(2);
+  await emit(await connect(), 'join_room', { roomCode, pseudo: 'Retardataire' });
+  await expect(rows).toHaveCount(3);
+  await expect(page).toHaveURL(/\/admin-room/);
+});
+
 test('admin : un jeton refusé par le serveur ramène à l’accueil', async ({ page }) => {
   page.on('dialog', (dialog) => dialog.accept());
   await remember(page, { adminToken: 'admin_full.9999999999999.faux' });
