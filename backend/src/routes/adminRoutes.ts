@@ -1,7 +1,7 @@
 // src/routes/adminRoutes.js
 import express = require('express');
 import middlewaresAuthModule = require('../middlewares/auth');
-const { verifyAdminAuth } = middlewaresAuthModule;
+const { verifyAdminAuth, requireFullAdmin } = middlewaresAuthModule;
 import roomController = require('../controllers/roomController');
 import rankingController = require('../controllers/rankingController');
 import analyticsController = require('../controllers/analyticsController');
@@ -13,7 +13,7 @@ router.use(verifyAdminAuth);
 
 // Routes pour la gestion des salles
 router.get('/sessions', roomController.listAllRooms);
-router.post('/closeRoom', roomController.closeRoom);
+router.post('/closeRoom', requireFullAdmin, roomController.closeRoom);
 router.post('/kickPlayer', roomController.kickPlayer);
 
 // Routes pour les analytics de salle
@@ -23,9 +23,9 @@ router.get('/rooms/:roomCode/analytics/buzz-history', analyticsController.getBuz
 router.get('/rooms/:roomCode/analytics/summary', analyticsController.getStatsSummary);
 
 // Routes pour la gestion du classement
-router.post('/saveGlobalRanking', rankingController.saveGlobalRanking);
-router.post('/deletePseudo', rankingController.deletePseudo);
-router.post('/modifyEntry', rankingController.modifyEntry);
-router.post('/purgeRanking', rankingController.purgeRanking);
+router.post('/saveGlobalRanking', requireFullAdmin, rankingController.saveGlobalRanking);
+router.post('/deletePseudo', requireFullAdmin, rankingController.deletePseudo);
+router.post('/modifyEntry', requireFullAdmin, rankingController.modifyEntry);
+router.post('/purgeRanking', requireFullAdmin, rankingController.purgeRanking);
 
 export = router;

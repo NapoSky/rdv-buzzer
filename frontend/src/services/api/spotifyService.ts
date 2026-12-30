@@ -1,12 +1,11 @@
-// frontend/src/services/api/spotifyService.js
+import { authHeaders } from '../adminSession';
 
 const BASE_URL = import.meta.env.VITE_BACKEND_URL;
-const APP_SECRET = import.meta.env.VITE_APP_SECRET;
 
 // Remplacer les anciennes méthodes par une approche cohérente
 const getAuthHeaders = () => {
   return {
-    'Authorization': `Bearer ${APP_SECRET}`,
+    ...authHeaders(),
     'Content-Type': 'application/json'
   };
 };

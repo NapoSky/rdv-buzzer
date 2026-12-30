@@ -16,6 +16,10 @@ async function listAllRooms(req, res) {
   }
 }
 
+function roomExists(req, res) {
+  res.json({ exists: !!Room.get(req.params.roomCode) });
+}
+
 async function closeRoom(req, res) {
   const { roomCode } = req.body;
   
@@ -86,6 +90,7 @@ async function kickPlayer(req, res) {
 
 export = {
   listAllRooms,
+  roomExists,
   closeRoom,
   kickPlayer
 };

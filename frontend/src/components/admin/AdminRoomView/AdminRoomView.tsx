@@ -17,6 +17,7 @@ import { getSocket, createRoom, joinRoom, on, off, resetBuzzer, togglePause, kic
 import { ExclamationTriangleIcon, CheckIcon } from '@radix-ui/react-icons'; 
 
 // Import des composants modaux
+import { adminToken } from '../../../services/adminSession';
 import CloseRoomModal from '../../shared/modals/admin/CloseRoomModal';
 import PostCloseModal from '../../shared/modals/admin/PostCloseModal';
 import KickPlayerModal from '../../shared/modals/admin/KickPlayerModal';
@@ -50,8 +51,17 @@ const actionButton = 'tw:h-[100px] tw:w-[150px] tw:px-2! tw:shadow-md tw:max-md:
 const fluidTitle = 'tw:font-medium tw:leading-[1.2] tw:text-[length:min(1.75rem,calc(1.3rem+0.6vw))]';
 
 function AdminRoomView() {
-  const { isOperator } = useContext(AdminAuthContext);
+  const { isOperator, logout } = useContext(AdminAuthContext);
   const navigate = useNavigate();
+
+  // Le serveur a refusé le jeton (expiré, ou mot de passe changé) : retour à la connexion
+  const leaveIfLoggedOut = () => {
+    if (adminToken()) return false;
+    logout();
+    alert('Votre session administrateur a expiré, reconnectez-vous.');
+    navigate('/');
+    return true;
+  };
   const [searchParams] = useSearchParams();
   // Utiliser useLocation pour obtenir l'état de navigation
   const location = useLocation();
@@ -152,7 +162,7 @@ function AdminRoomView() {
       }
     } catch (error) {
       console.error("Erreur lors de la création de salle:", error);
-      alert("Erreur de connexion au serveur");
+      if (!leaveIfLoggedOut()) alert("Erreur de connexion au serveur");
     }
   };
 
@@ -240,6 +250,7 @@ function AdminRoomView() {
     } catch (error) {
       console.error("Erreur lors de la jointure de salle:", error);
       setIsConnectedToRoom(false); // Réinitialiser en cas d'erreur
+      leaveIfLoggedOut();
     } finally {
       joiningRoom.current = false;
     }
@@ -1300,10 +1311,10 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
 }
 
 // La vue n'est montée qu'une fois l'accès vérifié : la monter suffit à prendre la main sur la salle.
-// Contrôle côté navigateur uniquement, le serveur n'authentifie pas encore les admins.
+// Simple confort d'affichage : c'est le serveur qui vérifie le jeton.
 function AdminRoomGuard() {
   const navigate = useNavigate();
-  const [allowed] = useState(() => localStorage.getItem('localAdminAuthenticated') === 'true');
+  const [allowed] = useState(() => adminToken() !== null);
 
   useEffect(() => {
     if (!allowed) {

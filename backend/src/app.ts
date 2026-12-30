@@ -9,6 +9,7 @@ import logger = require('./utils/logger');
 const validateEnv = () => {
   const required = [
     'APP_SECRET',
+    'ADMIN_PASSWORD',
   ];
 
   const missing = required.filter(key => !process.env[key]);

@@ -1,7 +1,6 @@
-// src/services/api/analyticsApi.js
+import { authHeaders } from '../adminSession';
 
 const BASE_URL = import.meta.env.VITE_BACKEND_URL;
-const APP_SECRET = import.meta.env.VITE_APP_SECRET;
 
 /**
  * Service API pour les analytics de salle
@@ -10,7 +9,7 @@ const APP_SECRET = import.meta.env.VITE_APP_SECRET;
 
 const getAuthHeaders = () => {
   return {
-    'Authorization': `Bearer ${APP_SECRET}`,
+    ...authHeaders(),
     'Content-Type': 'application/json'
   };
 };

@@ -15,7 +15,7 @@ const menuLinkClass = `${menuItemClass} tw:text-inherit tw:no-underline`;
 const menuButtonClass = `${menuItemClass} tw:border-0 tw:bg-transparent tw:text-left tw:text-inherit`;
 
 function HeaderMenu({ activeRoomCode }: { activeRoomCode: string | null }) {
-  const { isAdminAuthenticated, setIsAdminAuthenticated, setAdminRole } = useContext(AdminAuthContext);
+  const { isAdminAuthenticated, logout } = useContext(AdminAuthContext);
   const { isDarkMode, toggleDarkMode } = useContext(ThemeContext); // Utiliser toggleDarkMode au lieu de setIsDarkMode
   const navigate = useNavigate();
   const location = useLocation();
@@ -46,10 +46,7 @@ function HeaderMenu({ activeRoomCode }: { activeRoomCode: string | null }) {
   }, []);
 
   const handleAdminLogout = () => {
-    localStorage.removeItem('localAdminAuthenticated');
-    localStorage.removeItem('adminRole');
-    setAdminRole(null);
-    setIsAdminAuthenticated(false);
+    logout();
     navigate('/');
   };
 
