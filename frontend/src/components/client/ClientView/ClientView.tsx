@@ -36,7 +36,7 @@ import Card from '../../ui/Card';
 import Modal from '../../ui/Modal';
 import { cn } from '../../ui/cn';
 
-// `client-view` reste le crochet de la coque (global.css) et de client.css.
+// `client-view` reste le crochet de la coque (styles/base.css) et de client.css.
 // Le buzzer grandit avec le téléphone ; sur les petits écrans il se resserre pour laisser le morceau visible.
 const viewClass = 'client-view tw:box-border tw:flex tw:w-full tw:flex-col tw:items-center tw:overflow-hidden tw:pb-2.5 tw:max-[769px]:pb-2 tw:[--buzzer:clamp(200px,min(62vw,32dvh),250px)] tw:compact:[--buzzer:160px]';
 

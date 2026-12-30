@@ -1,0 +1,102 @@
+/* Styles d'éléments dont toute l'interface dépend. Pas de preflight Tailwind : ces règles reprennent
+   celles de Bootstrap Reboot (MIT, getbootstrap.com) sur lesquelles les écrans ont été réglés. */
+@layer base {
+  *, ::before, ::after { box-sizing: border-box; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :root { scroll-behavior: smooth; }
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    position: relative;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.5;
+    color: #333333;
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%) fixed;
+    transition: all 0.3s ease;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body.dark-mode {
+    color: #e0e0e0;
+    background: linear-gradient(135deg, #141e30 0%, #243b55 100%) fixed;
+  }
+
+  h1, h2, h3, h4, h5, h6 { margin: 0 0 0.5rem; font-weight: 500; line-height: 1.2; }
+  h1 { font-size: calc(1.375rem + 1.5vw); }
+  h2 { font-size: calc(1.325rem + 0.9vw); }
+  h3 { font-size: calc(1.3rem + 0.6vw); }
+  h4 { font-size: calc(1.275rem + 0.3vw); }
+  h5 { font-size: 1.25rem; }
+  h6 { font-size: 1rem; }
+
+  @media (min-width: 1200px) {
+    h1 { font-size: 2.5rem; }
+    h2 { font-size: 2rem; }
+    h3 { font-size: 1.75rem; }
+    h4 { font-size: 1.5rem; }
+  }
+
+  .dark-mode :is(label, h1, h2, h3, h4, h5, h6, p, legend) { color: #e0e0e0; }
+  .dark-mode ::placeholder { color: rgb(255 255 255 / 0.6); }
+
+  p { margin: 0 0 1rem; }
+  ol, ul { padding-left: 2rem; }
+  ol, ul, dl { margin: 0 0 1rem; }
+  ol ol, ul ul, ol ul, ul ol { margin-bottom: 0; }
+  dd { margin: 0 0 0.5rem; }
+  b, strong { font-weight: bolder; }
+  small { font-size: 0.875em; }
+
+  a { color: #0d6efd; text-decoration: underline; }
+  a:hover { color: #0a58ca; }
+  a:not([href]):not([class]) { color: inherit; text-decoration: none; }
+
+  pre, code, kbd, samp { font-family: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; font-size: 1em; }
+  code { font-size: 0.875em; color: #d63384; word-wrap: break-word; }
+  hr { margin: 1rem 0; border: 0; border-top: 1px solid; opacity: 0.25; }
+
+  img, svg { vertical-align: middle; }
+  table { caption-side: bottom; border-collapse: collapse; }
+  th { text-align: inherit; text-align: -webkit-match-parent; }
+  thead, tbody, tfoot, tr, td, th { border-color: inherit; border-style: solid; border-width: 0; }
+
+  label { display: inline-block; }
+  button { border-radius: 0; }
+  button:focus:not(:focus-visible) { outline: 0; }
+  input, button, select, optgroup, textarea { margin: 0; font-family: inherit; font-size: inherit; line-height: inherit; }
+  button, select { text-transform: none; }
+  button, [type="button"], [type="reset"], [type="submit"] { -webkit-appearance: button; }
+  button:not(:disabled), [type="button"]:not(:disabled), [type="submit"]:not(:disabled), [role="button"], summary { cursor: pointer; }
+  ::-moz-focus-inner { padding: 0; border-style: none; }
+  textarea { resize: vertical; }
+  fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  ::-webkit-inner-spin-button { height: auto; }
+  [type="search"] { -webkit-appearance: textfield; outline-offset: -2px; }
+  ::-webkit-file-upload-button { font: inherit; -webkit-appearance: button; }
+  [hidden] { display: none !important; }
+}
+
+/* Écrans de jeu : la hauteur visible est partagée entre le header et la vue.
+   Aucune vue ne doit fixer sa propre hauteur en vh. */
+#root:has(> .client-view, > .admin-container, > .spectator-view) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+#root > .client-view,
+#root > .admin-container,
+#root > .spectator-view {
+  flex: 1;
+  min-height: 0;
+}
+
+#root > .modern-header {
+  flex-shrink: 0;
+}

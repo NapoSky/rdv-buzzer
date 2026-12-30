@@ -54,7 +54,7 @@ function HeaderMenu({ activeRoomCode }: { activeRoomCode: string | null; adminAu
   };
 
   return (
-    // `modern-header` est le crochet de la coque des écrans de jeu (global.css)
+    // `modern-header` est le crochet de la coque des écrans de jeu (styles/base.css)
     <header className={cn(
       'modern-header tw:z-[1000] tw:bg-white/80 tw:pt-[max(1rem,env(safe-area-inset-top))] tw:pr-[env(safe-area-inset-right)] tw:pb-4 tw:pl-[env(safe-area-inset-left)] tw:shadow-[0_4px_30px_rgb(0_0_0/0.03)] tw:backdrop-blur-[10px] tw:transition-all tw:duration-300 tw:dark:bg-[rgb(20_30_48/0.8)] tw:dark:shadow-[0_4px_30px_rgb(0_0_0/0.2)]',
       // Téléphone couché : le header rend de la hauteur au jeu

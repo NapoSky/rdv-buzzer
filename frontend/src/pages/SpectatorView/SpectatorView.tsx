@@ -15,7 +15,7 @@ import CountdownOverlay from './CountdownOverlay';
 import FadeOut from './FadeOut';
 
 // Transparences écrites en `rgba` : sans `color-mix` (Safari < 16.2), `bg-black/5` devient opaque.
-// `spectator-view` : crochet de la coque de hauteur (`global.css`)
+// `spectator-view` : crochet de la coque de hauteur (`styles/base.css`)
 const rootClass = 'spectator-view tw:box-border tw:flex tw:flex-col tw:gap-3 tw:overflow-hidden tw:bg-[linear-gradient(135deg,#f5f7fa_0%,#c3cfe2_100%)] tw:px-4 tw:pt-5 tw:pb-4 tw:text-ink tw:dark:bg-stage tw:dark:bg-none tw:dark:text-ink-dark tw:spec-md:gap-2 tw:spec-md:px-2 tw:spec-md:pt-[30px] tw:spec-md:pb-2 tw:spec-sm:px-1 tw:spec-sm:pb-1 tw:spec-xs:px-[0.2rem] tw:spec-xs:pb-[0.2rem]';
 const panelClass = 'tw:rounded-card tw:border tw:border-solid tw:border-[rgba(0,0,0,0.05)] tw:bg-[rgba(255,255,255,0.95)] tw:shadow-[0_8px_20px_rgba(0,0,0,0.1)] tw:backdrop-blur-[15px] tw:dark:border-transparent tw:dark:bg-stage-surface tw:dark:shadow-none';
 
