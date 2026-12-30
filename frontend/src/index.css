@@ -1,0 +1,68 @@
+/* Point d'entrée Tailwind.
+   Tant que Bootstrap est chargé : classes préfixées `tw:`, pas de preflight, et utilitaires hors
+   layer pour qu'ils passent devant le CSS de Bootstrap. */
+@layer theme, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/utilities.css" prefix(tw);
+
+/* Styles propres à une zone : uniquement ce que les utilitaires ne savent pas exprimer */
+@import "./styles/tw/client.css";
+@import "./styles/tw/admin.css";
+@import "./styles/tw/spectator.css";
+@import "./styles/tw/home.css";
+@import "./styles/tw/data.css";
+
+/* Le thème sombre est porté par `body.dark-mode` (ThemeContext) */
+@custom-variant dark (&:where(.dark-mode, .dark-mode *));
+/* Écrans bas : portable, tablette couchée ou partagée */
+@custom-variant short (@media (max-height: 860px));
+/* Très bas : petits téléphones */
+@custom-variant compact (@media (max-height: 660px));
+
+@theme {
+  --color-brand: #007bff;
+  --color-brand-strong: #0062cc;
+  --color-success: #28a745;
+  --color-success-strong: #218838;
+  --color-danger: #dc3545;
+  --color-danger-strong: #c82333;
+  --color-warning: #ffc107;
+  --color-warning-strong: #e0a800;
+  --color-info: #17a2b8;
+  --color-info-strong: #138496;
+  --color-muted: #6c757d;
+  --color-muted-strong: #5a6268;
+  --color-buzz: #ff3a4c;
+  --color-buzz-strong: #e8323f;
+  --color-accent: #6366f1;
+  --color-spectator: #6f42c1;
+  --color-spectator-pink: #e83e8c;
+
+  --color-ink: #333333;
+  --color-ink-dark: #e0e0e0;
+  --color-ink-soft: #5f6670;
+  --color-ink-soft-dark: #b4b8c0;
+  --color-surface: #ffffff;
+  --color-surface-alt: #f8f9fa;
+  --color-surface-dark: #1e1e23;
+  --color-surface-alt-dark: #2a2a31;
+  --color-line: #e9ecef;
+  --color-line-dark: #404040;
+
+  --radius-control: 14px;
+  --radius-card: 16px;
+  --radius-panel: 24px;
+
+  --shadow-card: 0 10px 30px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.04);
+
+  --animate-fade-in: fade-in 0.5s both;
+  --animate-slide-up: slide-up 0.5s cubic-bezier(0.19, 1, 0.22, 1) both;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+  }
+
+  @keyframes slide-up {
+    from { opacity: 0; transform: translateY(30px); }
+  }
+}
