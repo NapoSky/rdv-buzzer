@@ -16,7 +16,7 @@ function Changelog() {
       version: "2.9.0",
       date: "2026-12-30",
       type: "minor",
-      title: "Tout tient à l’écran",
+      title: "Le classement du mois",
       changes: [
         {
           type: "feature",
@@ -32,19 +32,7 @@ function Changelog() {
         },
         {
           type: "improvement",
-          text: "Admin : La liste des joueurs reste visible sur tablette."
-        },
-        {
-          type: "improvement",
-          text: "Client : Sur téléphone, l’accueil, la salle et le classement s’affichent sans faire défiler la page."
-        },
-        {
-          type: "improvement",
           text: "Client : Le buzzer est plus gros."
-        },
-        {
-          type: "improvement",
-          text: "Client : Le mode sombre passe au bleu nuit."
         },
         {
           type: "fix",
