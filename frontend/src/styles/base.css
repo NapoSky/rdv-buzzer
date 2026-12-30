@@ -16,7 +16,8 @@
     font-weight: 400;
     line-height: 1.5;
     color: #333333;
-    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%) fixed;
+    /* La couleur unie sert à Safari (iOS 26+) pour teinter ses barres : sans elle, elles sont blanches */
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%) fixed #f5f7fa;
     transition: all 0.3s ease;
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
@@ -24,7 +25,7 @@
 
   body.dark-mode {
     color: #e0e0e0;
-    background: linear-gradient(135deg, #141e30 0%, #243b55 100%) fixed;
+    background: linear-gradient(135deg, #141e30 0%, #243b55 100%) fixed #141e30;
   }
 
   h1, h2, h3, h4, h5, h6 { margin: 0 0 0.5rem; font-weight: 500; line-height: 1.2; }
