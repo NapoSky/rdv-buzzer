@@ -47,6 +47,7 @@ function attachEvents(socket, io) {
   socket.on('pause_game', (data) => handlePauseGame(socket, io, data));
   
   // Paroles de la vue spectateur
+  socket.on('set_lyrics_auto_next', (data) => handleSetLyricsOption(socket, io, data, 'lyricsAutoNext'));
   socket.on('set_lyrics_enabled', (data) => handleSetLyricsOption(socket, io, data, 'lyricsEnabled'));
   socket.on('set_lyrics_word_by_word', (data) => handleSetLyricsOption(socket, io, data, 'lyricsWordByWord'));
   socket.on('lyrics_detail', (data, callback) => handleLyricsDetail(socket, data, callback));
@@ -90,6 +91,7 @@ function handleCreateRoom(socket, { token, ...options }, callback) {
       
     if (options?.lyricsGame === true) {
       validatedOptions.lyricsGame = true;
+      if (options.lyricsAutoNext === false) validatedOptions.lyricsAutoNext = false;
       validatedOptions.roomType = 'Standard';
     }
 
@@ -375,7 +377,7 @@ async function handleLyricsDetail(socket, data, callback) {
   }
 }
 
-function handleSetLyricsOption(socket, io, data, option: 'lyricsEnabled' | 'lyricsWordByWord') {
+function handleSetLyricsOption(socket, io, data, option: 'lyricsEnabled' | 'lyricsWordByWord' | 'lyricsAutoNext') {
   const room = Room.get(data?.roomCode);
   if (!room || room.adminId !== socket.id || typeof data.enabled !== 'boolean') return;
 

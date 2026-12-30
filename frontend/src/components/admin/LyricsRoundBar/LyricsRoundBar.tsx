@@ -10,6 +10,8 @@ const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms 
 interface Props {
   round: LyricsRound | null;
   disabled: boolean;
+  autoNext: boolean;
+  onAutoNextChange: (enabled: boolean) => void;
   onReveal: () => void;
   onPassage: (direction: 'previous' | 'next') => void;
   onNext: () => void;
@@ -18,7 +20,7 @@ interface Props {
 }
 
 /** Suivi de la manche « Finis les paroles », avec la réponse que seul l'admin voit. */
-const LyricsRoundBar = ({ round, disabled, onReveal, onPassage, onNext, onStay, onLeadChange }: Props) => {
+const LyricsRoundBar = ({ round, disabled, autoNext, onAutoNextChange, onReveal, onPassage, onNext, onStay, onLeadChange }: Props) => {
   const phase = round?.phase ?? 'loading';
   const leadMs = round?.leadMs ?? 0;
   const ready = phase === 'choose' || phase === 'playing' || phase === 'cut';
@@ -30,7 +32,11 @@ const LyricsRoundBar = ({ round, disabled, onReveal, onPassage, onNext, onStay, 
       {phase === 'revealed' && (
         <>
           <span>{left ? `🎤 Morceau suivant dans ${left}` : '🎤 Réponse dévoilée'}</span>
-          <div className="tw:flex tw:flex-wrap tw:gap-2">
+          <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+            <label className="tw:flex tw:items-center tw:gap-1.5">
+              <input type="checkbox" className="tw:size-4 tw:accent-brand" checked={autoNext} onChange={e => onAutoNextChange(e.target.checked)} />
+              Enchaîner seul
+            </label>
             {left && <Button size="sm" variant="secondary" onClick={onStay}>Rester</Button>}
             <Button size="sm" onClick={onNext}>Suivant</Button>
           </div>

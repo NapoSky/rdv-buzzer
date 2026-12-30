@@ -1138,6 +1138,8 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
             <LyricsRoundBar
               round={lyricsRound}
               disabled={!!buzzedPlayer}
+              autoNext={currentRoomOptions.lyricsAutoNext !== false}
+              onAutoNextChange={enabled => getSocket().emit('set_lyrics_auto_next', { roomCode, enabled })}
               onReveal={handleLyricsReveal}
               onPassage={handlePassage}
               onNext={onLyricsNextClick}

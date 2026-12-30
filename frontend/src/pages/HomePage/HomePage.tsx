@@ -79,6 +79,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
   const [roomOptions, setRoomOptions] = useState({
     roomType: 'Titre/Artiste',
     lyricsGame: false,
+    lyricsAutoNext: true,
     pointsCorrect: 10,
     pointsWrong: 9,
     penaltyDelay: 5,
@@ -478,6 +479,19 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
             </small>
           )}
         </Field>
+
+        {roomOptions.lyricsGame && (
+          <label className="tw:mb-3 tw:flex tw:items-center tw:gap-2">
+            <input
+              type="checkbox"
+              name="lyricsAutoNext"
+              className="tw:size-4 tw:shrink-0 tw:accent-brand"
+              checked={roomOptions.lyricsAutoNext}
+              onChange={handleOptionChange}
+            />
+            Morceau suivant automatique, 15 s après la réponse
+          </label>
+        )}
 
         <Field label="Points par bonne réponse :">
           <Input 

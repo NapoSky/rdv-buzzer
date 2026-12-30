@@ -12,6 +12,8 @@ export interface RoomOptions {
   lyricsGame?: boolean;
   /** Avance de la coupure ; absent : selon le service de musique. */
   lyricsCutLeadMs?: number;
+  /** Absent : le morceau suivant démarre tout seul après la révélation. */
+  lyricsAutoNext?: boolean;
   pointsCorrect?: number;
   pointsWrong?: number;
   penaltyDelay?: number;

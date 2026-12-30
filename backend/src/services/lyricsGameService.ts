@@ -135,6 +135,9 @@ const askAdmin = (server: Server, room: RoomState, event: string, data?: object)
 function countDown(server: Server, room: RoomState, round: Round, phase: 'cut' | 'revealed') {
   clearTimeout(round.timer);
   const held = () => room.paused || !!room.firstBuzz || room.judgmentInProgress;
+  // Sans enchaînement automatique, l'admin lance lui-même le morceau suivant
+  const manual = () => phase === 'revealed' && room.options.lyricsAutoNext === false;
+  if (manual()) return setPhase(server, room, round, phase);
   round.phase = phase;
   round.remainingMs = phase === 'cut' ? ANSWER_MS : AFTER_REVEAL_MS;
   round.running = !held();
@@ -144,6 +147,8 @@ function countDown(server: Server, room: RoomState, round: Round, phase: 'cut' |
   round.timer = setInterval(() => {
     if (!isCurrent(room, round)) return clearTimeout(round.timer);
     if (phase === 'cut' && room.trackIsFullyFound) return countDown(server, room, round, 'revealed');
+
+    if (manual()) return setPhase(server, room, round, phase);
 
     const now = Date.now();
     if (round.running) round.remainingMs -= now - last;

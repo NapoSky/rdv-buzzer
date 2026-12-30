@@ -248,3 +248,24 @@ test('lets the admin stay on the track after the reveal', async () => {
   jest.advanceTimersByTime(60_000);
   expect(named('lyrics_next')).toHaveLength(0);
 });
+
+test('waits for the admin when tracks do not follow on automatically', async () => {
+  const room = start(lrc, { lyricsAutoNext: false });
+  await report(17_000);
+  jest.advanceTimersByTime(15_000);
+  Room.updateTrackFoundStatus(roomCode, false, true);
+  jest.advanceTimersByTime(60_000);
+  expect(last(roomCode)).toMatchObject({ phase: 'revealed', answer: 'Cette phrase est la réponse secrète', remainingMs: undefined });
+  expect(named('lyrics_next')).toHaveLength(0);
+
+  // Désactivé pendant le décompte
+  start(lrc);
+  await report(17_000);
+  jest.advanceTimersByTime(15_000);
+  Room.updateTrackFoundStatus(roomCode, false, true);
+  jest.advanceTimersByTime(5_000);
+  Room.get(roomCode).options.lyricsAutoNext = false;
+  jest.advanceTimersByTime(60_000);
+  expect(named('lyrics_next')).toHaveLength(0);
+  expect(room).not.toBe(Room.get(roomCode));
+});
