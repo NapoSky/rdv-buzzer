@@ -1,7 +1,7 @@
 import type { Server, Socket } from 'socket.io';
 import roomModule = require('../models/Room');
 import logger = require('../utils/logger');
-import { chorus } from './lyricsGameService';
+import { chorus, muteBeforeEnd } from './lyricsGameService';
 import { currentPlayback, syncedLines, type LyricLine } from './lyricsService';
 import { emitWithTrack } from './musicTrack';
 import { releaseYear } from './releaseYearService';
@@ -57,6 +57,7 @@ function describe(room: RoomState, round: Round, forAdmin: boolean) {
     totalMs: answerMs(room),
     remainingMs: round.remainingMs === undefined ? undefined : Math.max(0, Math.round(round.remainingMs)),
     running: round.running,
+    playing: forAdmin ? currentPlayback(room)?.playing : undefined,
     year: forAdmin || revealed ? round.year : undefined,
     doubtful: forAdmin ? round.doubtful : undefined,
     results: revealed ? round.results : undefined,
@@ -96,13 +97,18 @@ function reveal(server: Server, room: RoomState, round: Round) {
   emitWithTrack(server, room.code, 'judge_answer', trackInfo => ({ trackInfo, artistFound: true, titleFound: true }));
 }
 
+/** La page de l'admin replace le lecteur, et ne rend le son coupé qu'à ce moment-là. */
+function place(server: Server, room: RoomState, positionMs: number) {
+  if (room.adminId) server.to(room.adminId).emit('lyrics_seek', { positionMs });
+}
+
 /** Compte à rebours, figé tant que la musique ne joue pas ou n'a pas rejoint le refrain. */
-function begin(server: Server, room: RoomState, round: Round) {
+function begin(server: Server, room: RoomState, round: Round, fallbackMs?: number) {
   const start = chorus(round.lines);
-  if (start !== undefined) {
-    const positionMs = Math.max(0, round.lines[start - 1].timeMs - RUN_UP_MS);
+  const positionMs = start === undefined ? fallbackMs : Math.max(0, round.lines[start - 1].timeMs - RUN_UP_MS);
+  if (positionMs !== undefined) {
     round.seek = { positionMs, until: Date.now() + SEEK_TIMEOUT_MS };
-    if (room.adminId) server.to(room.adminId).emit('lyrics_seek', { positionMs });
+    place(server, room, positionMs);
   }
   const held = () => {
     const playback = currentPlayback(room);
@@ -132,7 +138,9 @@ function begin(server: Server, room: RoomState, round: Round) {
 /** À appeler à chaque relevé de la position du lecteur. */
 export async function followYearRound(server: Server, roomCode: string) {
   const room = roomModule.Room.get(roomCode);
-  if (!room?.options.yearGame || !currentPlayback(room)?.durationMs || currentRound(room)) return;
+  if (!room?.options.yearGame || !currentPlayback(room)?.durationMs) return;
+  muteBeforeEnd(server, room);
+  if (currentRound(room)) return;
 
   clearInterval(rounds.get(room)?.timer);
   const round: Round = { track: room.currentTrack, phase: 'loading', lines: [], answers: new Map(), results: [] };
@@ -144,9 +152,10 @@ export async function followYearRound(server: Server, roomCode: string) {
   round.lines = lines;
   // L'admin a pu la saisir pendant la recherche
   if (round.year === undefined && found) Object.assign(round, found);
-  if (round.year !== undefined) return begin(server, room, round);
+  if (round.year !== undefined) return begin(server, room, round, 0);
   round.phase = 'unavailable';
   publish(server, room, round);
+  place(server, room, 0);
 }
 
 /** Pas de buzzer dans ce mode, sauf pour un morceau joué en manche Standard. */

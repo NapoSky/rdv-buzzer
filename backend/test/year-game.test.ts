@@ -108,8 +108,8 @@ test('counts down on the chorus, keeps the year secret, then scores by distance'
 
 test('freezes while the music is paused, and lets the admin reveal early', async () => {
   start('1984', { lyrics: null, options: { yearAnswerSeconds: 30 } });
-  await report(10_000);
-  expect(named('lyrics_seek')).toHaveLength(0);
+  await report(1_000);
+  expect(named('lyrics_seek')).toEqual([{ target: 'admin', name: 'lyrics_seek', payload: { positionMs: 0 } }]);
   expect(last(roomCode)).toMatchObject({ phase: 'playing', totalMs: 30_000, running: true });
   jest.advanceTimersByTime(10_000);
   await report(20_000, false);
@@ -145,6 +145,15 @@ test('plays a Standard round without a year, unless the admin types it', async (
   expect(as('admin')('year_set', { year: 1999 })).toEqual({ success: true });
   expect(last('admin')).toMatchObject({ phase: 'playing', year: 1999 });
   expect(buzzerReplaced(room)).toBe(true);
+});
+
+test('places a track without a year too, and asks for silence before it ends', async () => {
+  start(null);
+  await report(1_000);
+  expect(named('lyrics_seek')).toEqual([{ target: 'admin', name: 'lyrics_seek', payload: { positionMs: 0 } }]);
+  await report(197_000);
+  jest.advanceTimersByTime(2_000);
+  expect(named('lyrics_mute')).toEqual([expect.objectContaining({ target: 'admin' })]);
 });
 
 test('drops the round when the track changes', async () => {
