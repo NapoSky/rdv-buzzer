@@ -179,6 +179,8 @@ frontend/
 ├── brand-assets/
 │   └── default/
 │       └── logo.svg          # Logo de l'établissement
+└── src/styles/
+    └── brand-colors.css      # Généré depuis "colors", à ne pas modifier
 ```
 
 ### Créer un nouveau brand
@@ -214,27 +216,61 @@ frontend/
 }
 ```
 
-| Champ | Effet |
-|---|---|
-| `leaderTitle` | Nom donné au premier du mois (accueil et classement) |
-| `colors.accent` | Boutons, liens et scores en mode clair |
-| `colors.accentGradient` | Fin du dégradé de l'en-tête de salle en mode clair |
-| `colors.accentDark` | Boutons en mode sombre |
-| `colors.highlightDark` | Scores et textes mis en avant en mode sombre |
-
-Les couleurs sont au format `#rrggbb` et figées au build (`src/styles/brand-colors.css`, généré). `accent` et `accentDark` portent du texte blanc : à choisir assez foncées. L'écran spectateur garde `accent` dans les deux modes.
-
 2. **Créer le dossier d'assets** `brand-assets/monbrand/` avec :
    - `logo.png` ou `logo.svg` — Logo de l'établissement (le format doit correspondre à `logo.format` dans le JSON)
 
-3. **Builder avec le brand** :
+3. **Lancer ou builder avec le brand** :
 ```bash
+# En développement (à relancer après une modification du JSON)
+VITE_BRAND=monbrand pnpm dev
+
+# Image Docker, depuis la racine du dépôt
 docker build -f frontend/Dockerfile -t mon-buzzer \
   --build-arg VITE_BRAND=monbrand \
   ...
 ```
 
-> ⚠️ **Note** : Les brands personnalisés (hors `default`) sont automatiquement ignorés par git. Cela permet de garder les configurations privées hors du dépôt public.
+En développement, `VITE_BRAND` doit être une variable d'environnement : le script qui copie le logo et génère les couleurs ne lit pas les fichiers `.env`.
+
+> ⚠️ **Note** : Les brands personnalisés (hors `default`) sont automatiquement ignorés par git. Cela permet de garder les configurations privées hors du dépôt public. Ils sont donc à mettre à jour à la main sur chaque machine qui builde.
+
+### Champs du JSON
+
+| Champ | Utilisation |
+|---|---|
+| `name` | Nom affiché dans l'en-tête et le pied de l'accueil |
+| `title` | Titre de l'onglet du navigateur |
+| `logo.format` | Extension du logo : `png` ou `svg` |
+| `instagram.url` | Lien de l'accueil et de l'écran de fin de partie |
+| `instagram.handle` | Nom du compte (non affiché pour l'instant) |
+| `wifi` | QR code WiFi de l'écran spectateur |
+| `leaderTitle` | Nom donné au premier du mois, sur l'accueil et le classement. Par défaut : `Numéro 1` |
+| `colors` | Couleurs d'accent (voir ci-dessous). Facultatif |
+| `promo.session` | Message de l'écran spectateur |
+| `promo.monthly` | Message de l'écran spectateur et du classement du mois |
+
+Les messages `promo` acceptent du HTML simple (`<strong>`).
+
+### Couleurs
+
+`colors` remplace le bleu de l'application. Les deux premières valeurs servent au mode clair, les deux autres au mode sombre. Le mode suit le réglage de l'appareil, sauf si l'utilisateur en choisit un dans le menu.
+
+| Clé | Mode | Ce qui change | Défaut |
+|---|---|---|---|
+| `accent` | Clair | Boutons principaux, liens, scores, onglet et page actifs, contours de sélection, début du dégradé de l'en-tête de salle | `#007bff` |
+| `accentGradient` | Clair | Fin du dégradé de l'en-tête « Salle » chez le joueur | `#40c9ff` |
+| `accentDark` | Sombre | Boutons principaux, onglet et page actifs, contours de sélection, début du dégradé de l'en-tête de salle | `#2563eb` |
+| `highlightDark` | Sombre | Scores et textes mis en avant, liserés du classement et de l'admin, fin du dégradé de l'en-tête de salle | `#60a5fa` |
+
+Ne changent pas avec `colors` : le buzzer, les boutons verts, rouges et jaunes, les fonds et l'or, l'argent et le bronze du podium.
+
+L'écran spectateur utilise `accent` et `accentGradient` dans les deux modes.
+
+Règles :
+- format `#rrggbb` uniquement, sinon le build s'arrête ;
+- `accent` et `accentDark` portent du texte blanc : les choisir assez foncées (le build avertit si ce n'est pas le cas) ;
+- une clé absente prend sa valeur par défaut ;
+- les couleurs sont figées au build : il faut reconstruire l'image après une modification.
 
 ---
 
