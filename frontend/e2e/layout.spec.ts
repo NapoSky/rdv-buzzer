@@ -1,0 +1,167 @@
+import { test, expect, type Page } from '@playwright/test';
+import { io, type Socket } from 'socket.io-client';
+
+// Chaque écran doit tenir dans la fenêtre : ces cas sont ceux qui ont déjà été coupés.
+const BACKEND = 'http://localhost:3199';
+const ADMIN = { localAdminAuthenticated: 'true', adminAuthenticated: 'true', adminRole: 'admin' };
+const sockets: Socket[] = [];
+
+const connect = () => new Promise<Socket>((resolve) => {
+  const socket = io(BACKEND, { transports: ['websocket'] });
+  sockets.push(socket);
+  socket.on('connect', () => resolve(socket));
+});
+// Toujours avec accusé de réception : le serveur l'attend
+const emit = (socket: Socket, event: string, data: unknown) =>
+  new Promise<any>((resolve) => socket.emit(event, data, resolve));
+
+async function addPlayers(roomCode: string, count: number) {
+  for (let i = 1; i <= count; i++) {
+    await emit(await connect(), 'join_room', { roomCode, pseudo: i === 1 ? 'Jean-Christophe-le-Magnifique' : `Joueur ${i}` });
+  }
+}
+
+async function createRoom(players = 14) {
+  const owner = await connect();
+  const { roomCode } = await emit(owner, 'create_room', { musicProvider: 'youtube' });
+  await emit(owner, 'join_room', { roomCode, pseudo: 'Admin', isAdmin: true, forceOwnership: true });
+  await addPlayers(roomCode, players);
+  return roomCode as string;
+}
+
+const remember = (page: Page, entries: Record<string, string>) => page.addInitScript((values) => {
+  for (const [key, value] of Object.entries(values)) localStorage.setItem(key, value);
+}, entries);
+
+const overflow = (page: Page) => page.evaluate(() => ({
+  x: document.documentElement.scrollWidth - innerWidth,
+  y: document.documentElement.scrollHeight - innerHeight,
+}));
+
+// Réessayé : les animations d'entrée décalent la page de quelques pixels
+const expectNoPageScroll = (page: Page) => expect.poll(() => overflow(page)).toEqual({ x: 0, y: 0 });
+
+async function openAdmin(page: Page, players: number) {
+  await remember(page, ADMIN);
+  await page.goto('/admin-room');
+  await expect(page).toHaveURL(/roomCode=/);
+  await addPlayers(new URL(page.url()).searchParams.get('roomCode')!, players);
+  await expect(page.locator('.admin-container tbody tr')).toHaveCount(players);
+}
+
+test.afterEach(() => sockets.splice(0).forEach((socket) => socket.close()));
+
+const PHONES = [
+  ['iPhone SE avec les barres', 375, 548],
+  ['iPhone avec les barres', 390, 664],
+  ['Android avec les barres', 360, 690],
+  ['Android en plein écran', 360, 800],
+] as const;
+
+for (const [name, width, height] of PHONES) {
+  test.describe(name, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+    test('joueur : buzzer et morceau entiers au-dessus du classement', async ({ page }) => {
+      const roomCode = await createRoom();
+      await remember(page, { roomCode, pseudo: 'Testeur' });
+      await page.goto(`/client?roomCode=${roomCode}&pseudo=Testeur`);
+      const buzzer = page.getByRole('button', { name: /BUZZ/ });
+      const music = page.getByText('En attente de la prochaine piste');
+      await expect(music).toBeVisible();
+
+      const bar = (await page.locator('.ranking-header').boundingBox())!;
+      for (const element of [buzzer, music]) {
+        const box = (await element.boundingBox())!;
+        expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+      }
+      await expectNoPageScroll(page);
+    });
+  });
+}
+
+test.describe('téléphone couché', () => {
+  test.use({ viewport: { width: 750, height: 340 }, hasTouch: true, isMobile: true });
+
+  test('joueur : le paysage est masqué', async ({ page }) => {
+    const roomCode = await createRoom(1);
+    await page.goto(`/client?roomCode=${roomCode}&pseudo=Testeur`);
+    await expect(page.locator('.client-view')).toBeVisible();
+    const veil = await page.locator('.client-view').evaluate((view) => getComputedStyle(view, '::after').content);
+    expect(veil).toContain('portrait');
+  });
+});
+
+const ADMIN_SCREENS = [
+  ['portable', 1366, 657],
+  ['tablette couchée', 1180, 746],
+  ['tablette partagée', 640, 616],
+  ['moitié de tablette', 507, 1000],
+] as const;
+
+for (const [name, width, height] of ADMIN_SCREENS) {
+  test(`admin, ${name} : liste lisible et fermeture visible`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openAdmin(page, 14);
+
+    const list = await page.locator('.admin-container table').evaluate((table) => {
+      let parent = table.parentElement!;
+      while (!/(auto|scroll)/.test(getComputedStyle(parent).overflowY)) parent = parent.parentElement!;
+      return parent.clientHeight;
+    });
+    expect(list).toBeGreaterThanOrEqual(200);
+    await expect(page.getByRole('button', { name: 'Fermer la salle' })).toBeInViewport({ ratio: 1 });
+    await expectNoPageScroll(page);
+  });
+}
+
+test('admin, portable : « Kick joueur » montre l’essentiel d’une salle sans défiler', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 657 });
+  await openAdmin(page, 24);
+  await page.getByRole('button', { name: 'Kick joueur' }).click();
+  const rows = page.getByRole('dialog').locator('li');
+  await expect(rows).toHaveCount(24);
+  await expect(rows.nth(17)).toBeInViewport({ ratio: 1 });
+});
+
+test('en-tête : aucun débordement, admin connecté avec « Ma salle »', async ({ page }) => {
+  await remember(page, { ...ADMIN, roomCode: 'ABCDE', pseudo: 'Testeur' });
+  await page.goto('/classement');
+  for (const width of [360, 768, 1023, 1180, 1199, 1200, 1280]) {
+    await page.setViewportSize({ width, height: 700 });
+    expect((await overflow(page)).x, `largeur ${width}`).toBe(0);
+  }
+});
+
+for (const [width, height] of [[1920, 1080], [1280, 720], [1024, 768]] as const) {
+  test(`spectateur ${width}×${height} : tout le classement tient`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/spectator/${await createRoom()}`);
+    // 11 joueurs puis « et N autres joueurs »
+    const rows = page.locator('.spectator-view tbody tr');
+    await expect(rows).toHaveCount(12);
+    await expect(rows.last()).toBeInViewport({ ratio: 1 });
+    await expectNoPageScroll(page);
+  });
+}
+
+test('spectateur sur projecteur : « ARTISTE » tient sur une ligne', async ({ page }) => {
+  // Un morceau en cours demande un service de musique : le serveur socket est simulé
+  await page.routeWebSocket(/socket\.io/, (ws) => {
+    ws.send('0{"sid":"eio","upgrades":[],"pingInterval":100000,"pingTimeout":100000,"maxPayload":1000000}');
+    ws.onMessage((message) => {
+      if (message === '40') return ws.send('40{"sid":"sio"}');
+      if (!String(message).includes('"join_as_spectator"')) return;
+      ws.send('42' + JSON.stringify(['spectator_room_data', {
+        roomCode: 'ABCDE', players: {}, options: { roomType: 'Titre/Artiste', musicProvider: 'spotify' },
+        currentTrack: { id: 't1', artist: 'Artiste', title: 'Titre' }, artistFound: false, titleFound: false,
+      }]));
+    });
+  });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto('/spectator/ABCDE');
+  const label = page.getByText('ARTISTE', { exact: true });
+  await expect(label).toBeVisible();
+  const lines = await label.evaluate((span) => span.getBoundingClientRect().height / parseFloat(getComputedStyle(span).lineHeight));
+  expect(lines).toBeLessThan(1.5);
+});

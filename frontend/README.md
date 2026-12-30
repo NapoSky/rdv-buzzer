@@ -77,6 +77,17 @@ Tailwind 4, sans preflight. Les classes sont préfixées `tw:` (`tw:flex tw:dark
 - **Vue joueur** : portrait uniquement, doit tenir avec les barres du navigateur et en plein écran.
 - **Navigateurs** : Safari 15.4 au minimum (iPhone de 2016).
 
+### Tests de mise en page
+
+Ils vérifient que les écrans tiennent dans la fenêtre (téléphones, tablette partagée, portable, projecteur).
+Ils démarrent leur propre backend et leur propre front, sur un Redis **jetable**.
+
+```bash
+docker run --rm -d -p 6379:6379 redis
+pnpm exec playwright install chromium   # une seule fois
+pnpm test:layout                        # REDIS_URL pour un autre Redis
+```
+
 ---
 
 ## ⚙️ Variables d'environnement

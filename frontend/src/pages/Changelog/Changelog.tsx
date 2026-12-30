@@ -28,6 +28,10 @@ function Changelog() {
         },
         {
           type: "improvement",
+          text: "Admin : « Kick joueur » et « Modif. score » affichent les joueurs en colonnes."
+        },
+        {
+          type: "improvement",
           text: "Client : La salle se joue en portrait, le paysage est bloqué."
         },
         {
@@ -45,6 +49,10 @@ function Changelog() {
         {
           type: "fix",
           text: "Spectateur : La page tient dans la hauteur visible des téléphones et tablettes."
+        },
+        {
+          type: "fix",
+          text: "Spectateur : Sur projecteur, le titre, l’artiste et les paroles ne sont plus coupés."
         }
       ]
     },

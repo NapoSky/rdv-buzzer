@@ -24,6 +24,8 @@ build/
 coverage/
 report/
 .nyc_output/
+test-results/
+playwright-report/
 
 # Tests
 __tests__/

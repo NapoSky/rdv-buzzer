@@ -27,9 +27,11 @@
         "build": "vite build",
         "dev": "node scripts/copy-brand-assets.ts && vite",
         "preview": "vite preview",
-        "typecheck": "tsc --noEmit"
+        "typecheck": "tsc --noEmit",
+        "test:layout": "playwright test"
     },
     "devDependencies": {
+        "@playwright/test": "1.66.1",
         "@tailwindcss/vite": "4.3.5",
         "@types/node": "26.6.12",
         "@types/react": "19.3.4",
