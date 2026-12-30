@@ -8,6 +8,9 @@ export interface YouTubePlayer {
   playVideo: () => void;
   pauseVideo: () => void;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
+  mute: () => void;
+  unMute: () => void;
+  isMuted: () => boolean;
   nextVideo: () => void;
   previousVideo: () => void;
   getPlaylist: () => string[] | null;
@@ -31,6 +34,8 @@ declare global {
 }
 
 let activePlayer: YouTubePlayer | null = null;
+// Un son coupé par l'admin dans le lecteur doit le rester
+let mutedByGame = false;
 
 // Only a ready player may be registered: its methods do not exist before that.
 export function setActiveYouTubePlayer(player: YouTubePlayer | null) {
@@ -48,6 +53,15 @@ export const youtubePlayback = {
   pause: async () => activePlayer?.pauseVideo(),
   play: async () => activePlayer?.playVideo(),
   seek: async (_roomCode: string, positionMs: number) => activePlayer?.seekTo(positionMs / 1000, true),
+  mute: async () => {
+    if (!activePlayer || activePlayer.isMuted()) return;
+    activePlayer.mute();
+    mutedByGame = true;
+  },
+  unmute: async () => {
+    if (mutedByGame) activePlayer?.unMute();
+    mutedByGame = false;
+  },
   previous: async () => activePlayer?.previousVideo(),
   next: async () => activePlayer?.nextVideo(),
 };

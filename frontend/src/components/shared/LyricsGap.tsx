@@ -15,7 +15,7 @@ const LyricsGap = ({ round }: { round: LyricsRound }) => (
   <>
     <p className="tw:m-0 tw:mb-[0.3em] tw:max-w-full tw:wrap-anywhere tw:opacity-75">{round.before}</p>
     {round.phase === 'revealed'
-      ? <p className="tw:m-0 tw:max-w-full tw:wrap-anywhere tw:text-[#d97706] tw:motion-safe:animate-lyrics-tick tw:dark:text-[#fbbf24]">{round.answer}</p>
+      ? <p className="tw:m-0 tw:max-w-full tw:wrap-anywhere tw:text-(--lyrics-answer,#d97706) tw:motion-safe:animate-lyrics-tick tw:dark:text-[#fbbf24]">{round.answer}</p>
       : <LyricsBlanks count={round.words ?? 0} />}
   </>
 );

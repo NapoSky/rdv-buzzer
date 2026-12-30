@@ -81,6 +81,8 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     roomType: 'Titre/Artiste',
     lyricsGame: false,
     lyricsAutoNext: true,
+    lyricsAnswerDelay: 10,
+    lyricsNextDelay: 15,
     yearGame: false,
     yearAnswerSeconds: 15,
     pointsCorrect: 10,
@@ -504,16 +506,42 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
         )}
 
         {roomOptions.lyricsGame && (
-          <label className="tw:mb-3 tw:flex tw:items-center tw:gap-2">
-            <input
-              type="checkbox"
-              name="lyricsAutoNext"
-              className="tw:size-4 tw:shrink-0 tw:accent-brand"
-              checked={roomOptions.lyricsAutoNext}
-              onChange={handleOptionChange}
-            />
-            Morceau suivant automatique, 15 s après la réponse
-          </label>
+          <>
+            <Field label="Temps pour buzzer après la coupure (secondes) :">
+              <Input
+                type="number"
+                name="lyricsAnswerDelay"
+                min={3}
+                max={60}
+                value={roomOptions.lyricsAnswerDelay}
+                onChange={handleOptionChange}
+              />
+            </Field>
+
+            <label className="tw:mb-3 tw:flex tw:items-center tw:gap-2">
+              <input
+                type="checkbox"
+                name="lyricsAutoNext"
+                className="tw:size-4 tw:shrink-0 tw:accent-brand"
+                checked={roomOptions.lyricsAutoNext}
+                onChange={handleOptionChange}
+              />
+              Morceau suivant automatique quand quelqu'un a trouvé
+            </label>
+
+            {roomOptions.lyricsAutoNext && (
+              <Field label="Délai avant le morceau suivant (secondes) :">
+                <Input
+                  type="number"
+                  name="lyricsNextDelay"
+                  min={3}
+                  max={60}
+                  value={roomOptions.lyricsNextDelay}
+                  onChange={handleOptionChange}
+                />
+              </Field>
+            )}
+          </>
         )}
 
         <Field label="Points par bonne réponse :">

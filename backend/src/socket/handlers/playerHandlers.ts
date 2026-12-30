@@ -9,6 +9,7 @@ import SpectatorhandlersModule = require('./spectatorHandlers');
 const { syncSpectatorsAfterScoreUpdate } = SpectatorhandlersModule; // NOUVEAU: Import pour sync spectateurs
 import analyticsService = require('../../services/analyticsService'); // NOUVEAU: Import pour analytics
 import { emitWithTrack } from '../../services/musicTrack';
+import { markSolved } from '../../services/lyricsGameService';
 
 /**
  * Gère l'ajustement manuel du score par l'admin
@@ -125,6 +126,7 @@ function handleJudgeAnswer(socket, io, data) {
     }
     
     Room.updateTrackFoundStatus(roomCode, newArtistFound, newTitleFound);
+    if (isCorrectJudgment) markSolved(room);
 
     // --- 3. Émissions Socket ---
     // Émettre la mise à jour des joueurs (inclut nouveau score et potentiellement état buzzed)

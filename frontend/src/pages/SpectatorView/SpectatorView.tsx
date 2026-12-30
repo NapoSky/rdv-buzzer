@@ -592,8 +592,10 @@ useEffect(() => {
   const artistShown = foundArtist && announced.artist;
   const titleShown = foundTitle && announced.title;
   const isStandard = (roomOptions?.roomType || 'Standard') === 'Standard';
-  const artistRevealed = isStandard ? artistShown || titleShown : artistShown;
-  const titleRevealed = isStandard ? artistShown || titleShown : titleShown;
+  // « Finis les paroles » : le serveur donne titre et artiste d'office quand le morceau a des paroles
+  const given = Boolean(roomOptions?.lyricsGame && lyricsRound?.phase !== 'unavailable' && musicTrackInfo?.artist && musicTrackInfo.title);
+  const artistRevealed = given || (isStandard ? artistShown || titleShown : artistShown);
+  const titleRevealed = given || (isStandard ? artistShown || titleShown : titleShown);
 
   const hiddenCount = totalPlayers - 11;
 
@@ -667,6 +669,7 @@ useEffect(() => {
               key={musicTrackInfo.id || `${musicTrackInfo.artist}-${musicTrackInfo.title}`}
               roomCode={roomCode}
               track={musicTrackInfo}
+              oneLine={Boolean(roomOptions?.lyricsGame) && lyricsRound?.phase !== 'unavailable'}
               lyricsWanted={roomOptions?.lyricsEnabled !== false && (lyricsSinging !== null || yearPlaying || (isStandard ? foundArtist || foundTitle : foundArtist && foundTitle))}
               wordByWord={roomOptions?.lyricsWordByWord !== false}
               artistRevealed={artistRevealed}

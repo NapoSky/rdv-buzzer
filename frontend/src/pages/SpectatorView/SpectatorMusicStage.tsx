@@ -16,7 +16,11 @@ const CARDS = {
 // `compact` : avec les paroles, les deux cartes se serrent sur une ligne
 function cardSize(split: boolean, compact: boolean, length: number) {
   if (split) return 'tw:basis-[calc(50%-1vw)] tw:flex-col tw:gap-[0.5vh] tw:min-h-[19vh] tw:tracking-[0.1em] tw:text-[min(5.5vh,calc(6.5*var(--u)))]';
-  if (compact) return cn('tw:basis-[calc(50%-1vw)] tw:gap-[1.5vw] tw:min-h-[10vh]', length > 48 ? 'tw:text-[min(3vh,calc(5*var(--u)))]' : 'tw:text-[min(4.5vh,calc(6*var(--u)))]');
+  if (compact) return cn('tw:basis-[calc(50%-1vw)] tw:gap-[1.5vw] tw:min-h-[10vh]',
+    length > 48 ? 'tw:text-[min(3vh,calc(5*var(--u)))]'
+      // Dans une colonne étroite, un nom long s'étalait sur quatre lignes
+      : length > 24 ? 'tw:text-[min(4.5vh,calc(4.5*var(--u)))]'
+        : 'tw:text-[min(4.5vh,calc(6*var(--u)))]');
   return cn('tw:basis-full tw:gap-[1.5vw] tw:min-h-[15vh]',
     length > 48 ? 'tw:text-[min(4.5vh,calc(6.5*var(--u)))]'
       : length > 24 ? 'tw:text-[min(6vh,calc(8.5*var(--u)))]'
@@ -60,6 +64,8 @@ type SpectatorMusicStageProps = {
   titleRevealed: boolean;
   spinning: boolean;
   waiting: boolean;
+  /** « Finis les paroles » : les cartes restent sur une ligne du début à la fin, pour que rien ne saute. */
+  oneLine: boolean;
   /** Musique coupée, en mode « Finis les paroles » : la ligne à deviner, puis la réponse. */
   gap: LyricsRound | null;
   /** La même manche, musique en cours : les paroles défilent avec la ligne à deviner masquée. */
@@ -72,7 +78,7 @@ type SpectatorMusicStageProps = {
 // Le temps de lire la réponse, avant de rendre la place aux paroles qui défilent
 const ANSWER_SHOWN_MS = 6000;
 
-function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artistRevealed, titleRevealed, spinning, waiting, gap, singing, year, playerCount }: SpectatorMusicStageProps) {
+function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artistRevealed, titleRevealed, spinning, waiting, oneLine, gap, singing, year, playerCount }: SpectatorMusicStageProps) {
   const [artworkFailed, setArtworkFailed] = useState(false);
   const { playlistInfo } = track;
   const showArtwork = artistRevealed && titleRevealed && track.artworkUrl && !artworkFailed;
@@ -94,7 +100,8 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artist
   const vinylClass = cn('tw:h-full', waiting && 'tw:[animation-play-state:paused]!');
   const coverClass = 'tw:aspect-square tw:h-full tw:min-w-0 tw:rounded-[20px] tw:object-cover tw:shadow-[0_16px_40px_rgba(0,0,0,0.4)]';
   // Les deux visuels côte à côte doivent aussi tenir dans la largeur ; le duo jaquette + disque est plus large
-  const visualMax = showArtwork ? 'tw:max-h-[min(48vh,calc(36*var(--u)))]' : 'tw:max-h-[min(48vh,calc(44*var(--u)))]';
+  const singleMax = 'tw:max-h-[min(48vh,calc(44*var(--u)))]';
+  const visualMax = showArtwork ? 'tw:max-h-[min(48vh,calc(36*var(--u)))]' : singleMax;
   const vinyl = <Vinyl spinning={spinning} className={cn(vinylClass, visualMax, 'tw:relative tw:animate-vinyl-drop-late')} />;
   const revealedAny = artistRevealed || titleRevealed;
 
@@ -126,7 +133,7 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artist
             onError={(e) => { e.currentTarget.src = '/default-album-art.png'; }}
           />
         )}
-        {showArtwork ? (
+        {countdown ? <RoundClock round={countdown} className={cn('tw:h-full', singleMax)} /> : showArtwork ? (
           // La jaquette est posée devant, le disque dépasse sur la droite
           <div className={cn('tw:relative tw:aspect-[1.55] tw:h-full', visualMax)}>
             {/* La musique continue : le disque sort de la pochette et tourne toujours */}
@@ -138,19 +145,22 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artist
               onError={() => setArtworkFailed(true)}
             />
           </div>
-        ) : countdown ? <RoundClock round={countdown} className={cn('tw:h-full', visualMax)} /> : vinyl}
+        ) : vinyl}
       </div>
 
-      {/* Côte à côte tant que rien n'est trouvé : la platine gagne la hauteur. Le compte à rebours prend toute la place */}
-      {!countdown && (
+      {/* Côte à côte tant que rien n'est trouvé : la platine gagne la hauteur. Le compte à rebours de « Quelle année ? » prend toute la place */}
+      {(!countdown || oneLine) && (
         <div className="tw:flex tw:w-full tw:flex-wrap tw:gap-x-[min(2vw,calc(3*var(--u)))] tw:gap-y-[2vh]">
-          <RevealCard kind="artist" value={track.artist} revealed={artistRevealed} split={!revealedAny} compact={Boolean(showLyrics || showGap || yearResult)} />
-          <RevealCard kind="title" value={track.title} revealed={titleRevealed} split={!revealedAny} compact={Boolean(showLyrics || showGap || yearResult)} />
+          <RevealCard kind="artist" value={track.artist} revealed={artistRevealed} split={!revealedAny && !oneLine} compact={oneLine || Boolean(showLyrics || showGap || yearResult)} />
+          <RevealCard kind="title" value={track.title} revealed={titleRevealed} split={!revealedAny && !oneLine} compact={oneLine || Boolean(showLyrics || showGap || yearResult)} />
         </div>
       )}
 
       {showGap && (
-        <div className="tw:shrink-0 tw:text-center tw:text-[min(5.2vh,calc(7*var(--u)))] tw:font-extrabold tw:leading-[1.2] tw:animate-lyrics-in">
+        <div className={cn(
+          'tw:shrink-0 tw:text-center tw:text-[min(5.2vh,calc(7*var(--u)))] tw:font-extrabold tw:leading-[1.2] tw:animate-lyrics-in',
+          showArtwork && 'tw:text-white tw:[--lyrics-answer:#fbbf24] tw:[text-shadow:0_3px_12px_rgba(0,0,0,0.6)]',
+        )}>
           <LyricsGap round={gap!} />
         </div>
       )}

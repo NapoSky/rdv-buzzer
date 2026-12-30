@@ -325,6 +325,12 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
   const waitingForCut = lyricsPending && lyricsRound?.phase !== 'cut' && lyricsRound?.phase !== 'unavailable';
   const lyricsShown = !!roomOptions?.lyricsGame && !!musicTrackInfo && (lyricsRound?.phase === 'revealed' || (lyricsPending && lyricsRound?.phase === 'cut'));
   const buzzerDisabled = isDisabled || penalty !== null || waitingForCut;
+  // Un morceau sans paroles se joue en manche Standard : titre et artiste y sont bien à trouver
+  const lyricsHint = !roomOptions?.lyricsGame || foundArtist || foundTitle || lyricsRound?.phase === 'unavailable' ? undefined
+    : !musicTrackInfo ? 'En attente de la prochaine piste...'
+    : lyricsRound?.phase === 'playing' ? 'Écoute bien, la musique va se couper'
+    : lyricsRound?.phase === 'skip' ? 'Pas de refrain, morceau suivant...'
+    : 'La manche se prépare...';
 
   // Fonction pour buzzer (CORRIGÉE avec support touch optimisé)
 const handleBuzz = (e) => {
@@ -1513,6 +1519,7 @@ const handleBuzz = (e) => {
               roomType={roomOptions?.roomType || "Standard"}
               foundArtist={foundArtist}
               foundTitle={foundTitle}
+              lyricsHint={lyricsHint}
             />
           )}
         </div>

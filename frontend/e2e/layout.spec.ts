@@ -372,13 +372,16 @@ test('admin : un jeton refusé par le serveur ramène à l’accueil', async ({ 
 test.describe('Modes de jeu', () => {
   // Serveur simulé : une vraie manche demanderait un lecteur de musique et les paroles en ligne
   const options = { roomType: 'Standard', lyricsGame: true, musicProvider: 'youtube' };
+  const track = { artist: 'Les Testeurs', title: 'Une chanson au titre assez long', artworkUrl: '/default-album-art.png' };
   const gap = { phase: 'cut', before: 'Une ligne plutôt longue chantée juste avant la coupure du morceau', words: 9, remainingMs: 7000, running: false };
   const revealed = { ...gap, phase: 'revealed', answer: 'Neuf mots que tout le monde peut maintenant lire', remainingMs: 15000 };
   const lines = [{ timeMs: 5000, text: 'Première ligne' }, { timeMs: 10000, text: 'Ligne en cours' }, { timeMs: 15000, text: '', masked: 9 }];
   const simulate = (page: Page, round: object, event = 'lyrics_round', roomOptions: object = options) => page.routeWebSocket(/socket\.io/, (ws) => {
     const send = (event: string, data: unknown) => ws.send('42' + JSON.stringify([event, data]));
     const room = {
-      roomCode: 'ABCDE', options: roomOptions, paused: false, adminPresent: true, artistFound: false, titleFound: false, currentTrack: { id: 't1' },
+      roomCode: 'ABCDE', options: roomOptions, paused: false, adminPresent: true, artistFound: false, titleFound: false,
+      // Le serveur ne donne le morceau d'office qu'en « Finis les paroles »
+      currentTrack: roomOptions === options ? { id: 't1', ...track } : { id: 't1' },
       players: { p1: { pseudo: 'Testeur', score: 0, isAdmin: false, buzzed: false, disconnected: false } },
     };
     ws.send('0{"sid":"eio","upgrades":[],"pingInterval":100000,"pingTimeout":100000,"maxPayload":1000000}');
@@ -415,6 +418,8 @@ test.describe('Modes de jeu', () => {
     await simulate(page, { phase: 'playing' });
     await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
     await expect(page.getByText('Attends la coupure')).toBeVisible();
+    await expect(page.getByText('Écoute bien, la musique va se couper')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText(/manquant/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: /BUZZ/ })).toBeDisabled();
   });
 
@@ -428,6 +433,8 @@ test.describe('Modes de jeu', () => {
       expect((await timer.boundingBox())!.height).toBeGreaterThan(height * 0.18);
       await expect(page.getByText(gap.before)).toBeInViewport({ ratio: 1 });
       await expect(page.getByRole('img', { name: '9 mots à trouver' })).toBeInViewport({ ratio: 1 });
+      // Titre et artiste sont donnés d'office, y compris pendant le compte à rebours
+      for (const text of [track.artist, track.title]) await expect(page.getByText(text)).toBeInViewport({ ratio: 1 });
       await expectNoPageScroll(page);
     });
   }
@@ -445,6 +452,7 @@ test.describe('Modes de jeu', () => {
     await simulate(page, { phase: 'playing' });
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/spectator/ABCDE');
+    await expect(page.getByText(track.title)).toBeInViewport({ ratio: 1 });
     await expect(page.getByText('Ligne en cours')).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole('img', { name: '9 mots à trouver' })).toBeInViewport({ ratio: 1 });
     await expectNoPageScroll(page);

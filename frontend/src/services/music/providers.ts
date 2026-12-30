@@ -1,6 +1,6 @@
 import spotifyConnectedIcon from '../../assets/icons/spotify-connected.svg';
 import spotifyDisconnectedIcon from '../../assets/icons/spotify-disconnected.svg';
-import { authenticateSpotify, disconnectSpotify, isSpotifyAuthenticated, pausePlayback, resumePlayback, seekPlayback, skipToNext, skipToPrevious } from '../api/spotifyService';
+import { authenticateSpotify, disconnectSpotify, isSpotifyAuthenticated, mutePlayback, pausePlayback, resumePlayback, seekPlayback, skipToNext, skipToPrevious, unmutePlayback } from '../api/spotifyService';
 import { youtubePlayback } from './youtube';
 
 export interface MusicStatus {
@@ -19,6 +19,9 @@ export interface MusicPlayback {
   pause: (roomCode: string) => Promise<unknown>;
   play: (roomCode: string) => Promise<unknown>;
   seek: (roomCode: string, positionMs: number) => Promise<unknown>;
+  /** Répond `success: false` quand l'appareil ne permet pas de couper son volume. */
+  mute: (roomCode: string) => Promise<unknown>;
+  unmute: (roomCode: string) => Promise<unknown>;
   previous: (roomCode: string) => Promise<unknown>;
   next: (roomCode: string) => Promise<unknown>;
 }
@@ -46,6 +49,8 @@ const spotify: MusicProvider = {
   pause: pausePlayback,
   play: resumePlayback,
   seek: seekPlayback,
+  mute: mutePlayback,
+  unmute: unmutePlayback,
   previous: skipToPrevious,
   next: skipToNext,
 };

@@ -15,6 +15,7 @@ import MusicControls from '../MusicControls/MusicControls';
 import LyricsRoundBar from '../LyricsRoundBar/LyricsRoundBar';
 import { useLyricsRound, useYearRound } from '../../../hooks/useGameRound';
 import YearRoundBar from '../YearRoundBar/YearRoundBar';
+import { useSilentTransition } from '../../../hooks/useSilentTransition';
 import { useNotification } from '../../../contexts/NotificationContext';
 import { getSocket, createRoom, joinRoom, on, off, resetBuzzer, togglePause, kickPlayer, closeRoom, judgeResponse, adjustScore, forceShowTitle, forceShowArtist, forceHideTitle, forceHideArtist } from '../../../services/socket/socketService';
 import { ExclamationTriangleIcon, CheckIcon } from '@radix-ui/react-icons'; 
@@ -122,8 +123,13 @@ function AdminRoomView() {
       setMusicPlaying(playingAfter);
     }
   };
-  const initializationAttempted = useRef(false);
-  const joinedSocketId = useRef<string | undefined>(undefined);
+  const { silence, restore } = useSilentTransition(provider, roomCode, runMusicCommand);
+  const nextTrack = async () => {
+    if (!musicConnected) return;
+    if (currentRoomOptions.lyricsGame) await silence();
+    await runMusicCommand(provider.next);
+  };
+  const initializationAttempted = useRef(false);  const joinedSocketId = useRef<string | undefined>(undefined);
   const joiningRoom = useRef(false);
   const [foundArtist, setFoundArtist] = useState(false);
   const [foundTitle, setFoundTitle] = useState(false);
@@ -504,8 +510,16 @@ function AdminRoomView() {
     if (musicConnected) void runMusicCommand(provider.pause, false);
   });
 
+  const onLyricsRound = useEffectEvent(({ phase, playing }: { phase: string; playing?: boolean }) => {
+    if (phase === 'loading' && musicConnected) void silence(playing);
+  });
+
+  const onLyricsMute = useEffectEvent(() => {
+    if (musicConnected) void silence();
+  });
+
   const onLyricsSeek = useEffectEvent(({ positionMs }: { positionMs: number }) => {
-    if (musicConnected) void runMusicCommand(code => provider.seek(code, positionMs));
+    if (musicConnected) void restore(code => provider.seek(code, positionMs));
   });
 
   const onLyricsReveal = useEffectEvent(() => {
@@ -513,7 +527,7 @@ function AdminRoomView() {
   });
 
   const onLyricsNext = useEffectEvent(() => {
-    if (musicConnected) void runMusicCommand(provider.next);
+    void nextTrack();
   });
 
   const onSpotifyStatus = useEffectEvent((data: { action: string }) => {
@@ -535,6 +549,8 @@ function AdminRoomView() {
     on('room_options_updated', onRoomOptionsUpdated);
     on('spotify_status', onSpotifyStatus);
     on('lyrics_cut', onLyricsCut);
+    on('lyrics_round', onLyricsRound);
+    on('lyrics_mute', onLyricsMute);
     on('lyrics_seek', onLyricsSeek);
     on('lyrics_reveal', onLyricsReveal);
     on('lyrics_next', onLyricsNext);
@@ -554,6 +570,8 @@ function AdminRoomView() {
       off('room_options_updated', onRoomOptionsUpdated); 
       off('spotify_status', onSpotifyStatus);
       off('lyrics_cut', onLyricsCut);
+      off('lyrics_round', onLyricsRound);
+      off('lyrics_mute', onLyricsMute);
       off('lyrics_seek', onLyricsSeek);
       off('lyrics_reveal', onLyricsReveal);
       off('lyrics_next', onLyricsNext);
@@ -1014,10 +1032,6 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
     if (musicConnected) void runMusicCommand(provider.play, true);
   };
 
-  const playNextTrack = () => {
-    if (musicConnected) void runMusicCommand(provider.next);
-  };
-
   const handlePassage = (direction: 'previous' | 'next') => {
     getSocket().emit('lyrics_passage', { roomCode, direction }, ({ error, positionMs }: { error?: string; positionMs?: number }) => {
       if (error) return notifyError(error);
@@ -1108,7 +1122,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
                   disabled={!musicConnected}
                   onPrevious={() => void runMusicCommand(provider.previous)}
                   onToggle={() => void runMusicCommand(musicPlaying ? provider.pause : provider.play, !musicPlaying)}
-                  onNext={() => void runMusicCommand(provider.next)}
+                  onNext={() => void nextTrack()}
                 />
               )}
               <MusicMenu
@@ -1142,7 +1156,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
               track={currentTrackInfo}
               onYear={year => getSocket().emit('year_set', { roomCode, year }, ({ error }: { error?: string }) => error && notifyError(error))}
               onReveal={() => getSocket().emit('year_reveal', { roomCode })}
-              onNext={playNextTrack}
+              onNext={() => void nextTrack()}
             />
           )}
           {currentRoomOptions.lyricsGame && currentTrackInfo && (lyricsRound?.phase === 'revealed' || (!foundArtist && !foundTitle)) && (
@@ -1153,7 +1167,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
               onAutoNextChange={enabled => getSocket().emit('set_lyrics_auto_next', { roomCode, enabled })}
               onReveal={handleLyricsReveal}
               onPassage={handlePassage}
-              onNext={playNextTrack}
+              onNext={() => void nextTrack()}
               onStay={() => getSocket().emit('lyrics_stay', { roomCode })}
               onLeadChange={leadMs => getSocket().emit('lyrics_cut_lead', { roomCode, leadMs })}
             />
@@ -1348,6 +1362,10 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
           onOpen={() => setYoutubeOpen(true)}
           onClose={() => setYoutubeOpen(false)}
           onPlayingChange={setMusicPlaying}
+          onNext={() => void nextTrack()}
+          onNewVideo={() => {
+            if (currentRoomOptions.lyricsGame) void silence();
+          }}
         />
       )}
 

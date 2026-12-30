@@ -2,16 +2,18 @@ import type { Server, Socket } from 'socket.io';
 import roomModule = require('../models/Room');
 import logger = require('../utils/logger');
 import { currentPlayback, normalize, syncedLines, type LyricLine } from './lyricsService';
+import { announceTrack, emitWithTrack } from './musicTrack';
 import type { RoomState, Track } from '../types/game';
 
 /** « Finis les paroles » : une manche Standard où la musique se coupe juste avant une ligne à deviner. */
 interface Round {
   track: Track;
   /**
-   * `choose` : pas de refrain reconnu, l'admin choisit le passage.
+   * `skip` : pas de refrain reconnu, on passe au morceau suivant.
+   * `choose` : l'admin choisit le passage.
    * `unavailable` : pas de paroles synchronisées, le morceau se joue en manche Standard.
    */
-  phase: 'loading' | 'choose' | 'playing' | 'cut' | 'revealed' | 'unavailable';
+  phase: 'loading' | 'skip' | 'choose' | 'playing' | 'cut' | 'revealed' | 'unavailable';
   lines: LyricLine[];
   index: number;
   /** Le lecteur est attendu à cette position, juste avant le passage. */
@@ -20,18 +22,31 @@ interface Round {
   /** Temps restant pour buzzer (`cut`) ou avant le morceau suivant (`revealed`). */
   remainingMs?: number;
   running?: boolean;
+  /** Un joueur a chanté juste. */
+  solved?: boolean;
+  /** Personne n'a trouvé : passage suivant du morceau, et position où le rouvrir. */
+  next?: { index: number; fromMs: number };
+  askedSkip?: boolean;
+  /** Coupe le son quand le morceau va s'enchaîner de lui-même. */
+  ending?: ReturnType<typeof setTimeout>;
 }
 
 const LATEST_CHORUS = 0.6;
 // Le temps d'entendre un peu le morceau avant une coupure
 const RUN_UP_MS = 15_000;
-const ANSWER_MS = 10_000;
 // Un buzz de dernière seconde est encore en route ou en arbitrage
 const LATE_BUZZ_MS = 600;
 // Après une mauvaise réponse, le temps que les autres réagissent
 const MIN_ANSWER_MS = 3_000;
-const AFTER_REVEAL_MS = 15_000;
+// Personne n'a trouvé : la réponse reste affichée, puis il faut un peu d'élan avant le trou suivant
+const ANSWER_SHOWN_MS = 8_000;
+const MIN_AHEAD_MS = 4_000;
+// Une playlist sans aucun refrain ne doit pas défiler sans fin
+const MAX_SKIPPED_IN_A_ROW = 5;
 const TICK_MS = 100;
+// La fin du morceau est guettée entre deux relevés de position, puis le son coupé juste avant
+const END_WATCH_MS = 4_000;
+const MUTE_BEFORE_END_MS = 1_000;
 // Des relevés de l'ancienne position arrivent encore pendant que le lecteur se déplace
 const SEEK_TIMEOUT_MS = 5_000;
 // Au-delà, la ligne a déjà été entendue : on en prend une autre
@@ -39,6 +54,10 @@ const MISSED_MS = 1_500;
 const MAX_LEAD_MS = 3_000;
 
 const rounds = new WeakMap<RoomState, Round>();
+const skipped = new WeakMap<RoomState, number>();
+
+const answerMs = ({ options }: RoomState) => (options.lyricsAnswerDelay ?? 10) * 1000;
+const nextMs = ({ options }: RoomState) => (options.lyricsNextDelay ?? 15) * 1000;
 
 function currentRound(room?: RoomState) {
   const round = room && rounds.get(room);
@@ -98,14 +117,17 @@ function describe(room: RoomState, round: Round, forAdmin: boolean) {
     answer: forAdmin || revealed ? line?.text : undefined,
     remainingMs: round.remainingMs === undefined ? undefined : Math.max(0, Math.round(round.remainingMs)),
     running: round.running,
-    ...(forAdmin && { cutAtMs: line?.timeMs, leadMs: cutLead(room),
+    totalMs: round.phase === 'cut' ? answerMs(room) : undefined,
+    again: revealed ? !!round.next : undefined,
+    ...(forAdmin && { cutAtMs: line?.timeMs, leadMs: cutLead(room), playing: currentPlayback(room)?.playing,
       hasPrevious: choices[0] < round.index, hasNext: choices.at(-1) > round.index }),
   };
 }
 
 function publish(server: Server, room: RoomState, round: Round) {
   if (room.adminId) server.to(room.adminId).emit('lyrics_round', describe(room, round, true));
-  server.to(room.code).except(room.adminId ?? []).emit('lyrics_round', describe(room, round, false));
+  // La recherche des paroles ne regarde que l'admin : les écrans gardent le morceau précédent
+  if (round.phase !== 'loading') server.to(room.code).except(room.adminId ?? []).emit('lyrics_round', describe(room, round, false));
 }
 
 function setPhase(server: Server, room: RoomState, round: Round, phase: Round['phase']) {
@@ -118,6 +140,7 @@ function setPhase(server: Server, room: RoomState, round: Round, phase: Round['p
 /** Prépare un passage, et donne la position où placer le lecteur. */
 function choose(server: Server, room: RoomState, round: Round, index: number) {
   round.index = index;
+  round.solved = false;
   const positionMs = Math.max(0, round.lines[index].timeMs - RUN_UP_MS);
   round.seek = { positionMs, until: Date.now() + SEEK_TIMEOUT_MS };
   setPhase(server, room, round, 'playing');
@@ -139,14 +162,16 @@ function countDown(server: Server, room: RoomState, round: Round, phase: 'cut' |
   const manual = () => phase === 'revealed' && room.options.lyricsAutoNext === false;
   if (manual()) return setPhase(server, room, round, phase);
   round.phase = phase;
-  round.remainingMs = phase === 'cut' ? ANSWER_MS : AFTER_REVEAL_MS;
+  round.remainingMs = phase === 'cut' ? answerMs(room) : nextMs(room);
   round.running = !held();
   publish(server, room, round);
 
   let last = Date.now();
   round.timer = setInterval(() => {
     if (!isCurrent(room, round)) return clearTimeout(round.timer);
-    if (phase === 'cut' && room.trackIsFullyFound) return countDown(server, room, round, 'revealed');
+    if (phase === 'cut' && room.trackIsFullyFound) {
+      return round.solved ? countDown(server, room, round, 'revealed') : carryOn(server, room, round);
+    }
 
     if (manual()) return setPhase(server, room, round, phase);
 
@@ -170,7 +195,41 @@ function countDown(server: Server, room: RoomState, round: Round, phase: 'cut' |
   }, TICK_MS);
 }
 
+/** Personne n'a trouvé : la musique continue jusqu'à un autre passage, et seul l'admin change de morceau. */
+function carryOn(server: Server, room: RoomState, round: Round) {
+  const fromMs = Math.max(round.lines[round.index].timeMs, currentPlayback(room)?.positionMs ?? 0) + ANSWER_SHOWN_MS;
+  const index = passages(round.lines).find(choice => choice > round.index && round.lines[choice].timeMs >= fromMs + MIN_AHEAD_MS);
+  round.next = index === undefined ? undefined : { index, fromMs };
+  setPhase(server, room, round, 'revealed');
+}
+
+/** Masque à nouveau la réponse et rouvre les buzzers, pour un autre trou dans le même morceau. */
+function reopen(server: Server, room: RoomState, round: Round) {
+  const { Room } = roomModule;
+  Room.updateTrackFoundStatus(room.code, false, false);
+  Room.clearBuzz(room.code);
+  for (const player of Object.values(room.players)) {
+    player.buzzed = false;
+    delete player.penalty;
+  }
+  emitWithTrack(server, room.code, 'judge_answer', trackInfo => ({ trackInfo, artistFound: false, titleFound: false }));
+  server.to(room.code).emit('update_players', room.players);
+  server.to(room.code).emit('reset_buzzer');
+
+  round.index = round.next.index;
+  round.next = round.seek = undefined;
+  setPhase(server, room, round, 'playing');
+}
+
 function schedule(server: Server, room: RoomState, round: Round) {
+  if (round.phase === 'skip' && !round.askedSkip && !room.paused) {
+    round.askedSkip = true;
+    askAdmin(server, room, 'lyrics_next');
+  }
+  if (round.phase === 'revealed' && round.next) {
+    const playback = currentPlayback(room);
+    if (playback?.playing && playback.positionMs >= round.next.fromMs) reopen(server, room, round);
+  }
   if (round.phase !== 'playing') return;
   clearTimeout(round.timer);
   const playback = currentPlayback(room);
@@ -208,12 +267,53 @@ export async function followPlayback(server: Server, roomCode: string) {
     // Une recherche en échec est déjà journalisée par le service
     round.lines = await syncedLines(room).catch(() => []);
     if (currentRound(room) !== round) return;
-    if (!passages(round.lines).length) return setPhase(server, room, round, 'unavailable');
-    const start = chorus(round.lines);
-    if (start === undefined) return setPhase(server, room, round, 'choose');
-    askAdmin(server, room, 'lyrics_seek', { positionMs: choose(server, room, round, start) });
+    room.currentTrack.hasLyrics = passages(round.lines).length > 0;
+    announceTrack(server, room.code);
+    place(server, room, round);
   }
+  muteBeforeEnd(server, room, round);
   schedule(server, room, round);
+}
+
+function muteBeforeEnd(server: Server, room: RoomState, round: Round) {
+  clearTimeout(round.ending);
+  const playback = currentPlayback(room);
+  const left = playback?.playing ? playback.durationMs - playback.positionMs : Infinity;
+  if (left > END_WATCH_MS) return;
+  round.ending = setTimeout(() => {
+    if (isCurrent(room, round)) askAdmin(server, room, 'lyrics_mute');
+  }, Math.max(0, left - MUTE_BEFORE_END_MS));
+}
+
+/**
+ * Décide du sort d'un nouveau morceau. Sauf s'il est zappé, `lyrics_seek` dit à la page de l'admin
+ * où placer le lecteur : elle ne rend le son qu'à ce moment-là.
+ */
+function place(server: Server, room: RoomState, round: Round) {
+  const ready = (positionMs: number) => askAdmin(server, room, 'lyrics_seek', { positionMs });
+  if (!passages(round.lines).length) {
+    setPhase(server, room, round, 'unavailable');
+    return ready(0);
+  }
+  const start = chorus(round.lines);
+  if (start !== undefined) {
+    skipped.delete(room);
+    return ready(choose(server, room, round, start));
+  }
+  const count = (skipped.get(room) ?? 0) + 1;
+  if (count <= MAX_SKIPPED_IN_A_ROW) {
+    skipped.set(room, count);
+    return setPhase(server, room, round, 'skip');
+  }
+  skipped.delete(room);
+  setPhase(server, room, round, 'choose');
+  ready(0);
+}
+
+/** Une bonne réponse jugée : contrairement à une révélation, elle permet d'enchaîner. */
+export function markSolved(room: RoomState) {
+  const round = currentRound(room);
+  if (round) round.solved = true;
 }
 
 /** Le buzzer n'est ouvert que pendant le compte à rebours qui suit la coupure. */

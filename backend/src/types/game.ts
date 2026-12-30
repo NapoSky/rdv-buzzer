@@ -15,8 +15,12 @@ export interface RoomOptions {
   lyricsGame?: boolean;
   /** Avance de la coupure ; absent : selon le service de musique. */
   lyricsCutLeadMs?: number;
-  /** Absent : le morceau suivant démarre tout seul après la révélation. */
+  /** Absent : après une bonne réponse, le morceau suivant démarre tout seul. */
   lyricsAutoNext?: boolean;
+  /** Secondes pour buzzer après la coupure ; absent : 10. */
+  lyricsAnswerDelay?: number;
+  /** Secondes entre une bonne réponse et le morceau suivant ; absent : 15. */
+  lyricsNextDelay?: number;
   /** « Quelle année ? » : salle Standard où chacun choisit une année sur son téléphone. */
   yearGame?: boolean;
   /** Temps pour répondre ; absent : 15 secondes. */
@@ -51,6 +55,8 @@ export interface Track {
   /** Sortie de l'album joué, donnée par Spotify. Réservée à l'admin, comme le reste de la réponse. */
   releaseYear?: number;
   playlistInfo?: PlaylistInfo | null;
+  /** « Finis les paroles » : une ligne peut être devinée, titre et artiste ne sont pas à trouver. */
+  hasLyrics?: boolean;
 }
 
 /** Position du lecteur, relevée à l'instant `at`. */

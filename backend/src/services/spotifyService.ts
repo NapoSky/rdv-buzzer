@@ -111,6 +111,28 @@ const sendCommand = async (roomCode, command: (api: SpotifyWebApi) => Promise<un
   }
 };
 
+const mutedVolumes = new Map<string, { volume: number; timer: ReturnType<typeof setTimeout> }>();
+// La page de l'admin peut disparaître pendant le silence : le volume revient quand même
+const MUTE_LIMIT_MS = 15_000;
+
+const mute = (roomCode) => sendCommand(roomCode, async api => {
+  if (!mutedVolumes.has(roomCode)) {
+    const device = (await api.getMyCurrentPlaybackState()).body?.device as { supports_volume?: boolean; volume_percent?: number };
+    // iPhone, iPad et certaines enceintes ne laissent pas régler leur volume
+    if (!device?.supports_volume) throw new Error('Volume non réglable sur cet appareil');
+    mutedVolumes.set(roomCode, { volume: device.volume_percent, timer: setTimeout(() => void unmute(roomCode), MUTE_LIMIT_MS).unref() });
+  }
+  await api.setVolume(0);
+});
+
+const unmute = async (roomCode) => {
+  const muted = mutedVolumes.get(roomCode);
+  if (!muted) return { success: true };
+  clearTimeout(muted.timer);
+  mutedVolumes.delete(roomCode);
+  return sendCommand(roomCode, api => api.setVolume(muted.volume));
+};
+
 const skipToNext = (roomCode) => sendCommand(roomCode, api => api.skipToNext());
 const skipToPrevious = (roomCode) => sendCommand(roomCode, api => api.skipToPrevious());
 const seekPlayback = (roomCode, positionMs: number) => sendCommand(roomCode, api => api.seek(positionMs));
@@ -713,6 +735,8 @@ export = {
   resumePlayback,
   skipToNext,
   seekPlayback,
+  mute,
+  unmute,
   skipToPrevious,
   getAuthorizationUrl,
   storeTokenForRoom,

@@ -211,13 +211,15 @@ class Room {
   static getPublicTrack(roomCode): Track | null {
     const room = this.get(roomCode);
     if (!room?.currentTrack) return null;
-    const { artist, title, artworkUrl, playlistInfo } = room.currentTrack;
+    const { artist, title, artworkUrl, playlistInfo, hasLyrics } = room.currentTrack;
     const all = room.trackIsFullyFound;
+    // « Finis les paroles » : la réponse est une phrase, le morceau est donné d'office
+    const given = all || (room.options.lyricsGame && hasLyrics);
     return {
       id: String(room.trackChangedAt),
-      artist: all || room.artistFound ? artist : undefined,
-      title: all || room.titleFound ? title : undefined,
-      artworkUrl: all ? artworkUrl : undefined,
+      artist: given || room.artistFound ? artist : undefined,
+      title: given || room.titleFound ? title : undefined,
+      artworkUrl: given ? artworkUrl : undefined,
       // L'id de la playlist et la position désigneraient le morceau
       playlistInfo: playlistInfo && { ...playlistInfo, id: undefined },
     };
