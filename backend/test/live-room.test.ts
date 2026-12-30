@@ -3,13 +3,16 @@ import type { AddressInfo } from 'node:net';
 import { io as connect, type Socket } from 'socket.io-client';
 import initializeSockets = require('../src/socket');
 import logger = require('../src/utils/logger');
+import roomModule = require('../src/models/Room');
+import { login, verifyToken } from '../src/services/authService';
 import type { Player } from '../src/types/game';
 
-const secret = 'local-test-app-secret';
+const testEnv = { APP_SECRET: 'local-test-app-secret', ADMIN_PASSWORD: 'boss', OPERATOR_PASSWORD: 'helper' };
+let token: string;
 const clients: Socket[] = [];
 let server: ReturnType<typeof initializeSockets>;
 let url: string;
-const previousSecret = process.env.APP_SECRET;
+const previousEnv = { ...process.env };
 
 function openClient() {
   const socket = connect(url, { transports: ['websocket'], reconnection: false });
@@ -34,7 +37,8 @@ function event<T>(socket: Socket, name: string) {
 beforeAll(async () => {
   jest.spyOn(logger, 'info').mockImplementation(() => {});
   jest.spyOn(logger, 'warn').mockImplementation(() => {});
-  process.env.APP_SECRET = secret;
+  Object.assign(process.env, testEnv);
+  token = await login(testEnv.ADMIN_PASSWORD);
   const app = jest.requireActual<typeof import('../src/app')>('../src/app');
   const http = createServer(app);
   server = initializeSockets(http);
@@ -46,8 +50,7 @@ afterAll(async () => {
   for (const socket of clients) socket.disconnect();
   await server?.close();
   jest.restoreAllMocks();
-  if (previousSecret === undefined) delete process.env.APP_SECRET;
-  else process.env.APP_SECRET = previousSecret;
+  process.env = previousEnv;
 });
 
 test('preserves the REST and Socket.IO contracts for a complete room session', async () => {
@@ -55,7 +58,7 @@ test('preserves the REST and Socket.IO contracts for a complete room session', a
   const player = openClient();
   const spectator = openClient();
 
-  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', {
+  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', { token,
     roomType: 'Standard',
     saveRoom: false,
     spotifyEnabled: false,
@@ -63,7 +66,7 @@ test('preserves the REST and Socket.IO contracts for a complete room session', a
   expect(roomCode).toEqual(expect.any(String));
 
   const adminState = await admin.timeout(3_000).emitWithAck('join_room', {
-    roomCode, pseudo: 'Admin', isAdmin: true,
+    roomCode, pseudo: 'Admin', isAdmin: true, token,
   });
   expect(adminState.adminPresent).toBe(true);
 
@@ -87,7 +90,7 @@ test('preserves the REST and Socket.IO contracts for a complete room session', a
   admin.emit('set_lyrics_word_by_word', { roomCode, enabled: false });
   expect((await options).lyricsWordByWord).toBe(false);
 
-  const headers = { Authorization: `Bearer ${secret}` };
+  const headers = { Authorization: `Bearer ${token}` };
   const rooms = await fetch(`${url}/api/rooms/list`, { headers });
   expect(rooms.status).toBe(200);
   expect(await rooms.json()).toHaveProperty(roomCode);
@@ -104,13 +107,13 @@ test('publishes ordered pause, judgment, penalty and reset transitions to the th
   const admin = openClient();
   const player = openClient();
   const spectator = openClient();
-  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', {
+  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', { token,
     roomType: 'Titre/Artiste',
     penaltyDelay: 0.4,
     saveRoom: false,
     spotifyEnabled: false,
   });
-  await admin.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Admin', isAdmin: true });
+  await admin.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Admin', isAdmin: true, token });
   await player.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Aline' });
   const spectatorJoined = event(spectator, 'spectator_room_data');
   spectator.emit('join_as_spectator', { roomCode });
@@ -194,11 +197,11 @@ test('publishes ordered pause, judgment, penalty and reset transitions to the th
 test('restores a player score and current pause state on a new transport', async () => {
   const admin = openClient();
   const player = openClient();
-  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', {
+  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', { token,
     roomType: 'Standard',
     saveRoom: false,
   });
-  await admin.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Admin', isAdmin: true });
+  await admin.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Admin', isAdmin: true, token });
   const identity = { roomCode, pseudo: 'Aline' };
   await player.timeout(3_000).emitWithAck('join_room', identity);
   const oldId = player.id;
@@ -235,8 +238,8 @@ test('restores a player score and current pause state on a new transport', async
 async function openScoredRoom(pseudo: string, score: number) {
   const admin = openClient();
   const player = openClient();
-  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', { saveRoom: true });
-  await admin.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Admin', isAdmin: true });
+  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', { token, saveRoom: true });
+  await admin.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Admin', isAdmin: true, token });
   await player.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo });
   const updated = event<Record<string, Player>>(player, 'update_players');
   admin.emit('adjust_score', { roomCode, playerId: player.id, adjustment: score });
@@ -247,7 +250,7 @@ async function openScoredRoom(pseudo: string, score: number) {
 function closeWithRest(roomCode: string) {
   return fetch(`${url}/api/rooms/close`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ roomCode }),
   });
 }
@@ -332,7 +335,7 @@ rankingIntegration('preserves all scores when rooms close concurrently on Redis'
     });
     const edit = fetch(`${url}/api/ranking/modifyEntry`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ pseudo: previous.pseudo, entryIndex: 0, score: 9 }),
     });
     try {
@@ -358,8 +361,8 @@ test('allows an admin to rejoin after disconnect without taking over an active a
   const admin = openClient();
   const player = openClient();
   const reconnecting = openClient();
-  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', { saveRoom: false });
-  const identity = { roomCode, pseudo: 'Admin', isAdmin: true };
+  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', { token, saveRoom: false });
+  const identity = { roomCode, pseudo: 'Admin', isAdmin: true, token };
   await admin.timeout(3_000).emitWithAck('join_room', identity);
   await player.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Aline' });
 
@@ -397,12 +400,12 @@ test('shares track changes and buzzer timing for a room using another music prov
   const spectator = openClient();
   let roomCode: string;
   try {
-    const created = await admin.timeout(3_000).emitWithAck('create_room', {
+    const created = await admin.timeout(3_000).emitWithAck('create_room', { token,
       musicProvider: 'fixture', roomType: 'Titre/Artiste', saveRoom: false,
     });
     roomCode = created.roomCode;
     expect(created.roomOptions).toMatchObject({ musicProvider: 'fixture', spotifyEnabled: false });
-    await admin.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Admin', isAdmin: true });
+    await admin.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Admin', isAdmin: true, token });
     await player.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Aline' });
     expect(provider.startMonitoring).toHaveBeenCalledWith(roomCode);
 
@@ -463,10 +466,10 @@ test('filters rankings by year and by month with single query values', async () 
 test('keeps room codes, player ids and pseudos sent by clients away from Object.prototype', async () => {
   const admin = openClient();
   const attacker = openClient();
-  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', { saveRoom: false });
-  await admin.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Admin', isAdmin: true });
+  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', { token, saveRoom: false });
+  await admin.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Admin', isAdmin: true, token });
 
-  await expect(attacker.timeout(3_000).emitWithAck('join_room', { roomCode: '__proto__', pseudo: 'x', isAdmin: true }))
+  await expect(attacker.timeout(3_000).emitWithAck('join_room', { roomCode: '__proto__', pseudo: 'x', isAdmin: true, token }))
     .resolves.toEqual({ closed: true });
   admin.emit('adjust_score', { roomCode, playerId: '__proto__', adjustment: 5 });
   await admin.timeout(3_000).emitWithAck('time_sync', Date.now());
@@ -493,3 +496,82 @@ test('survives events sent without payload or acknowledgement', async () => {
     .resolves.toEqual({ closed: true });
 });
 
+
+test('gives a role for the right password only', async () => {
+  const post = (body: object) => fetch(`${url}/api/auth/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const accepted = await post({ password: testEnv.ADMIN_PASSWORD });
+  expect((await accepted.json()).token).toMatch(/^admin_full\./);
+  for (const body of [{ password: 'nope' }, { password: ['boss'] }, {}]) expect((await post(body)).status).toBe(401);
+});
+
+test('refuses forged, expired and outdated tokens', async () => {
+  expect(verifyToken(token)).toBe('admin_full');
+  const operator = await login(testEnv.OPERATOR_PASSWORD);
+  const [, expires, signature] = operator.split('.');
+  expect(verifyToken(`admin_full.${expires}.${signature}`)).toBeNull();
+  expect(verifyToken(`admin_operator.${Number(expires) + 1}.${signature}`)).toBeNull();
+  for (const bad of [undefined, '', testEnv.APP_SECRET, 'constructor.9999999999999.x', `${operator}.x`]) expect(verifyToken(bad)).toBeNull();
+
+  const now = jest.spyOn(Date, 'now').mockReturnValue(Number(expires));
+  expect(verifyToken(operator)).toBeNull();
+  now.mockRestore();
+
+  process.env.OPERATOR_PASSWORD = 'changed';
+  expect(verifyToken(operator)).toBeNull();
+  delete process.env.OPERATOR_PASSWORD;
+  expect(await login('')).toBeNull();
+  expect(verifyToken(operator)).toBeNull();
+  process.env.OPERATOR_PASSWORD = testEnv.OPERATOR_PASSWORD;
+});
+
+test('keeps rooms and the ranking away from players and operators', async () => {
+  const admin = openClient();
+  const intruder = openClient();
+  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', { token });
+  await admin.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Admin', isAdmin: true, token });
+
+  const send = (name: string, data: object) => intruder.timeout(3_000).emitWithAck(name, data);
+  expect(await send('create_room', {})).toMatchObject({ unauthorized: true });
+  expect(await send('join_room', { roomCode, pseudo: 'x', isAdmin: true, forceOwnership: true })).toMatchObject({ unauthorized: true });
+  // Le pseudo de l'admin ne donne pas son entrée
+  expect(await send('join_room', { roomCode, pseudo: 'Admin' })).toEqual({ error: 'Ce pseudo est déjà pris' });
+
+  const operator = await login(testEnv.OPERATOR_PASSWORD);
+  const created = await send('create_room', { saveRoom: true, token: operator });
+  expect(created.roomOptions.saveRoom).toBe(false);
+
+  const call = (path: string, bearer?: string) => fetch(`${url}/api${path}`, {
+    method: path.endsWith('list') ? 'GET' : 'POST', headers: bearer ? { Authorization: `Bearer ${bearer}` } : {},
+  }).then(response => response.status);
+  expect(await call('/rooms/list')).toBe(401);
+  expect(await call('/rooms/list', testEnv.APP_SECRET)).toBe(401);
+  expect(await call('/rooms/list', operator)).toBe(200);
+  for (const path of ['/ranking/purge', '/ranking/save', '/ranking/deletePseudo', '/ranking/modifyEntry', '/rooms/close',
+    '/admin/purgeRanking', '/admin/saveGlobalRanking', '/admin/deletePseudo', '/admin/modifyEntry', '/admin/closeRoom']) {
+    expect([path, await call(path), await call(path, operator)]).toEqual([path, 401, 403]);
+  }
+
+  const exists = (code: string) => fetch(`${url}/api/rooms/${code}/exists`).then(response => response.json());
+  expect(await exists(roomCode)).toEqual({ exists: true });
+  expect(await exists('__proto__')).toEqual({ exists: false });
+  for (const code of [roomCode, created.roomCode]) roomModule.Room.delete(code);
+});
+
+// Sur un même Wi-Fi, les joueurs ont la même adresse que l'admin.
+// En dernier : ce test épuise le quota des appels anonymes.
+test('never locks the admin out because of anonymous calls', async () => {
+  const request = (path: string, init?: RequestInit) => fetch(`${url}/api${path}`, init).then(response => response.status);
+  const logIn = (password: string) => request('/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }),
+  });
+  await Promise.all(Array.from({ length: 30 }, () => logIn('nope')));
+  expect(await logIn(testEnv.ADMIN_PASSWORD)).toBe(200);
+
+  await Promise.all(Array.from({ length: 301 }, () => request('/spotify/status/NOPE')));
+  expect(await request('/spotify/status/NOPE')).toBe(429);
+  for (const path of ['/spotify/status/NOPE', '/rooms/list']) {
+    expect(await request(path, { headers: { Authorization: `Bearer ${token}` } })).not.toBe(429);
+  }
+});

@@ -95,23 +95,20 @@ pnpm test:layout                        # REDIS_URL pour un autre Redis
 | Variable                  | Description                                      | Valeur par défaut         | Obligatoire |
 |---------------------------|--------------------------------------------------|---------------------------|-------------|
 | VITE_BACKEND_URL          | URL du serveur backend                           | `http://localhost:3001`   | ✅ Oui      |
-| VITE_APP_SECRET           | Clé secrète pour l'API/rdv-backend               | -                         | ✅ Oui      |
-| VITE_ADMIN_PASSWORD       | Mot de passe administrateur complet              | `secret`                  | ✅ Oui      |
-| VITE_OPERATOR_PASSWORD    | Mot de passe opérateur (droits limités)          | `operator`                | ➖ Non      |
 | VITE_SPOTIFY_CLIENT_ID    | ID client Spotify pour l'intégration             | -                         | ➖ Si activé|
 | VITE_BRAND                | Identifiant du brand à utiliser                  | `default`                 | ➖ Non      |
 
 ### 🔐 Rôles administrateurs
 
-Le système supporte deux niveaux d'accès administrateur :
+Le système supporte deux niveaux d'accès administrateur. Les mots de passe se configurent [sur le backend](../backend/README.md), qui vérifie chaque action :
 
-- **👑 Administrateur complet** (`VITE_ADMIN_PASSWORD`) :
+- **👑 Administrateur complet** (`ADMIN_PASSWORD`) :
   - Créer des salles avec sauvegarde possible
   - Fermer des salles
   - Gérer le classement (modifier, supprimer, purger)
   - Accès complet à toutes les fonctionnalités
 
-- **🔧 Opérateur** (`VITE_OPERATOR_PASSWORD`) :
+- **🔧 Opérateur** (`OPERATOR_PASSWORD`) :
   - Créer des salles (sauvegarde désactivée)
   - Rejoindre des sessions en cours
   - ❌ Pas d'accès au classement
@@ -154,9 +151,6 @@ Depuis la racine du dépôt, construire et lancer le conteneur :
 # Construction de l'image
 docker build -f frontend/Dockerfile -t rdv-buzzer-frontend \
   --build-arg VITE_BACKEND_URL=http://localhost:3001 \
-  --build-arg VITE_ADMIN_PASSWORD=your_admin_password \
-  --build-arg VITE_OPERATOR_PASSWORD=your_operator_password \
-  --build-arg VITE_APP_SECRET=your_backend_app_secret \
   --build-arg VITE_BRAND=default \
   .
 
@@ -276,4 +270,4 @@ Règles :
 
 ## ℹ️ Note
 
-Cette application frontend doit être connectée à un backend compatible (rdv-backend) pour fonctionner correctement. Assurez-vous que le backend est en cours d'exécution et accessible via l'URL spécifiée dans `VITE_BACKEND_URL` et que les deux applications partagent bien le même `VITE_APP_SECRET`.
+Cette application frontend doit être connectée à un backend compatible (rdv-backend) pour fonctionner correctement. Assurez-vous que le backend est en cours d'exécution et accessible via l'URL spécifiée dans `VITE_BACKEND_URL`.

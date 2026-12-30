@@ -2,7 +2,7 @@
 import express = require('express');
 import rankingController = require('../controllers/rankingController');
 import middlewaresAuthModule = require('../middlewares/auth');
-const { verifyAdminAuth } = middlewaresAuthModule;
+const { verifyAdminAuth, requireFullAdmin } = middlewaresAuthModule;
 
 const router = express.Router();
 
@@ -10,9 +10,9 @@ const router = express.Router();
 router.get('/', rankingController.getGlobalRanking);
 
 // Routes protégées pour manipuler les données de classement
-router.post('/save', verifyAdminAuth, rankingController.saveGlobalRanking);
-router.post('/deletePseudo', verifyAdminAuth, rankingController.deletePseudo);
-router.post('/modifyEntry', verifyAdminAuth, rankingController.modifyEntry);
-router.post('/purge', verifyAdminAuth, rankingController.purgeRanking);
+router.post('/save', verifyAdminAuth, requireFullAdmin, rankingController.saveGlobalRanking);
+router.post('/deletePseudo', verifyAdminAuth, requireFullAdmin, rankingController.deletePseudo);
+router.post('/modifyEntry', verifyAdminAuth, requireFullAdmin, rankingController.modifyEntry);
+router.post('/purge', verifyAdminAuth, requireFullAdmin, rankingController.purgeRanking);
 
 export = router;

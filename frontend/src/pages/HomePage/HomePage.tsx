@@ -21,30 +21,16 @@ const joinButtonClass = 'tw:px-2! tw:phone-short:py-2.5!';
 const foldButtonClass = 'tw:cursor-pointer tw:self-center tw:border-0 tw:bg-transparent tw:px-4 tw:py-2 tw:text-sm tw:text-inherit tw:animate-slide-up tw:[animation-delay:0.4s] tw:phone-short:py-1 tw:hover:underline';
 const linkClass = 'tw:text-black/80 tw:no-underline tw:hover:text-black tw:hover:underline tw:dark:text-white/80 tw:dark:hover:text-white';
 
-const ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD;
-const OPERATOR_PASSWORD = import.meta.env.VITE_OPERATOR_PASSWORD;
+// Lève une erreur si le serveur ne répond pas
+const fetchRoomExists = async (roomCode: string): Promise<boolean> => {
+  const response = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/rooms/${encodeURIComponent(roomCode)}/exists`);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return (await response.json()).exists;
+};
 
-// Modifier cette fonction en dehors du composant HomePage
 const checkRoomExists = async (roomCode, error, setRoomCodeFn = null) => {
   try {
-    const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
-    const APP_SECRET = import.meta.env.VITE_APP_SECRET;
-    
-    const response = await fetch(`${BACKEND_URL}/api/rooms/list`, {
-      headers: {
-        'Authorization': `Bearer ${APP_SECRET}`
-      }
-    });
-    
-    if (!response.ok) {
-      error('Erreur lors de la vérification de la salle');
-      return false;
-    }
-    
-    const rooms = await response.json();
-    
-    // Vérifier si la salle existe dans la liste
-    if (!rooms[roomCode]) {
+    if (!await fetchRoomExists(roomCode)) {
       error('La salle n\'existe pas');
       storage.removeItem('roomCode');
       // Si une fonction setRoomCode est fournie, effacer l'input
@@ -70,7 +56,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
   const [roomExists, setRoomExists] = useState(null); // null, true, false
   const [checkingRoom, setCheckingRoom] = useState(false);
   const [serverUnreachable, setServerUnreachable] = useState(false);
-  const { isAdminAuthenticated, setIsAdminAuthenticated, setAdminRole, isOperator } = useContext(AdminAuthContext);
+  const { isAdminAuthenticated, login, isOperator } = useContext(AdminAuthContext);
   const operator = isOperator();
   const { info, warning, error, success } = useNotification();
   const [showCreateRoomDialog, setShowCreateRoomDialog] = useState(false);
@@ -107,25 +93,9 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     setCheckingRoom(true);
     
     try {
-      const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
-      const APP_SECRET = import.meta.env.VITE_APP_SECRET;
-      
-      const response = await fetch(`${BACKEND_URL}/api/rooms/list`, {
-        headers: {
-          'Authorization': `Bearer ${APP_SECRET}`
-        }
-      });
-      
-      if (!response.ok) {
-        setServerUnreachable(true);
-        setRoomExists(false);
-        return;
-      }
-      
-      const rooms = await response.json();
+      const exists = await fetchRoomExists(code);
       setServerUnreachable(false);
-      setRoomExists(!!rooms[code]);
-      
+      setRoomExists(exists);
     } catch (err) {
       setServerUnreachable(true);
       setRoomExists(false);
@@ -219,8 +189,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     storage.setItem('roomCode', roomCode);
     storage.setItem('pseudo', pseudo);
     
-    // Si l'on rejoint une salle, on n'est plus admin
-    storage.removeItem('localAdminAuthenticated');
+    // La session admin est conservée : un autre onglet du navigateur peut animer la salle
     
     // Mettre à jour l'état global de la salle active
     setActiveRoomCode(roomCode);
@@ -230,36 +199,19 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
   };
   
   // Connexion admin
-  const handleAdminLogin = () => {
-    let adminRole = null;
-    
-    // Vérifier admin complet
-    if (adminPassword === ADMIN_PASSWORD) {
-      adminRole = 'admin_full';
-    } 
-    // Vérifier opérateur
-    else if (OPERATOR_PASSWORD && adminPassword === OPERATOR_PASSWORD) {
-      adminRole = 'admin_operator';
-    }
-    
-    if (adminRole) {
-      storage.setItem('localAdminAuthenticated', 'true');
-      storage.setItem('adminRole', adminRole);
-      // L'événement `storage` ne se déclenche pas dans l'onglet qui écrit
-      setAdminRole(adminRole);
-      setIsAdminAuthenticated(true);
+  const handleAdminLogin = async () => {
+    try {
+      await login(adminPassword);
       setAdminPassword('');
-      
-      const roleLabel = adminRole === 'admin_full' ? 'Administrateur' : 'Opérateur';
-      success(`Connexion ${roleLabel} réussie!`);
+      success('Connexion réussie !');
       // La carte du patron passe en haut de page
       window.scrollTo({ top: 0, behavior: 'smooth' });
       
       // Si on est admin, on n'est plus client
       storage.removeItem('roomCode');
       storage.removeItem('pseudo');
-    } else {
-      error('Mot de passe incorrect');
+    } catch (err) {
+      error(err.message);
     }
   };
 

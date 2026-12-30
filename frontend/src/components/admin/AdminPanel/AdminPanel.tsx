@@ -3,6 +3,7 @@ import type { Players, RankingEntry, RoomOptions } from '../../../types/game';
 import React, { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
+import { authHeaders } from '../../../services/adminSession';
 import { AdminAuthContext } from '../../../contexts/AdminAuthContext';
 import * as Tabs from '@radix-ui/react-tabs';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -16,7 +17,6 @@ import Modal from '../../ui/Modal';
 import { cn } from '../../ui/cn';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
-const APP_SECRET = import.meta.env.VITE_APP_SECRET;
 
 const tabClass = 'tw:cursor-pointer tw:rounded-t-lg tw:border-0 tw:border-b-[3px] tw:border-solid tw:border-transparent tw:bg-transparent tw:px-6 tw:py-3 tw:text-base tw:font-semibold tw:text-inherit tw:transition tw:hover:bg-[rgb(var(--brand-rgb)/0.05)] tw:data-[state=active]:border-brand tw:max-[577px]:px-3';
 const headCellClass = 'tw:border-0 tw:border-b tw:border-solid tw:border-black/5 tw:bg-black/[0.02] tw:px-4 tw:py-3 tw:text-left tw:font-semibold tw:dark:border-white/5 tw:dark:bg-white/5 tw:max-[577px]:px-2';
@@ -59,14 +59,11 @@ function ConfirmContent({ title, description, className, children }: React.Props
 function AdminPanel() {
   const [sessions, setSessions] = useState<Record<string, { paused: boolean; players: Players; options?: RoomOptions }>>({});
   const navigate = useNavigate();
-  const { isFullAdmin } = useContext(AdminAuthContext);
+  const { isAdminAuthenticated, isFullAdmin, logout } = useContext(AdminAuthContext);
 
   useEffect(() => {
-    const adminAuth = localStorage.getItem("localAdminAuthenticated") === "true";
-    if (!adminAuth) {
-      navigate('/');
-    }
-  }, [navigate]);
+    if (!isAdminAuthenticated) navigate('/');
+  }, [isAdminAuthenticated, navigate]);
 
   useEffect(() => {
     fetchSessions();
@@ -75,10 +72,12 @@ function AdminPanel() {
   const fetchSessions = async () => {
     try {
       const res = await axios.get(`${BACKEND_URL}/api/admin/sessions`, {
-        headers: { Authorization: `Bearer ${APP_SECRET}` }
+        headers: authHeaders()
       });
       setSessions(res.data);
     } catch (err) {
+      // Jeton expiré ou mot de passe changé
+      if (err.response?.status === 401) logout();
       console.error(err);
     }
   };
@@ -113,9 +112,7 @@ function AdminPanelContent({ sessions, fetchSessions, isFullAdmin }: { sessions:
   // Fetch ranking data
   const fetchRanking = async () => {
     try {
-      const res = await axios.get(`${BACKEND_URL}/api/ranking?raw=true`, {
-        headers: { Authorization: `Bearer ${APP_SECRET}` }
-      });
+      const res = await axios.get(`${BACKEND_URL}/api/ranking?raw=true`);
       setRankingList(res.data);
     } catch (error) {
       console.error(error);
@@ -143,7 +140,7 @@ function AdminPanelContent({ sessions, fetchSessions, isFullAdmin }: { sessions:
     try {
       const res = await axios.post(`${BACKEND_URL}/api/ranking/deletePseudo`, 
         { pseudo: selectedPseudo }, {
-        headers: { Authorization: `Bearer ${APP_SECRET}` }
+        headers: authHeaders()
       });
       
       // Afficher le résultat
@@ -174,7 +171,7 @@ function AdminPanelContent({ sessions, fetchSessions, isFullAdmin }: { sessions:
       };
       
       const res = await axios.post(`${BACKEND_URL}/api/ranking/modifyEntry`, payload, {
-        headers: { Authorization: `Bearer ${APP_SECRET}` }
+        headers: authHeaders()
       });
       
       // Afficher le résultat
@@ -199,7 +196,7 @@ function AdminPanelContent({ sessions, fetchSessions, isFullAdmin }: { sessions:
   const handlePurgeRanking = async () => {
     try {
       const res = await axios.post(`${BACKEND_URL}/api/ranking/purge`, {}, {
-        headers: { Authorization: `Bearer ${APP_SECRET}` }
+        headers: authHeaders()
       });
       
       setOperationResult({
@@ -228,7 +225,7 @@ function AdminPanelContent({ sessions, fetchSessions, isFullAdmin }: { sessions:
       
       const res = await axios.post(`${BACKEND_URL}/api/admin/closeRoom`, 
         { roomCode: roomCode }, {
-        headers: { Authorization: `Bearer ${APP_SECRET}` }
+        headers: authHeaders()
       });
       
       setOperationResult({

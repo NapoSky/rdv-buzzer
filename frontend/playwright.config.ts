@@ -15,15 +15,13 @@ export default defineConfig({
       command: 'pnpm build && node dist/server.js',
       cwd: '../backend',
       port: 3199,
-      env: { PORT: '3199', REDIS_URL: redisUrl, APP_SECRET: 'layout-tests' },
+      env: { PORT: '3199', REDIS_URL: redisUrl, APP_SECRET: 'layout-tests', ADMIN_PASSWORD: 'layout-tests' },
     },
     {
       command: 'pnpm dev --port 5199 --strictPort',
       port: 5199,
       env: {
         VITE_BACKEND_URL: 'http://localhost:3199',
-        VITE_APP_SECRET: 'layout-tests',
-        VITE_ADMIN_PASSWORD: 'layout-tests',
         VITE_BRAND: 'default',
       },
     },

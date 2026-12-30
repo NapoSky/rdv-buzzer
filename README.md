@@ -118,4 +118,4 @@ Avec Spotify ou YouTube, la vue spectateur affiche les paroles de [LRCLIB](https
 1. **Frontend** gère l’interface utilisateur et communique avec le **Backend** via HTTP et WebSockets.  
 2. **Backend** assure la logique métier (buzzer, sessions de quiz, scores) et expose des routes API ainsi qu’un serveur WebSocket.
 
-Assurez-vous de configurer correctement les variables d’environnement pour que les deux parties puissent communiquer et partager la même clé de sécurité (`APP_SECRET` / `VITE_APP_SECRET`).
+Assurez-vous de configurer correctement les variables d’environnement pour que les deux parties puissent communiquer. Les secrets (`APP_SECRET`, `ADMIN_PASSWORD`, `OPERATOR_PASSWORD`) vont uniquement sur le backend : toute variable `VITE_*` est lisible par les visiteurs.
