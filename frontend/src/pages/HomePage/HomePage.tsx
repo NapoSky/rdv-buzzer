@@ -56,7 +56,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
   const [roomExists, setRoomExists] = useState(null); // null, true, false
   const [checkingRoom, setCheckingRoom] = useState(false);
   const [serverUnreachable, setServerUnreachable] = useState(false);
-  const { isAdminAuthenticated, login, logout, isOperator } = useContext(AdminAuthContext);
+  const { isAdminAuthenticated, login, isOperator } = useContext(AdminAuthContext);
   const operator = isOperator();
   const { info, warning, error, success } = useNotification();
   const [showCreateRoomDialog, setShowCreateRoomDialog] = useState(false);
@@ -189,8 +189,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     storage.setItem('roomCode', roomCode);
     storage.setItem('pseudo', pseudo);
     
-    // Si l'on rejoint une salle, on n'est plus admin
-    logout();
+    // La session admin est conservée : un autre onglet du navigateur peut animer la salle
     
     // Mettre à jour l'état global de la salle active
     setActiveRoomCode(roomCode);
