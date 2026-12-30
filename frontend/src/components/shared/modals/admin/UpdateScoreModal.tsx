@@ -1,14 +1,21 @@
 import React from 'react';
-import BaseModal from '../BaseModal';
+import Button from '../../../ui/Button';
+import Modal from '../../../ui/Modal';
+import { Input } from '../../../ui/Field';
 import FilteredPlayerList from '../../FilteredPlayerList';
 import PlayerListItem from '../../PlayerListItem';
 
 const UpdateScoreModal = ({ show, players, scoreUpdates, onScoreChange, onUpdateScore, onClose }) => {
   return (
-    <BaseModal show={show} title="Modifier un score" isOverlay={true} onClose={onClose}>
+    <Modal
+      open={show}
+      title="Modifier un score"
+      dismissible={false}
+      className="tw:z-[1100]!"
+      footer={<Button variant="secondary" onClick={onClose}>Fermer</Button>}
+    >
       <FilteredPlayerList
         players={players}
-        className="update-score-list" // Vous pouvez ajouter des classes spécifiques si nécessaire
         renderItem={(playerId, player) => (
           <PlayerListItem
             key={playerId}
@@ -18,28 +25,29 @@ const UpdateScoreModal = ({ show, players, scoreUpdates, onScoreChange, onUpdate
             additionalInfo={`Score: ${player.score}`}
           >
             {/* Utiliser flexbox pour aligner l'input et le bouton */}
-            <div className="d-flex align-items-center ms-auto">
-              <input
-                type="number"
-                className="form-control form-control-sm me-2" // Utiliser les classes Bootstrap pour l'input
-                placeholder="Nouveau score"
-                value={scoreUpdates[playerId] ?? ''} // Utiliser ?? pour gérer null/undefined
-                onChange={(e) => onScoreChange(playerId, e.target.value)}
-                style={{ width: '80px' }} // Ajuster la largeur si nécessaire
-              />
-              <button
-                className="btn btn-sm btn-success"
+            <div className="tw:ml-auto tw:flex tw:shrink-0 tw:items-center tw:gap-2">
+              <div className="tw:w-40">
+                <Input
+                  type="number"
+                  placeholder="Nouveau score"
+                  value={scoreUpdates[playerId] ?? ''} // Utiliser ?? pour gérer null/undefined
+                  onChange={(e) => onScoreChange(playerId, e.target.value)}
+                />
+              </div>
+              <Button
+                variant="success"
+                className="tw:min-h-11"
                 onClick={() => onUpdateScore(playerId)}
                 // Désactiver le bouton si aucune valeur n'est entrée ou si elle est identique au score actuel
                 disabled={scoreUpdates[playerId] === undefined || scoreUpdates[playerId] === null || scoreUpdates[playerId] === '' || Number(scoreUpdates[playerId]) === player.score}
               >
                 Ok
-              </button>
+              </Button>
             </div>
           </PlayerListItem>
         )}
       />
-    </BaseModal>
+    </Modal>
   );
 };
 

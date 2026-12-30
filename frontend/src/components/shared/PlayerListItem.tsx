@@ -11,9 +11,9 @@ const PlayerListItem = ({ playerId, player, children, additionalInfo = null }) =
   return (
     <li
       key={playerId}
-      className="list-group-item d-flex justify-content-between align-items-center"
+      className="tw:flex tw:items-center tw:justify-between tw:gap-2 tw:border-0 tw:border-t tw:border-solid tw:border-line tw:px-4 tw:py-2 tw:first:border-t-0 tw:dark:border-line-dark"
     >
-      <span>
+      <span className="tw:min-w-0 tw:wrap-anywhere">
         {player.pseudo}
         {additionalInfo && <> : {additionalInfo}</>}
       </span>

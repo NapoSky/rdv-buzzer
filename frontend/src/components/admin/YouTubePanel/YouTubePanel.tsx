@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import './YouTubePanel.css';
-import '../../shared/modals/admin/MusicModal.css';
+import { Cross2Icon } from '@radix-ui/react-icons';
+import Button from '../../ui/Button';
+import { Input } from '../../ui/Field';
+import { cn } from '../../ui/cn';
 import { getSocket } from '../../../services/socket/socketService';
 import { loadYouTubeApi, parsePlaylistId, setActiveYouTubePlayer, type YouTubePlayer } from '../../../services/music/youtube';
 import type { Track } from '../../../types/game';
@@ -32,6 +34,9 @@ function ask(event: string, data: object) {
     });
   });
 }
+
+const action = 'tw:min-h-11';
+const actionRow = 'tw:flex tw:gap-2 tw:[&>button]:flex-1';
 
 interface Props {
   roomCode: string;
@@ -179,65 +184,70 @@ const YouTubePanel = ({
     // Closing only hides the modal: the player stays mounted so the music keeps playing.
     // Rendered in <body>: the admin container clips and repositions fixed descendants.
     <div
-      className={`modal show music-modal youtube-modal ${open ? '' : 'closed'}`}
+      className={cn('tw:fixed tw:inset-0 tw:z-[1050] tw:overflow-y-auto tw:bg-black/50', !open && 'tw:invisible tw:pointer-events-none tw:**:transition-none!')}
       role="dialog"
       aria-label="Lecteur YouTube"
       aria-hidden={!open}
       onClick={event => { if (event.target === event.currentTarget) onClose(); }}
     >
-      <div className="modal-dialog modal-dialog-centered">
-        <div className="modal-content">
-          <div className="modal-header d-flex">
-            <h5 className="modal-title">YouTube</h5>
-            <button type="button" className="btn-close" aria-label="Fermer" onClick={onClose}></button>
+      {/* pointer-events : un appui au-dessus ou au-dessous de la fenêtre atteint le fond */}
+      <div className="tw:pointer-events-none tw:mx-auto tw:my-2 tw:flex tw:min-h-[calc(100%-1rem)] tw:w-[calc(100%-1rem)] tw:max-w-[500px] tw:items-center">
+        <div className={cn('tw:flex tw:w-full tw:min-w-0 tw:flex-col tw:rounded-card tw:bg-white tw:p-2 tw:text-ink tw:shadow-2xl tw:dark:bg-surface-dark tw:dark:text-ink-dark', open && 'tw:pointer-events-auto')}>
+          <div className="tw:flex tw:items-center tw:justify-between tw:gap-3 tw:border-0 tw:border-b tw:border-solid tw:border-line tw:px-3 tw:py-2 tw:dark:border-line-dark">
+            <h5 className="tw:m-0 tw:text-lg tw:font-semibold">YouTube</h5>
+            <button type="button" className="tw:inline-flex tw:size-9 tw:shrink-0 tw:cursor-pointer tw:items-center tw:justify-center tw:rounded-full tw:border-0 tw:bg-transparent tw:p-0 tw:text-inherit tw:hover:bg-black/5 tw:dark:hover:bg-white/10" aria-label="Fermer" onClick={onClose}>
+              <Cross2Icon />
+            </button>
           </div>
 
-          <div className="modal-body">
-            <div ref={container} className={`youtube-player ${playlistId ? '' : 'empty'}`} />
+          <div className="tw:flex tw:flex-col tw:gap-2 tw:px-4 tw:py-2">
+            {/* Le lecteur rétrécit sur les écrans bas, jusqu'à la taille minimale permise par YouTube */}
+            <div ref={container} className={cn('tw:aspect-video tw:max-h-[max(200px,calc(100dvh-520px))] tw:w-full tw:[&_iframe]:block', !playlistId && 'tw:hidden')} />
 
-            {message && <div className="alert alert-warning youtube-message" role="status">{message}</div>}
+            {message && <div className="tw:rounded-lg tw:border tw:border-solid tw:border-warning/60 tw:bg-warning/20 tw:px-3 tw:py-2 tw:text-[0.85rem]" role="status">{message}</div>}
 
-            <form onSubmit={submit} className="d-flex gap-2">
-              <input
-                className="form-control form-control-sm"
-                value={input}
-                onChange={event => setInput(event.target.value)}
-                placeholder="Adresse de la playlist"
-                aria-label="Adresse de la playlist YouTube"
-              />
-              <button type="submit" className="btn btn-sm btn-success" disabled={!input.trim()}>Charger</button>
+            <form onSubmit={submit} className="tw:flex tw:gap-2">
+              <div className="tw:min-w-0 tw:flex-1">
+                <Input
+                  value={input}
+                  onChange={event => setInput(event.target.value)}
+                  placeholder="Adresse de la playlist"
+                  aria-label="Adresse de la playlist YouTube"
+                />
+              </div>
+              <Button type="submit" variant="success" className={action} disabled={!input.trim()}>Charger</Button>
             </form>
 
             {playlistId && (
               <>
                 {track?.playlistInfo && (
-                  <div className="youtube-track">
+                  <div className="tw:flex tw:flex-col">
                     <strong>{track.artist} — {track.title}</strong>
                     <small>{track.playlistInfo.name} · piste {track.playlistInfo.position} sur {track.playlistInfo.total}</small>
-                    {track.playlistInfo.total === 200 && <small className="text-muted">Le lecteur intégré se limite aux 200 premiers titres.</small>}
+                    {track.playlistInfo.total === 200 && <small className="tw:text-ink-soft tw:dark:text-ink-soft-dark">Le lecteur intégré se limite aux 200 premiers titres.</small>}
                   </div>
                 )}
-                <div className="youtube-actions">
-                  <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => player.current?.previousVideo()}>⏮ Précédente</button>
-                  <button type="button" className="btn btn-sm btn-primary" onClick={() => player.current?.nextVideo()}>Suivante ⏭</button>
+                <div className={actionRow}>
+                  <Button variant="ghost" className={cn(action, 'tw:text-brand!')} onClick={() => player.current?.previousVideo()}>⏮ Précédente</Button>
+                  <Button className={action} onClick={() => player.current?.nextVideo()}>Suivante ⏭</Button>
                 </div>
-                <div className="youtube-actions">
-                  <button type="button" className="btn btn-sm btn-outline-warning" onClick={foundTitle ? onForceHideTitle : onForceShowTitle}>
+                <div className={actionRow}>
+                  <Button variant="ghost" className={cn(action, 'tw:text-warning-strong!')} onClick={foundTitle ? onForceHideTitle : onForceShowTitle}>
                     {foundTitle ? 'Masquer titre' : 'Afficher titre'}
-                  </button>
-                  <button type="button" className="btn btn-sm btn-outline-warning" onClick={foundArtist ? onForceHideArtist : onForceShowArtist}>
+                  </Button>
+                  <Button variant="ghost" className={cn(action, 'tw:text-warning-strong!')} onClick={foundArtist ? onForceHideArtist : onForceShowArtist}>
                     {foundArtist ? 'Masquer artiste' : 'Afficher artiste'}
-                  </button>
+                  </Button>
                 </div>
               </>
             )}
           </div>
 
-          <div className="modal-footer">
+          <div className="tw:flex tw:flex-wrap tw:justify-between tw:gap-2 tw:border-0 tw:border-t tw:border-solid tw:border-line tw:px-4 tw:pt-2 tw:pb-1 tw:dark:border-line-dark">
             {(active || playlistId) && (
-              <button type="button" className="btn btn-outline-danger" onClick={stop}>Arrêter YouTube</button>
+              <Button variant="ghost" className={cn(action, 'tw:text-danger!')} onClick={stop}>Arrêter YouTube</Button>
             )}
-            <button type="button" className="btn btn-secondary ms-auto" onClick={onClose}>Fermer</button>
+            <Button variant="secondary" className={cn(action, 'tw:ml-auto')} onClick={onClose}>Fermer</Button>
           </div>
         </div>
       </div>

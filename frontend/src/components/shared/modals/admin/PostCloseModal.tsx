@@ -1,12 +1,12 @@
 import React from 'react';
+import Button from '../../../ui/Button';
+import Modal from '../../../ui/Modal';
 
 const PostCloseModal = ({ 
   show, 
   closeStatus, 
   onClose 
 }) => {
-  if (!show) return null;
-  
   // Fonction pour déterminer le message de sauvegarde
   const getSaveMessage = () => {
     if (closeStatus.saveRequested === false) {
@@ -22,27 +22,15 @@ const PostCloseModal = ({
   };
   
   return (
-    <div className="modal show" style={{ backgroundColor: 'rgba(0,0,0,0.5)', display: 'block' }}>
-      <div className="modal-dialog modal-dialog-centered">
-        <div className="modal-content">
-          <div className="modal-header">
-            <h5 className="modal-title">Salle fermée</h5>
-          </div>
-          <div className="modal-body">
-            <p>Status de fermeture : {closeStatus.roomClosed ? '✔️ Salle fermée' : '❌ Salle non fermée'}</p>
-            <p>Status de sauvegarde : {getSaveMessage()}</p>
-          </div>
-          <div className="modal-footer">
-            <button
-              className="btn btn-success"
-              onClick={onClose}
-            >
-              Fermer
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <Modal
+      open={show}
+      title="Salle fermée"
+      dismissible={false}
+      footer={<Button variant="success" onClick={onClose}>Fermer</Button>}
+    >
+      <p className="tw:m-0 tw:mb-2">Status de fermeture : {closeStatus.roomClosed ? '✔️ Salle fermée' : '❌ Salle non fermée'}</p>
+      <p className="tw:m-0">Status de sauvegarde : {getSaveMessage()}</p>
+    </Modal>
   );
 };
 

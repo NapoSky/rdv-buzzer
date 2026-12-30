@@ -2,9 +2,9 @@ import type { Players, RoomOptions, Track } from '../../../types/game';
 // src/components/admin/AdminRoomView/AdminRoomView.js
 import React, { useState, useEffect, useRef, useContext, useCallback, useEffectEvent, useMemo } from 'react';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
-import { ThemeContext } from '../../../contexts/ThemeContext';
 import { AdminAuthContext } from '../../../contexts/AdminAuthContext';
-import './AdminRoomView.css';
+import Button from '../../ui/Button';
+import { cn } from '../../ui/cn';
 import { roomMusicProviderId, subscribeToTrackChanges } from '../../../services/music/roomMusic';
 import { isConnectableProvider, musicProviders } from '../../../services/music/providers';
 import { useRoomMusic } from '../../../hooks/useRoomMusic';
@@ -35,8 +35,21 @@ const DEFAULT_ROOM_OPTIONS: RoomOptions = {
   saveRoom: true,
 };
 
+const sortButton = 'tw:max-md:px-3 tw:short:py-2.5';
+
+const cell = 'tw:border-0 tw:border-b tw:border-solid tw:border-[#dee2e6] tw:px-4 tw:py-[0.65rem] tw:align-middle tw:max-[993px]:px-3 tw:max-[993px]:py-[0.55rem] tw:max-md:px-2 tw:max-md:py-[0.45rem] tw:max-[481px]:px-[0.3rem] tw:max-[481px]:py-[0.35rem] tw:short:py-[0.35rem] tw:dark:border-white/20';
+const headCell = cn(cell, 'tw:sticky tw:top-0 tw:z-10 tw:border-t tw:bg-white tw:text-left tw:font-semibold tw:uppercase tw:dark:bg-[#222]');
+// La colonne pseudo prend 40 % du tableau ; les points de suspension n'apparaissent qu'au-delà
+const pseudoCell = 'tw:w-2/5 tw:max-w-[180px] tw:truncate tw:max-[993px]:max-w-[140px] tw:max-md:max-w-[100px] tw:max-[481px]:max-w-[80px]';
+const statusIcon = 'tw:inline-flex tw:size-7 tw:items-center tw:justify-center tw:rounded-full tw:align-middle tw:max-[993px]:size-[26px] tw:max-md:size-6 tw:max-[481px]:size-[22px]';
+// Les +10 / -9 gardent leurs dimensions propres à chaque largeur, d'où les `!` sur les tailles du composant
+const scoreButton = 'tw:h-[27.5px] tw:min-w-[38px] tw:px-[11.2px]! tw:py-0! tw:text-[13.6px]! tw:max-[993px]:h-[25px] tw:max-[993px]:min-w-8 tw:max-[993px]:px-[9.6px]! tw:max-[993px]:text-[12.8px]! tw:max-md:h-[26px] tw:max-md:w-[43px] tw:max-md:px-[7.2px]! tw:max-md:text-xs! tw:min-[590px]:max-[683px]:w-[70px]! tw:max-[481px]:h-6 tw:max-[481px]:w-auto tw:max-[481px]:min-w-[26px] tw:max-[481px]:text-[11.2px]!';
+
+const bottomBar = 'tw:sticky tw:bottom-0 tw:z-10 tw:flex tw:shrink-0 tw:justify-center tw:gap-4 tw:border-0 tw:border-solid tw:border-black/5 tw:bg-white tw:max-[993px]:gap-2 tw:short:gap-2 tw:dark:border-[#40c9ff]/10 tw:dark:bg-surface-dark/80';
+const actionButton = 'tw:h-[100px] tw:w-[150px] tw:px-2! tw:shadow-md tw:max-md:min-w-0 tw:max-md:px-1! tw:min-[590px]:max-[683px]:w-[105px] tw:max-[481px]:h-[60px] tw:max-[481px]:w-auto tw:max-[481px]:flex-1 tw:max-[481px]:text-[0.8rem] tw:short:h-12 tw:short:p-1! tw:short:text-[0.8rem] tw:short:leading-[1.15]';
+const fluidTitle = 'tw:font-medium tw:leading-[1.2] tw:text-[length:min(1.75rem,calc(1.3rem+0.6vw))]';
+
 function AdminRoomView() {
-  const { isDarkMode } = useContext(ThemeContext);
   const { isOperator } = useContext(AdminAuthContext);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -999,31 +1012,34 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
   };
 
   return (
-    <div className={`admin-container ${isDarkMode ? 'dark-mode' : ''}`}>
-      <div className="admin-header">
+    <div className="admin-container tw:mx-auto tw:my-2.5 tw:flex tw:w-full tw:max-w-[1200px] tw:flex-col tw:overflow-hidden tw:rounded-panel tw:bg-white/80 tw:p-6 tw:text-ink tw:shadow-card tw:max-[993px]:p-4 tw:min-[590px]:max-[683px]:my-0.5 tw:max-[481px]:p-3 tw:short:p-3 tw:dark:bg-surface-dark/75 tw:dark:text-ink-dark">
+      {/* `relative` : l'en-tête passe devant le haut de la liste, comme la ligne d'accent */}
+      <div className="tw:relative tw:rounded-card tw:bg-line tw:p-2.5 tw:before:absolute tw:before:inset-x-0 tw:before:top-0 tw:before:h-1 tw:before:rounded-t-[4px] tw:before:bg-linear-to-r tw:before:from-brand tw:before:to-brand/40 tw:before:content-[''] tw:short:mb-2 tw:short:flex tw:short:flex-wrap tw:short:items-center tw:short:justify-center tw:short:gap-x-4 tw:short:p-2 tw:dark:bg-surface-dark/70 tw:dark:before:from-[#40c9ff] tw:dark:before:to-[#40c9ff]/40">
         {roomCode && (
-          <button
-            className="btn btn-spectator"
+          <Button
+            variant="ghost"
+            size="lg"
+            className="tw:bg-accent/15! tw:text-accent! tw:hover:bg-accent/25! tw:max-md:mb-3 tw:max-md:w-full tw:short:mb-0 tw:short:w-auto tw:short:px-3 tw:short:py-1.5 tw:short:text-[0.8rem] tw:dark:bg-[#818cf8]/15! tw:dark:text-[#a5b4fc]!"
             onClick={openSpectatorView}
             title="Ouvrir la vue spectateur dans un nouvel onglet"
           >
             👁️ Vue Spectateur
-          </button>
+          </Button>
         )}
-        <h2 style={{ fontSize: '1.5rem', textAlign: 'center' }}>
+        <h2 className="tw:m-0 tw:mb-2 tw:text-center tw:text-2xl tw:font-medium tw:leading-[1.2] tw:short:hidden">
           Gestion de salle Admin
         </h2>
         {roomCode && (
-          <div className="text-center mb-4">
-            <h3>Salle : {roomCode}</h3>
+          <div className="tw:mb-6 tw:text-center tw:short:mb-0">
+            <h3 className={cn(fluidTitle, 'tw:m-0 tw:mb-2 tw:short:mb-0 tw:short:text-xl')}>Salle : {roomCode}</h3>
           </div>
         )}
       </div>
       {roomCode ? (
-        <div className="player-list-container">
-          <div className="d-flex justify-content-between align-items-center">
-            <h3 className="mt-4">Liste des joueurs :</h3>
-            <div className="d-flex align-items-center">
+        <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:overflow-hidden tw:rounded-card tw:bg-white/50 tw:px-4 tw:pb-4 tw:max-[993px]:px-3 tw:max-[993px]:pb-3 tw:short:p-2 tw:dark:bg-surface-dark/50">
+          <div className="tw:flex tw:items-center tw:justify-between tw:gap-2">
+            <h3 className={cn(fluidTitle, 'tw:mt-5 tw:mb-2 tw:short:m-0 tw:short:text-[1.1rem]')}>Liste des joueurs :</h3>
+            <div className="tw:flex tw:shrink-0 tw:items-center">
               {activeMusicId && (
                 <MusicControls
                   playing={musicPlaying}
@@ -1048,53 +1064,59 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
                 onLyricsChange={enabled => getSocket().emit('set_lyrics_enabled', { roomCode, enabled })}
               />
               
-              <button className="btn btn-outline-secondary" onClick={handleSortByScore}>
+              <Button variant="ghost" size="lg" className={sortButton} onClick={handleSortByScore}>
                 {sortByScore ? (sortDescending ? '📊🔽' : '📊🔼') : '📊'}
-              </button>
-              <button className="btn btn-outline-secondary" onClick={handleSortByPseudo}>
+              </Button>
+              <Button variant="ghost" size="lg" className={sortButton} onClick={handleSortByPseudo}>
                 {!sortByScore ? (sortDescending ? '🆎🔼' : '🆎🔽') : '🆎'}
-              </button>
+              </Button>
             </div>
           </div>
-          <div className="ranking-scroll">
-            <table className="table table-striped table-hover">
+          <div className="tw:min-h-0 tw:flex-auto tw:overflow-y-auto tw:rounded-xl tw:bg-white tw:p-2 tw:[scrollbar-width:thin] tw:max-[993px]:p-1 tw:min-[590px]:max-[683px]:p-0.5 tw:dark:bg-[#121212] tw:[&::-webkit-scrollbar]:w-1.5 tw:[&::-webkit-scrollbar-thumb]:rounded-full tw:[&::-webkit-scrollbar-thumb]:bg-brand/30 tw:dark:[&::-webkit-scrollbar-thumb]:bg-[#40c9ff]/50">
+            <table className="tw:w-full tw:border-separate tw:border-spacing-0 tw:max-[993px]:text-[0.9rem] tw:max-md:text-[0.85rem] tw:max-[481px]:text-[0.8rem]">
               <thead>
                 <tr>
-                  <th className="pseudo-column">Pseudo</th>
-                  <th>Score</th>
-                  <th>Statut</th>
-                  <th>Actions</th>
+                  <th className={cn(headCell, pseudoCell)}>Pseudo</th>
+                  <th className={headCell}>Score</th>
+                  <th className={headCell}>Statut</th>
+                  <th className={headCell}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {sortedPlayers.map(([playerId, player]) => (
-                  <tr key={playerId}>
-                    <td className="pseudo-column">{player.pseudo}</td>
-                    <td>{player.score}</td>
-                    <td className="status-column">
+                  <tr key={playerId} className="tw:odd:bg-[#f2f2f2] tw:hover:bg-[#e6e6e6] tw:dark:odd:bg-[#373737] tw:dark:even:bg-[#4a4a4a] tw:dark:hover:bg-[#575757]">
+                    <td className={cn(cell, pseudoCell)}>{player.pseudo}</td>
+                    <td className={cell}>{player.score}</td>
+                    <td className={cn(cell, 'tw:w-20 tw:text-center tw:max-[993px]:w-[65px] tw:max-md:w-[55px] tw:max-[481px]:w-[45px]')}>
                       {/* Remplacer l'emoji par les icônes Radix */}
-                      <span className={`status-icon ${player.disconnected ? 'disconnected' : 'connected'}`}>
+                      <span className={cn(statusIcon, player.disconnected ? 'tw:bg-danger/10 tw:text-danger tw:dark:bg-danger/20' : 'tw:bg-success/10 tw:text-success tw:dark:bg-[#40c9ff]/15 tw:dark:text-[#40c9ff]')}>
                         {player.disconnected ? <ExclamationTriangleIcon /> : <CheckIcon />}
                       </span>
                     </td>
-                      <td>
-                        <button
-                          className="btn btn-sm btn-success me-2"
+                    <td className={cn(cell, 'tw:whitespace-nowrap')}>
+                      <div className="tw:flex tw:items-center tw:justify-end tw:gap-[14px] tw:max-md:justify-start tw:max-md:gap-[13px]">
+                        <Button
+                          variant="success"
+                          size="sm"
+                          className={scoreButton}
                           // Utiliser handleIncrementScore avec la valeur positive des options
                           onClick={() => handleIncrementScore(playerId, currentRoomOptions.pointsCorrect)}
                         >
                           +{currentRoomOptions.pointsCorrect} {/* Afficher la valeur dynamique */}
-                        </button>
-                        <button
-                          className="btn btn-sm btn-danger"
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          className={scoreButton}
                           // Utiliser handleIncrementScore avec la valeur négative des options
                           onClick={() => handleIncrementScore(playerId, -currentRoomOptions.pointsWrong)}
                         >
                           -{currentRoomOptions.pointsWrong} {/* Afficher la valeur dynamique */}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -1141,51 +1163,62 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
         );
       })()}
 
-      <div className="button-container">
-        <button
-          className="btn btn-danger fixed-width-button"
+      <div className={cn(bottomBar, 'tw:mt-4 tw:border-t tw:p-4 tw:max-[993px]:p-3 tw:short:mt-2 tw:short:p-2')}>
+        <Button
+          variant="danger"
+          size="lg"
+          className={actionButton}
           onClick={() => setShowKickList(!showKickList)}
         >
           Kick joueur
-        </button>
-        <button
-          className="btn btn-grey fixed-width-button"
+        </Button>
+        <Button
+          variant="secondary"
+          size="lg"
+          className={actionButton}
           onClick={() => setShowUpdateScoreList(!showUpdateScoreList)}
         >
           {showUpdateScoreList ? 'Masquer la liste' : 'Modif. score'}
-        </button>
-        <button
-          className="btn btn-warning fixed-width-button"
+        </Button>
+        <Button
+          variant="warning"
+          size="lg"
+          className={actionButton}
           onClick={handleResetBuzzer}
         >
           Reset Buzzer
-        </button>
+        </Button>
                
-        <button
-          className={`fixed-width-button btn ${paused ? 'btn-success' : 'btn-danger'}`}
+        <Button
+          variant={paused ? 'success' : 'danger'}
+          size="lg"
+          className={actionButton}
           onClick={handlePauseToggle}
         >
           {paused ? 'Reprendre' : 'Pause'}
-        </button>
+        </Button>
         
         {/* NOUVEAU : Bouton Question suivante intégré */}
         {((foundArtist || foundTitle) && !musicConnected) && (
-          <button 
+          <Button 
+            size="lg"
             onClick={handleNextQuestion}
-            className="btn btn-primary fixed-width-button"
+            className={actionButton}
             title="Passer à la question suivante"
           >
             Question ➡️
-          </button>
+          </Button>
         )}
       </div>
-      <div className="button-container">
-        <button
-            className="btn btn-closeroom"
-            onClick={() => setShowCloseRoomModal(true)}
+      <div className={cn(bottomBar, 'tw:px-4 tw:pb-4 tw:max-[993px]:px-3 tw:max-[993px]:pb-3 tw:short:border-t tw:short:px-2 tw:short:py-1')}>
+        <Button
+          variant="danger"
+          size="lg"
+          className="tw:min-h-[52px] tw:w-full tw:bg-linear-135 tw:from-danger tw:to-danger-strong tw:shadow-[0_4px_12px_rgb(220_53_69/0.3)] tw:short:min-h-10 tw:short:py-2"
+          onClick={() => setShowCloseRoomModal(true)}
         >
           Fermer la salle
-        </button>
+        </Button>
       </div>
       {showCloseRoomModal && (
         <CloseRoomModal
