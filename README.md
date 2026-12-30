@@ -10,7 +10,7 @@ Ce dépôt contient deux applications principales qui forment un système comple
 
 ## Développement local
 
-Depuis la racine du dépôt, utilisez Node.js 26 et installez Corepack, désormais distribué séparément. Corepack sélectionne la version de pnpm définie dans `package.json`.
+Depuis la racine du dépôt, installez [mise](https://mise.jdx.dev/getting-started.html). Il fournit Node.js 26 et la version de pnpm définie dans `package.json`.
 
 ```bash
 npm install --global corepack@0.37.0
