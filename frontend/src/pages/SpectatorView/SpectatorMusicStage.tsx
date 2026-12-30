@@ -53,13 +53,14 @@ type SpectatorMusicStageProps = {
   track: Track;
   /** Tout est trouvé et les paroles sont autorisées, même si les cartes ne sont pas encore retournées. */
   lyricsWanted: boolean;
+  wordByWord: boolean;
   artistRevealed: boolean;
   titleRevealed: boolean;
   spinning: boolean;
   waiting: boolean;
 };
 
-function SpectatorMusicStage({ roomCode, track, lyricsWanted, artistRevealed, titleRevealed, spinning, waiting }: SpectatorMusicStageProps) {
+function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artistRevealed, titleRevealed, spinning, waiting }: SpectatorMusicStageProps) {
   const [artworkFailed, setArtworkFailed] = useState(false);
   const { playlistInfo } = track;
   const showArtwork = artistRevealed && titleRevealed && track.artworkUrl && !artworkFailed;
@@ -123,7 +124,7 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, artistRevealed, ti
         <RevealCard kind="title" value={track.title} revealed={titleRevealed} split={!revealedAny} compact={Boolean(showLyrics)} />
       </div>
 
-      {showLyrics && <SpectatorLyrics {...showLyrics} complete={Boolean(showArtwork)} />}
+      {showLyrics && <SpectatorLyrics {...showLyrics} wordByWord={wordByWord} complete={Boolean(showArtwork)} />}
     </div>
   );
 }

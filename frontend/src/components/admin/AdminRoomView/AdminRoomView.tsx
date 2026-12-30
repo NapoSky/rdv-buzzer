@@ -1062,6 +1062,8 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
                 }}
                 lyricsEnabled={currentRoomOptions.lyricsEnabled !== false}
                 onLyricsChange={enabled => getSocket().emit('set_lyrics_enabled', { roomCode, enabled })}
+                wordByWord={currentRoomOptions.lyricsWordByWord !== false}
+                onWordByWordChange={enabled => getSocket().emit('set_lyrics_word_by_word', { roomCode, enabled })}
               />
               
               <Button variant="ghost" size="lg" className={sortButton} onClick={handleSortByScore}>

@@ -9,6 +9,8 @@ export interface RoomOptions {
   musicProvider?: string | null;
   /** Absent : les paroles sont affichées. */
   lyricsEnabled?: boolean;
+  /** Absent : la couleur suit le chant mot à mot quand les paroles le permettent. */
+  lyricsWordByWord?: boolean;
 }
 
 export interface Player {

@@ -68,7 +68,7 @@ function WaitingNotes({ paused }: { paused: boolean }) {
 }
 
 /** `complete` : la jaquette colore le fond, sombre dans les deux thèmes. */
-function SpectatorLyrics({ lyrics, playback, receivedAt, complete }: LyricsState & { complete: boolean }) {
+function SpectatorLyrics({ lyrics, playback, receivedAt, wordByWord, complete }: LyricsState & { wordByWord: boolean; complete: boolean }) {
   const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
@@ -133,7 +133,7 @@ function SpectatorLyrics({ lyrics, playback, receivedAt, complete }: LyricsState
                 complete && isCurrent && 'tw:[filter:drop-shadow(0_3px_6px_rgba(0,0,0,0.6))]',
               )}
             >
-              {line.words?.length && (isCurrent || index === current - 1)
+              {wordByWord && line.words?.length && (isCurrent || index === current - 1)
                 // Le mot se remplit au fil du chant ; l'ombre passe par un filtre car le texte est détouré
                 ? line.words.map((word, rank) => (
                   <span

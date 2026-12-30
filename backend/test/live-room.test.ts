@@ -83,6 +83,10 @@ test('preserves the REST and Socket.IO contracts for a complete room session', a
   admin.emit('adjust_score', { roomCode, playerId: player.id, adjustment: 5 });
   expect((await scores)[player.id].score).toBe(5);
 
+  const options = event<{ lyricsWordByWord?: boolean }>(spectator, 'room_options_updated');
+  admin.emit('set_lyrics_word_by_word', { roomCode, enabled: false });
+  expect((await options).lyricsWordByWord).toBe(false);
+
   const headers = { Authorization: `Bearer ${secret}` };
   const rooms = await fetch(`${url}/api/rooms/list`, { headers });
   expect(rooms.status).toBe(200);

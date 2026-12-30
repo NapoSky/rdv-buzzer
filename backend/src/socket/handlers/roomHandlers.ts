@@ -26,7 +26,8 @@ function attachEvents(socket, io) {
   socket.on('pause_game', (data) => handlePauseGame(socket, io, data));
   
   // Paroles de la vue spectateur
-  socket.on('set_lyrics_enabled', (data) => handleSetLyricsEnabled(socket, io, data));
+  socket.on('set_lyrics_enabled', (data) => handleSetLyricsOption(socket, io, data, 'lyricsEnabled'));
+  socket.on('set_lyrics_word_by_word', (data) => handleSetLyricsOption(socket, io, data, 'lyricsWordByWord'));
   socket.on('lyrics_detail', (data, callback) => handleLyricsDetail(socket, data, callback));
   
   // Fermeture d'une salle
@@ -317,11 +318,11 @@ async function handleLyricsDetail(socket, data, callback) {
   }
 }
 
-function handleSetLyricsEnabled(socket, io, data) {
+function handleSetLyricsOption(socket, io, data, option: 'lyricsEnabled' | 'lyricsWordByWord') {
   const room = Room.get(data?.roomCode);
   if (!room || room.adminId !== socket.id || typeof data.enabled !== 'boolean') return;
 
-  room.options.lyricsEnabled = data.enabled;
+  room.options[option] = data.enabled;
   io.to(data.roomCode).emit('room_options_updated', room.options);
   Room.persistToRedis(data.roomCode).catch(error => {
     logger.error('ROOM', 'Erreur de persistence Redis', error);

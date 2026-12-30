@@ -646,6 +646,7 @@ useEffect(() => {
               roomCode={roomCode}
               track={musicTrackInfo}
               lyricsWanted={roomOptions?.lyricsEnabled !== false && (isStandard ? foundArtist || foundTitle : foundArtist && foundTitle)}
+              wordByWord={roomOptions?.lyricsWordByWord !== false}
               artistRevealed={artistRevealed}
               titleRevealed={titleRevealed}
               spinning={gameStatus !== 'paused' && !buzzedBy}

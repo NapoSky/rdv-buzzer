@@ -24,9 +24,37 @@ interface Props {
   /** Lyrics on the spectator screen, whatever the provider. */
   lyricsEnabled: boolean;
   onLyricsChange: (enabled: boolean) => void;
+  /** Colour following the singing word by word, when the track has such timings. */
+  wordByWord: boolean;
+  onWordByWordChange: (enabled: boolean) => void;
 }
 
-const MusicMenu = ({ roomCode, trackId, activeId, connected, disabled, buzzed, onSelect, lyricsEnabled, onLyricsChange }: Props) => {
+function Toggle({ label, hint, checked, disabled, onChange }: {
+  label: string;
+  hint: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <DropdownMenu.CheckboxItem
+      className="tw:group tw:flex tw:min-h-12 tw:cursor-pointer tw:select-none tw:items-center tw:justify-between tw:border-0 tw:border-t tw:border-solid tw:border-gray-500/30 tw:px-3 tw:py-1.5 tw:leading-[1.2] tw:outline-none tw:data-[highlighted]:bg-brand/15 tw:data-[disabled]:cursor-not-allowed tw:data-[disabled]:opacity-40"
+      checked={checked}
+      disabled={disabled}
+      onCheckedChange={onChange}
+      // The menu stays open so the new state is visible.
+      onSelect={event => event.preventDefault()}
+    >
+      <span>{label}<small className="tw:block tw:opacity-70">{hint}</small></span>
+      <span
+        className="tw:relative tw:h-6 tw:w-11 tw:shrink-0 tw:rounded-xl tw:bg-[#9a9aa5] tw:transition-colors tw:after:absolute tw:after:top-[3px] tw:after:left-[3px] tw:after:size-[18px] tw:after:rounded-full tw:after:bg-white tw:after:transition-transform tw:after:content-[''] tw:group-data-[state=checked]:bg-brand tw:group-data-[state=checked]:after:translate-x-5"
+        aria-hidden="true"
+      />
+    </DropdownMenu.CheckboxItem>
+  );
+}
+
+const MusicMenu = ({ roomCode, trackId, activeId, connected, disabled, buzzed, onSelect, lyricsEnabled, onLyricsChange, wordByWord, onWordByWordChange }: Props) => {
   const [open, setOpen] = useState(false);
   const [lyricsDetail, setLyricsDetail] = useState<string | null>(null);
   const active = musicProviders.get(activeId ?? '');
@@ -93,19 +121,8 @@ const MusicMenu = ({ roomCode, trackId, activeId, connected, disabled, buzzed, o
               );
             })}
           </div>
-          <DropdownMenu.CheckboxItem
-            className="tw:group tw:flex tw:min-h-12 tw:cursor-pointer tw:select-none tw:items-center tw:justify-between tw:border-0 tw:border-t tw:border-solid tw:border-gray-500/30 tw:px-3 tw:py-1.5 tw:leading-[1.2] tw:outline-none tw:data-[highlighted]:bg-brand/15"
-            checked={lyricsEnabled}
-            onCheckedChange={onLyricsChange}
-            // The menu stays open so the new state is visible.
-            onSelect={event => event.preventDefault()}
-          >
-            <span>Paroles<small className="tw:block tw:opacity-70">{LYRICS_HINTS[lyricsDetail] ?? 'Écran spectateur'}</small></span>
-            <span
-              className="tw:relative tw:h-6 tw:w-11 tw:shrink-0 tw:rounded-xl tw:bg-[#9a9aa5] tw:transition-colors tw:after:absolute tw:after:top-[3px] tw:after:left-[3px] tw:after:size-[18px] tw:after:rounded-full tw:after:bg-white tw:after:transition-transform tw:after:content-[''] tw:group-data-[state=checked]:bg-brand tw:group-data-[state=checked]:after:translate-x-5"
-              aria-hidden="true"
-            />
-          </DropdownMenu.CheckboxItem>
+          <Toggle label="Paroles" hint={LYRICS_HINTS[lyricsDetail] ?? 'Écran spectateur'} checked={lyricsEnabled} onChange={onLyricsChange} />
+          <Toggle label="Mot à mot" hint="Couleur qui suit le chant" checked={wordByWord} disabled={!lyricsEnabled} onChange={onWordByWordChange} />
           <DropdownMenu.Arrow className="tw:fill-white tw:dark:fill-surface-alt-dark" width={16} height={8} />
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

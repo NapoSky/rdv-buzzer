@@ -20,6 +20,10 @@ function Changelog() {
       changes: [
         {
           type: "feature",
+          text: "Admin : Un interrupteur « Mot à mot » dans le menu musique arrête la couleur qui suit le chant."
+        },
+        {
+          type: "feature",
           text: "Client : Sur Android, la salle s’affiche en plein écran, en portrait."
         },
         {
