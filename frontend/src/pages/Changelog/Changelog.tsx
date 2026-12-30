@@ -24,11 +24,11 @@ function Changelog() {
         },
         {
           type: "improvement",
-          text: "Admin : L’écran s’adapte aux tablettes, et les listes de joueurs passent en colonnes."
+          text: "Admin : La liste des joueurs reste visible sur tablette, et « Kick joueur » comme « Modif. score » l’affichent en colonnes."
         },
         {
           type: "fix",
-          text: "Client : Plus rien n’est coupé sur téléphone."
+          text: "Client : Les barres du navigateur ne cachent plus le bas de l’écran de jeu."
         },
         {
           type: "fix",
