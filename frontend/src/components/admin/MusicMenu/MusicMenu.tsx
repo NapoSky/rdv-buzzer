@@ -38,7 +38,7 @@ function Toggle({ label, hint, checked, disabled, onChange }: {
 }) {
   return (
     <DropdownMenu.CheckboxItem
-      className="tw:group tw:flex tw:min-h-12 tw:cursor-pointer tw:select-none tw:items-center tw:justify-between tw:border-0 tw:border-t tw:border-solid tw:border-gray-500/30 tw:px-3 tw:py-1.5 tw:leading-[1.2] tw:outline-none tw:data-[highlighted]:bg-brand/15 tw:data-[disabled]:cursor-not-allowed tw:data-[disabled]:opacity-40"
+      className="tw:group tw:flex tw:min-h-12 tw:cursor-pointer tw:select-none tw:items-center tw:justify-between tw:gap-3 tw:border-0 tw:border-t tw:border-solid tw:border-gray-500/30 tw:px-3 tw:py-1.5 tw:leading-[1.2] tw:outline-none tw:data-[highlighted]:bg-brand/15 tw:data-[disabled]:cursor-not-allowed tw:data-[disabled]:opacity-40"
       checked={checked}
       disabled={disabled}
       onCheckedChange={onChange}
