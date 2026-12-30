@@ -3,8 +3,8 @@ import { SocketContext } from '../../contexts/SocketContext';
 import { cn } from '../../components/ui/cn';
 
 const REFRESH_MS = 2000;
-// La ligne s'allume un peu avant d'être chantée : le glissement dure 0,35 s, il reste ensuite le temps de la lire
-const LEAD_MS = 500;
+// La ligne s'allume un peu avant d'être chantée, le temps de la lire
+const LEAD_MS = 300;
 
 type LyricsState = {
   lyrics: {
