@@ -72,6 +72,7 @@ export interface JoinRoomResponse extends RoomSnapshot, RoomAcknowledgement {
   roomCode?: string;
   closed?: boolean;
   buzzedBy?: string;
+  playerToken?: string;
   penalty?: { remainingMs: number; duration: number; isPenalty: boolean; frozen: boolean };
 }
 

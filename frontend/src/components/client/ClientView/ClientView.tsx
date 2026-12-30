@@ -233,10 +233,11 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
         onSuccess(`Vous avez rejoint la salle ${roomCode}`);
         // -------------------------------------------------------------------
       }
-    }).catch(() => {
+    }).catch((err) => {
       if (socket.id !== socketId || joiningRoomRef.current !== attempt) return;
-      setRoomError("Erreur de connexion au serveur");
-      onError('Impossible de se connecter au serveur');
+      // Le motif du refus (pseudo pris, salle fermée…) dit au joueur quoi faire
+      setRoomError(err.message);
+      onError(err.message);
     }).finally(() => {
       if (joiningRoomRef.current === attempt) joiningRoomRef.current = null;
     });
@@ -806,6 +807,10 @@ const handleBuzz = (e) => {
     on('room_closed', onRoomClosed);
     on('disconnect', onDisconnect);
     on('kicked', onKicked);
+    // Un autre téléphone demande ce pseudo : répondre garde la place
+    const onSeatCheck = (data: { roomCode: string }, answer: (present: boolean) => void) => answer(data.roomCode === roomCode);
+    on('seat_check', onSeatCheck);
+    on('seat_taken', () => setRoomError('Votre place a été reprise sur un autre téléphone.'));
     on('buzzer_disabled', onBuzzerDisabled);
     on('penalty_state', onPenaltyState);
     on('buzzer_enabled', onBuzzerEnabled);
@@ -839,6 +844,8 @@ const handleBuzz = (e) => {
       off('room_closed');
       off('disconnect', onDisconnect);
       off('kicked');
+      off('seat_check', onSeatCheck);
+      off('seat_taken');
       off('game_paused');
       off('buzzer_disabled');
       off('penalty_state');

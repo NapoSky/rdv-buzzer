@@ -38,9 +38,13 @@ interface TestSocket {
 describe.each(versions)('$title buzzer timing', ({ room: { Room }, buzz, players, time, logger }) => {
   const events: Event[] = [];
   const sockets: TestSocket[] = [];
-  const io = { to: (target: string) => ({
-    emit: (name: string, payload: unknown) => events.push({ target, name, payload: structuredClone(payload) }),
-  }) };
+  const io = { to: (target: string) => {
+    const channel = {
+      emit: (name: string, payload: unknown) => events.push({ target, name, payload: structuredClone(payload) }),
+      except: () => channel,
+    };
+    return channel;
+  } };
 
   function socket(id: string): TestSocket {
     const listeners = new Map<string, Handler[]>();
@@ -78,8 +82,14 @@ describe.each(versions)('$title buzzer timing', ({ room: { Room }, buzz, players
   const decisions = () => events.filter(event => event.name === 'buzzed').map(event => event.payload);
   const press = (player: ReturnType<typeof socket>, clientTimestamp = Date.now()) =>
     player.ack('buzz', { roomCode: code, clientTimestamp });
-  const registerSync = (player: ReturnType<typeof socket>, rtt: number) =>
-    player.send('time_sync_offset', { offset: 0, rtt });
+  // Le serveur mesure lui-même l'aller-retour ; `rtt` annoncé à 1 ms pour prouver qu'il n'est pas cru
+  const registerSync = (player: ReturnType<typeof socket>, rtt: number, offset = 0) => {
+    const now = Date.now();
+    player.ack('time_sync', now);
+    jest.setSystemTime(now + rtt);
+    player.send('time_sync_offset', { offset, rtt: 1 });
+    jest.setSystemTime(now);
+  };
 
   beforeEach(() => {
     jest.useFakeTimers({ now: epoch });
@@ -104,7 +114,7 @@ describe.each(versions)('$title buzzer timing', ({ room: { Room }, buzz, players
     expect(alice.ack('time_sync', epoch + 60_000)).toEqual({ serverTimestamp: epoch, clientTimestamp: epoch + 60_000 });
     expect(alice.ack('time_sync', epoch - 60_000)).toEqual({ serverTimestamp: epoch, clientTimestamp: epoch - 60_000 });
     expect(alice.ack('time_sync', null)).toEqual({ serverTimestamp: epoch, clientTimestamp: epoch });
-    for (let i = 1; i <= 12; i++) alice.send('time_sync_offset', { offset: i, rtt: i * 10 });
+    for (let i = 1; i <= 12; i++) registerSync(alice, i * 10, i);
     expect(time.getStats(alice.id)).toMatchObject({
       offsets: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12], averageRtt: 75, medianOffset: 8,
     });
@@ -132,6 +142,54 @@ describe.each(versions)('$title buzzer timing', ({ room: { Room }, buzz, players
       _debug: expect.objectContaining({ compensatedTime: epoch - 2, candidateCount: 2, syncedCount: 2, wasRandomTieBreak: null }),
     })]);
     expect(press(alice)).toMatchObject({ lateAttempt: true, buzzedBy: 'Bob' });
+  });
+
+  test.each([1, -Infinity, NaN, '0'])('never lets a forged click time (%s) beat an earlier buzz', (forged) => {
+    const alice = addPlayer('Alice');
+    const mallory = addPlayer('Mallory');
+    registerSync(alice, 30);
+    registerSync(mallory, 30);
+    press(alice);
+    jest.advanceTimersByTime(100);
+    press(mallory, forged as number);
+    jest.advanceTimersByTime(500);
+    expect(decisions()).toEqual([expect.objectContaining({ buzzedBy: 'Alice' })]);
+  });
+
+  test('caps the head start of a player who slows down their own connection', () => {
+    const mallory = addPlayer('Mallory');
+    registerSync(mallory, 5_000);
+    press(mallory, 1);
+    jest.advanceTimersByTime(600);
+    expect(decisions()).toEqual([expect.objectContaining({ _debug: expect.objectContaining({ compensatedTime: epoch - 300 }) })]);
+  });
+
+  // Sans heure exploitable le bornage ne s'applique pas : l'avance estimée doit rester plafonnée
+  test.each([null, NaN])('caps the head start of a phone that passes as unsynchronized (%s)', (stamp) => {
+    const mallory = addPlayer('Mallory');
+    registerSync(mallory, 5_000);
+    press(mallory, stamp as number);
+    jest.advanceTimersByTime(600);
+    expect(decisions()).toEqual([expect.objectContaining({ _debug: expect.objectContaining({ compensatedTime: epoch - 75 }) })]);
+  });
+
+  test('ignores a clock offset sent without a sync', () => {
+    const mallory = addPlayer('Mallory');
+    mallory.send('time_sync_offset', { offset: 0, rtt: 1 });
+    expect(time.getStats(mallory.id)).toBeNull();
+  });
+
+  test('gives a round opened after a reset its whole arbitration window', () => {
+    const admin = addPlayer('admin', true);
+    const alice = addPlayer('Alice');
+    press(alice);
+    jest.advanceTimersByTime(120);
+    admin.send('reset_buzzer', { roomCode: code });
+    press(alice);
+    jest.advanceTimersByTime(149);
+    expect(decisions()).toHaveLength(0);
+    jest.advanceTimersByTime(1);
+    expect(decisions()).toHaveLength(1);
   });
 
   test('filters unusable RTT measurements out of the arbitration window', () => {

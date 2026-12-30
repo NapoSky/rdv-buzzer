@@ -114,7 +114,7 @@ test('publishes ordered pause, judgment, penalty and reset transitions to the th
     spotifyEnabled: false,
   });
   await admin.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Admin', isAdmin: true, token });
-  await player.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Aline' });
+  const { playerToken } = await player.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Aline' });
   const spectatorJoined = event(spectator, 'spectator_room_data');
   spectator.emit('join_as_spectator', { roomCode });
   await spectatorJoined;
@@ -142,7 +142,7 @@ test('publishes ordered pause, judgment, penalty and reset transitions to the th
   try {
     await step(() => admin.emit('pause_game', { roomCode, pause: true }), 'game_paused',
       views.map(() => ['game_paused']));
-    const paused = await player.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Aline' });
+    const paused = await player.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Aline', playerToken });
     expect(paused).toMatchObject({ paused: true, firstBuzzPlayer: null });
     await step(() => admin.emit('reset_buzzer', { roomCode }), 'reset_buzzer',
       views.map(() => ['update_players', 'reset_buzzer']));
@@ -220,6 +220,7 @@ test('restores a player score and current pause state on a new transport', async
     expect(await paused).toEqual({ paused: true });
 
     player.connect();
+    // Sans preuve : la place d'un téléphone déconnecté est libre, une équipe peut changer d'appareil
     const snapshot = await player.timeout(3_000).emitWithAck('join_room', identity);
     expect(player.id).not.toBe(oldId);
     expect(snapshot).toMatchObject({ paused: true, adminPresent: true, firstBuzzPlayer: null });
@@ -234,6 +235,36 @@ test('restores a player score and current pause state on a new transport', async
     await admin.timeout(3_000).emitWithAck('close_room', { roomCode });
   }
 });
+
+test('keeps a seat only while its phone answers', async () => {
+  const [admin, first, second, third] = [openClient(), openClient(), openClient(), openClient()];
+  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', { token, saveRoom: false });
+  await admin.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Admin', isAdmin: true, token });
+  const join = (socket: Socket, playerToken?: string) =>
+    socket.timeout(5_000).emitWithAck('join_room', { roomCode, pseudo: 'Les 4', playerToken });
+
+  try {
+    const { playerToken } = await join(first);
+    let answers = true;
+    first.on('seat_check', (_data, ack) => { if (answers) ack(true); });
+    expect(await join(second)).toEqual({ error: 'Ce pseudo est déjà pris' });
+
+    // Batterie vide : la connexion paraît ouverte, mais plus personne ne répond
+    answers = false;
+    const evicted = event(first, 'seat_taken');
+    const taken = await join(second);
+    await evicted;
+    expect(Object.values(taken.players).filter((entry: Player) => entry.pseudo === 'Les 4')).toHaveLength(1);
+
+    second.on('seat_check', (_data, ack) => ack(true));
+    // L'ancien téléphone ne reprend pas la place avec sa preuve périmée
+    expect(await join(first, playerToken)).toEqual({ error: 'Ce pseudo est déjà pris' });
+    // Le téléphone qui tient la place la retrouve dans un nouvel onglet
+    expect(await join(third, taken.playerToken)).toMatchObject({ playerToken: taken.playerToken });
+  } finally {
+    await admin.timeout(3_000).emitWithAck('close_room', { roomCode });
+  }
+}, 20_000);
 
 async function openScoredRoom(pseudo: string, score: number) {
   const admin = openClient();
@@ -412,10 +443,36 @@ test('shares track changes and buzzer timing for a room using another music prov
     const joined = event(spectator, 'spectator_room_data');
     spectator.emit('join_as_spectator', { roomCode });
     await joined;
-    const track = { id: 'fixture-1', title: 'Piste fictive', artist: 'Artiste fictif' };
-    const changes = [admin, player, spectator].map(socket => event(socket, 'music_track_changed'));
+    const track = {
+      id: 'fixture-1', title: 'Piste fictive', artist: 'Artiste fictif', artworkUrl: 'https://img/pochette',
+      playlistInfo: { id: 'liste', name: 'Soirée', position: 2, total: 9, remaining: 7 },
+    };
+    const received = (name: string) => Promise.all([admin, player, spectator].map(socket => event<any>(socket, name)));
+    const secrets = /fixture-1|fictive|fictif|pochette|liste/;
+    const changed = received('music_track_changed');
     publishMusicTrack(server, roomCode, track);
-    expect(await Promise.all(changes)).toEqual(changes.map(() => ({ roomCode, track, newTrack: track })));
+    const [toAdmin, ...toOthers] = await changed;
+    expect(toAdmin).toEqual({ roomCode, track, newTrack: track });
+    for (const other of toOthers) {
+      expect(JSON.stringify(other)).not.toMatch(secrets);
+      expect(other.track.playlistInfo).toMatchObject({ name: 'Soirée', position: 2, total: 9 });
+    }
+    const late = openClient();
+    expect(JSON.stringify(await late.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Tard' }))).not.toMatch(secrets);
+    const watching = event(late, 'spectator_room_data');
+    late.emit('join_as_spectator', { roomCode });
+    expect(JSON.stringify(await watching)).not.toMatch(secrets);
+
+    // Chaque réponse n'arrive qu'une fois trouvée ou dévoilée, et repart si l'admin la masque
+    const step = async (name: string) => {
+      const judged = received('judge_answer');
+      admin.emit(name, { roomCode });
+      return (await judged).slice(1).map(({ trackInfo: { artist, title, artworkUrl } }) => [artist, title, artworkUrl]);
+    };
+    const both = (...values: string[]) => [values, values];
+    expect(await step('force_show_artist')).toEqual(both(track.artist, undefined, undefined));
+    expect(await step('force_show_title')).toEqual(both(track.artist, track.title, track.artworkUrl));
+    expect(await step('force_hide_artist')).toEqual(both(undefined, track.title, undefined));
     const buzz = await player.timeout(3_000).emitWithAck('buzz', { roomCode });
     expect(buzz.remainingMs).toBeGreaterThan(0);
   } finally {
@@ -485,7 +542,7 @@ test('keeps room codes, player ids and pseudos sent by clients away from Object.
 test('survives events sent without payload or acknowledgement', async () => {
   const client = openClient();
   const events = ['join_room', 'buzz', 'join_as_spectator', 'close_room', 'kick_player',
-    'adjust_score', 'judge_response', 'pause_game', 'mock_spotify_track_change'];
+    'adjust_score', 'judge_response', 'pause_game'];
   for (const name of events) {
     client.emit(name);
     client.emit(name, null);

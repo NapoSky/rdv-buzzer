@@ -37,8 +37,8 @@ function attachEvents(socket, io) {
 
   // Réception de l'offset calculé par le client (pour analytics)
   socket.on('time_sync_offset', (data) => {
-    if (data && typeof data.offset === 'number' && typeof data.rtt === 'number') {
-      timeSyncService.recordOffset(socket.id, data.offset, data.rtt);
+    if (data && typeof data.offset === 'number') {
+      timeSyncService.recordOffset(socket.id, data.offset);
     }
   });
 
@@ -359,7 +359,8 @@ function handleBuzz(socket, io, data, callback) {
     // 🚀 CORRECTION: Utiliser UNIQUEMENT le vrai RTT depuis time_sync
     // NE JAMAIS utiliser playerLatencies qui contient des données bidon (offset déguisé en ping)
     const syncStats = timeSyncService.getStats(socket.id);
-    const isClientSynced = syncStats !== null && syncStats.offsets && syncStats.offsets.length > 0;
+    const isClientSynced = syncStats !== null && syncStats.offsets && syncStats.offsets.length > 0
+      && Number.isFinite(clientTimestamp);
     
     // ⚠️ IMPORTANT: Pour les clients non-synchronisés, on utilise un fallback de 150ms
     // On ne peut PAS utiliser playerLatencies car le ping calcule mal la latence (mélange avec l'offset)
@@ -378,7 +379,8 @@ function handleBuzz(socket, io, data, callback) {
       // ✅ CLIENT SYNCHRONISÉ: Le clientTimestamp EST DÉJÀ le temps compensé
       // Le client a envoyé Date.now() + offset, qui donne le moment du clic en temps serveur
       // ⚠️ NE PAS ajouter de latence ici, sinon on pénalise les joueurs avec haute latence !
-      compensatedTime = clientTimestamp;
+      // Borné : cette heure vient du téléphone, un tricheur peut y mettre ce qu'il veut
+      compensatedTime = timeSyncService.plausibleClickTime(socket.id, clientTimestamp, serverTimestamp);
       
       logger.info('BUZZ', 'Utilisation timestamp client synchronisé', {
         socketId: socket.id,
@@ -393,7 +395,8 @@ function handleBuzz(socket, io, data, callback) {
       // ⚠️ CLIENT NON SYNCHRONISÉ: Fallback sur méthode classique
       // Utiliser le timestamp serveur et soustraire la demi-latence
       // Note: playerRTT ici est le VRAI RTT (pas l'offset déguisé)
-      compensatedTime = serverTimestamp - (playerRTT / 2);
+      // Plafonnée à la valeur par défaut : le RTT dépend du délai de réponse du téléphone, qu'un tricheur choisit
+      compensatedTime = serverTimestamp - Math.min(playerRTT / 2, 75);
       const timeDifference = Math.abs(clientTimestamp - serverTimestamp);
       
       logger.warn('BUZZ', 'Client non synchronisé, fallback méthode classique', {
@@ -442,8 +445,10 @@ function handleBuzz(socket, io, data, callback) {
       });
 
       // Démarrer un timer adaptatif avant de déterminer le gagnant
+      const round = buzzerGracePeriods[roomCode];
       setTimeout(() => {
-        processBuzzers(roomCode, io);
+        // Un reset a pu fermer cette manche et une autre s'ouvrir : elle a son propre timer
+        if (buzzerGracePeriods[roomCode] === round) processBuzzers(roomCode, io);
       }, gracePeriod);
 
       return;

@@ -3,6 +3,7 @@ import type { BuzzResponse, CreateRoomResponse, JoinRoomResponse, RoomAcknowledg
 import { io, type Socket } from 'socket.io-client';
 import { getServerTime } from './serverTimeManager';
 import { adminToken, clearAdminToken } from '../adminSession';
+import { storage } from '../../utils/storage';
 
 const SOCKET_SERVER_URL = import.meta.env.VITE_BACKEND_URL;
 let socket: Socket | null = null;
@@ -92,6 +93,8 @@ export const createRoom = async (options: Partial<RoomOptions>) => { // Accepter
 
 // Rejoindre une salle avec logs détaillés
 export const joinRoom = async (roomCode, pseudo, isAdmin = false, forceOwnership = false) => {
+  // Preuve remise par le serveur : elle permet de retrouver sa place et son score
+  const playerTokenKey = `player_token_${roomCode}_${pseudo}`;
   try {
     // Vérifier si le joueur a été kické de cette salle
     if (!isAdmin && localStorage.getItem('kicked_from_' + roomCode) === 'true') {
@@ -109,7 +112,7 @@ export const joinRoom = async (roomCode, pseudo, isAdmin = false, forceOwnership
         reject(new Error('Délai de jointure de salle dépassé'));
       }, 10000);
       
-      socket.emit('join_room', { roomCode, pseudo, isAdmin, forceOwnership, token: isAdmin ? adminToken() : undefined }, (response) => {
+      socket.emit('join_room', { roomCode, pseudo, isAdmin, forceOwnership, token: isAdmin ? adminToken() : undefined, playerToken: storage.getItem(playerTokenKey) }, (response) => {
         clearTimeout(timeout);
         if (response?.unauthorized) clearAdminToken();
         
@@ -120,6 +123,7 @@ export const joinRoom = async (roomCode, pseudo, isAdmin = false, forceOwnership
           // AJOUT: Traiter spécifiquement le cas d'une salle fermée ou inexistante
           reject(new Error("La salle n'existe pas ou a été fermée"));
         } else {
+          if (response?.playerToken) storage.setItem(playerTokenKey, response.playerToken);
           console.log(`${pseudo} a rejoint la salle ${roomCode} avec succès`);
           resolve(response);
         }

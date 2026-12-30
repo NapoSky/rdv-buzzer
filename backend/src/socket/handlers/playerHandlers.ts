@@ -8,6 +8,7 @@ const { handleDisableBuzzer, handleResetBuzzer } = BuzzhandlersModule; // Garder
 import SpectatorhandlersModule = require('./spectatorHandlers');
 const { syncSpectatorsAfterScoreUpdate } = SpectatorhandlersModule; // NOUVEAU: Import pour sync spectateurs
 import analyticsService = require('../../services/analyticsService'); // NOUVEAU: Import pour analytics
+import { emitWithTrack } from '../../services/musicTrack';
 
 /**
  * Gère l'ajustement manuel du score par l'admin
@@ -55,7 +56,6 @@ function handleAdjustScore(socket, io, data) {
  */
 function handleJudgeAnswer(socket, io, data) {
   try {
-    console.log('REÇU handleJudgeAnswer, data:', JSON.stringify(data));
     // CORRECTION: Extraire directement 'judgment' (sans e) qui est envoyé par le client
     const { roomCode, playerId, judgment } = data;
     
@@ -144,35 +144,14 @@ function handleJudgeAnswer(socket, io, data) {
       logger.error('ROOM_PERSIST', 'Erreur persistence après jugement', err);
     });
 
-        // ---> AJOUTER CE BLOC DE LOG <---
-    // Préparer le payload explicitement pour le log et l'émission
-    const judgeAnswerPayload = {
-      trackInfo: room.currentTrack, // Envoyer l'info de la piste ACTUELLE dans la room
-      artistFound: room.artistFound, // Envoyer l'état trouvé MIS A JOUR
-      titleFound: room.titleFound  // Envoyer l'état trouvé MIS A JOUR
-  };
-  console.log('[Backend][handleJudgeAnswer] Émission judge_answer AVEC PAYLOAD:', JSON.stringify(judgeAnswerPayload));
-  // ---------------------------------
-
-    // Avant l'émission de judge_answer
-console.log('Envoi judge_answer avec:', { 
-  roomCode, 
-  judgment, 
-  artistFound: room.artistFound, 
-  titleFound: room.titleFound,
-  newArtistFound, 
-  newTitleFound
-});
-    
     // Émettre l'événement spécifique au jugement avec l'état Spotify
-    io.to(roomCode).emit('judge_answer', {
-        // judgment: judgment, // Le client n'en a peut-être pas besoin directement ici
-        trackInfo: room.currentTrack, // Envoyer l'info de la piste
+    emitWithTrack(io, roomCode, 'judge_answer', trackInfo => ({
+        trackInfo,
         artistFound: room.artistFound,
         titleFound: room.titleFound,
         // Absent des révélations forcées : seul un vrai jugement anime la vue spectateur
         verdict: { pseudo: player.pseudo, judgment, points: newScore - previousScore }
-    });
+    }));
     logger.info('PLAYERS', 'Événement judge_answer émis avec état Spotify', {
         roomCode, artistFound: room.artistFound, titleFound: room.titleFound, judgment
     });
@@ -291,12 +270,11 @@ function handleForceShowTitle(socket, io, data) {
                                (roomType === 'Titre/Artiste' && room.artistFound && room.titleFound);
 
       // Émettre l'événement 'judge_answer' pour notifier tous les clients du nouvel état
-      io.to(roomCode).emit('judge_answer', {
-        // judgment: 'admin_reveal_title', // Optionnel: pour info côté client si besoin
-        trackInfo: room.currentTrack,
+      emitWithTrack(io, roomCode, 'judge_answer', trackInfo => ({
+        trackInfo,
         artistFound: room.artistFound,
         titleFound: room.titleFound // L'état mis à jour
-      });
+      }));
 
       // Si la piste est maintenant entièrement trouvée à cause de cette action, reset les buzzers
       if (room.trackIsFullyFound) {
@@ -336,12 +314,11 @@ function handleForceShowArtist(socket, io, data) {
                                (roomType === 'Titre/Artiste' && room.artistFound && room.titleFound);
 
       // Émettre l'événement 'judge_answer' pour notifier tous les clients du nouvel état
-      io.to(roomCode).emit('judge_answer', {
-        // judgment: 'admin_reveal_artist', // Optionnel
-        trackInfo: room.currentTrack,
+      emitWithTrack(io, roomCode, 'judge_answer', trackInfo => ({
+        trackInfo,
         artistFound: room.artistFound, // L'état mis à jour
         titleFound: room.titleFound
-      });
+      }));
 
        // Si la piste est maintenant entièrement trouvée à cause de cette action, reset les buzzers
        if (room.trackIsFullyFound) {
@@ -378,11 +355,11 @@ function handleForceHideTitle(socket, io, data) {
                                (roomType === 'Titre/Artiste' && room.artistFound && room.titleFound);
 
       // Émettre l'événement 'judge_answer' pour notifier tous les clients du nouvel état
-      io.to(roomCode).emit('judge_answer', {
-        trackInfo: room.currentTrack,
+      emitWithTrack(io, roomCode, 'judge_answer', trackInfo => ({
+        trackInfo,
         artistFound: room.artistFound,
         titleFound: room.titleFound // L'état mis à jour
-      });
+      }));
 
       // Si la piste N'EST PLUS entièrement trouvée à cause de cette action, reset les buzzers pour permettre de re-buzzer
       if (wasFullyFound && !room.trackIsFullyFound) {
@@ -419,11 +396,11 @@ function handleForceHideArtist(socket, io, data) {
                                (roomType === 'Titre/Artiste' && room.artistFound && room.titleFound);
 
       // Émettre l'événement 'judge_answer' pour notifier tous les clients du nouvel état
-      io.to(roomCode).emit('judge_answer', {
-        trackInfo: room.currentTrack,
+      emitWithTrack(io, roomCode, 'judge_answer', trackInfo => ({
+        trackInfo,
         artistFound: room.artistFound, // L'état mis à jour
         titleFound: room.titleFound
-      });
+      }));
 
       // Si la piste N'EST PLUS entièrement trouvée à cause de cette action, reset les buzzers
       if (wasFullyFound && !room.trackIsFullyFound) {

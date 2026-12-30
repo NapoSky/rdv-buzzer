@@ -67,6 +67,8 @@ export interface RoomState {
   trackChangedAt?: number;
   playback?: Playback;
   _persistedPlayers?: SavedPlayer[];
+  /** Clé par pseudo, connue du seul téléphone qui tient la place. Jamais diffusée ni persistée. */
+  seatKeys?: Map<string, string>;
 }
 
 export interface SavedRoom {

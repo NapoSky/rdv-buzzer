@@ -339,6 +339,29 @@ test('admin : un onglet joueur dans le même navigateur ne ferme pas sa session'
   await expect(page).toHaveURL(/\/admin-room/);
 });
 
+test('joueur : un autre téléphone ne reprend la place que si le premier ne répond plus', async ({ page, browser }) => {
+  const roomCode = await createRoom(0);
+  const url = `/client?roomCode=${roomCode}&pseudo=Equipe`;
+  let silent = false;
+  await page.routeWebSocket(/socket\.io/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => { if (!silent) server.send(message); });
+  });
+  await page.goto(url);
+  await expect(page.getByRole('button', { name: /BUZZ/ })).toBeVisible();
+
+  const second = await (await browser.newContext()).newPage();
+  await second.goto(url);
+  await expect(second.getByText('Ce pseudo est déjà pris').first()).toBeVisible();
+
+  // Le premier téléphone ne répond plus, sans avoir fermé sa connexion
+  silent = true;
+  await second.reload();
+  await expect(second.getByRole('button', { name: /BUZZ/ })).toBeVisible();
+  await expect(page.getByText('Votre place a été reprise sur un autre téléphone.').first()).toBeVisible();
+  await second.context().close();
+});
+
 test('admin : un jeton refusé par le serveur ramène à l’accueil', async ({ page }) => {
   page.on('dialog', (dialog) => dialog.accept());
   await remember(page, { adminToken: 'admin_full.9999999999999.faux' });

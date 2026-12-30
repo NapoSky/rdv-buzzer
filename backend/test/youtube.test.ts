@@ -7,7 +7,8 @@ const { Room, defaultRoomOptions } = roomModule;
 const roomCode = 'YTTEST';
 const playlistId = 'PLtestPlaylist0001';
 const emit = jest.fn();
-const server = { to: () => ({ emit }) } as unknown as Server;
+// `emit` ne voit que l'envoi à l'admin, pas la copie masquée des autres
+const server = { to: () => ({ emit, except: () => ({ emit: () => {} }) }) } as unknown as Server;
 
 function client(id: string) {
   const handlers: Record<string, (data: object, reply: (response: object) => void) => void> = {};

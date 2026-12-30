@@ -205,11 +205,31 @@ class Room {
   }
 
   /**
+   * Piste telle que les joueurs et la vue spectateur ont le droit de la voir : rien qui donne une
+   * réponse pas encore trouvée, id compris (il mène au morceau).
+   */
+  static getPublicTrack(roomCode): Track | null {
+    const room = this.get(roomCode);
+    if (!room?.currentTrack) return null;
+    const { artist, title, artworkUrl, playlistInfo } = room.currentTrack;
+    const all = room.trackIsFullyFound;
+    return {
+      id: String(room.trackChangedAt),
+      artist: all || room.artistFound ? artist : undefined,
+      title: all || room.titleFound ? title : undefined,
+      artworkUrl: all ? artworkUrl : undefined,
+      // L'id de la playlist et la position désigneraient le morceau
+      playlistInfo: playlistInfo && { ...playlistInfo, id: undefined },
+    };
+  }
+
+  /**
    * Retourne un état simplifié de la salle pour l'envoi au client.
    * @param {string} roomCode
+   * @param {boolean} forAdmin - l'admin seul reçoit la piste complète
    * @returns {object | null}
    */
-  static getClientState(roomCode) {
+  static getClientState(roomCode, forAdmin = false) {
     const room = this.get(roomCode);
     if (!room) return null;
     
@@ -231,7 +251,7 @@ class Room {
       firstBuzzPlayer: room.players[room.firstBuzz]?.pseudo || null, // Envoyer pseudo basé sur firstBuzz (socketId)
       // lastBuzz: room.lastBuzz, // Envoyer si le client en a besoin
       // --- Champs Spotify ---
-      currentTrack: room.currentTrack,
+      currentTrack: forAdmin ? room.currentTrack : this.getPublicTrack(roomCode),
       artistFound: room.artistFound,
       titleFound: room.titleFound,
       trackChangeDelayRemaining, // ✅ Délai restant pour les nouveaux arrivants
