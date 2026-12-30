@@ -18,7 +18,7 @@
     color: #333333;
     /* La couleur unie sert à Safari (iOS 26+) pour teinter ses barres : sans elle, elles sont blanches */
     background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%) fixed #f5f7fa;
-    /* Pas de transition sur le fond : Safari garderait la teinte de l'ancien thème dans ses barres */
+    /* Pas de transition sur le fond : Safari doit recevoir la nouvelle couleur dès la bascule */
     transition: color 0.3s ease;
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
@@ -82,6 +82,29 @@
   [type="search"] { -webkit-appearance: textfield; outline-offset: -2px; }
   ::-webkit-file-upload-button { font: inherit; -webkit-appearance: button; }
   [hidden] { display: none !important; }
+
+  /* Safari (iOS 26+) ne relit la couleur de ses barres que si un élément fixe apparaît ou disparaît :
+     changer de thème remplace donc les bandes d'un thème par celles de l'autre. `background-clip: text`
+     sur un élément vide ne peint rien, mais Safari lit quand même sa couleur. */
+  .safari-tint { display: none; }
+
+  @supports (-webkit-touch-callout: none) {
+    .safari-tint {
+      position: fixed;
+      left: 0;
+      right: 0;
+      z-index: 2147483647;
+      height: 12px; /* WebKit ignore les couleurs des éléments de 10px ou moins */
+      pointer-events: none;
+      -webkit-background-clip: text;
+      background-clip: text;
+    }
+
+    .safari-tint-top { top: 0; }
+    .safari-tint-bottom { bottom: 0; }
+    body:not(.dark-mode) > .safari-tint-light { display: block; background-color: #f5f7fa; }
+    body.dark-mode > .safari-tint-dark { display: block; background-color: #141e30; }
+  }
 }
 
 /* Surfaces du mode sombre : bleutées, sur le fond bleu nuit */
