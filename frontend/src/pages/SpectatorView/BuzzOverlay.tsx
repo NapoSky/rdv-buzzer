@@ -138,7 +138,7 @@ function BuzzOverlay({ buzzedBy, verdict, rank, score }: BuzzOverlayProps) {
         {pseudo && (
           // L'étiquette désigne le joueur : sans elle, son pseudo se confond avec le nom de l'artiste
           <div
-            className={cn('tw:mb-[1vh] tw:box-border tw:max-w-full tw:rounded-[0.45em] tw:bg-[rgba(0,0,0,0.38)] tw:px-[0.4em] tw:py-[0.08em] tw:font-black tw:leading-[1.05] tw:shadow-[inset_0_0_0_3px_rgba(255,255,255,0.35)] tw:wrap-anywhere tw:animate-slam-pseudo', answer
+            className={cn('tw:mb-[1vh] tw:box-border tw:max-w-full tw:rounded-[0.45em] tw:bg-[rgba(0,0,0,0.38)] tw:px-[0.4em] tw:pb-[0.14em] tw:font-black tw:leading-[1.2] tw:shadow-[inset_0_0_0_3px_rgba(255,255,255,0.35)] tw:wrap-anywhere tw:animate-slam-pseudo', answer
               ? 'tw:text-[clamp(2rem,8vh,6rem)] tw:spec-md:text-[clamp(1.75rem,min(8vh,10vw),6rem)]'
               : 'tw:text-[clamp(2.5rem,12vh,10rem)] tw:spec-md:text-[clamp(2rem,min(12vh,13vw),10rem)]')}
           >
