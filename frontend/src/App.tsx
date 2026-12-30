@@ -18,9 +18,6 @@ import RoomAnalytics from './pages/RoomAnalytics/RoomAnalytics';
 import SpotifyCallback from './pages/SpotifyCallBack/SpotifyCallback';
 
 function App() {
-  const [adminAuthenticated, setAdminAuthenticated] = useState(
-    localStorage.getItem('adminAuthenticated') === 'true'
-  );
   const [activeRoomCode, setActiveRoomCode] = useState(null);
 
   return (
@@ -30,7 +27,6 @@ function App() {
           <ToastContainer />
 
           <HeaderMenu
-            adminAuthenticated={adminAuthenticated}
             activeRoomCode={activeRoomCode}
           />
           <Routes>
@@ -38,7 +34,6 @@ function App() {
               path="/"
               element={
                 <HomePage
-                  setAdminAuthenticated={setAdminAuthenticated}
                   setActiveRoomCode={setActiveRoomCode}
                 />
               }

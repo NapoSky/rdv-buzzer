@@ -96,13 +96,6 @@ class Room {
     return true;
   }
 
-  // Modifier setBuzz pour potentiellement stocker plus d'infos si nécessaire
-  static setBuzz(roomCode, buzzData) { // Renommé pour clarté, correspond à setLastBuzz ?
-    if (!rooms[roomCode]) return false;
-    rooms[roomCode].lastBuzz = buzzData; // Stocke les infos du dernier buzz traité
-    return true;
-  }
-
   // Modifier resetBuzz/clearBuzz pour correspondre à l'usage dans buzzHandlers.js
   static resetBuzz(roomCode) { // Appelé par clearBuzz
     if (!rooms[roomCode]) return false;
@@ -128,10 +121,6 @@ class Room {
     if (!rooms[roomCode]) return false;
     rooms[roomCode].lastBuzz = buzzData;
     return true;
-  }
-
-  static getOptions(roomCode) {
-    return rooms[roomCode]?.options;
   }
 
   // --- Méthodes ajoutées pour Spotify et logique générique ---

@@ -23,12 +23,8 @@ export function ServerTimeProvider({ children }) {
 
   // Mettre à jour le singleton à chaque changement
   useEffect(() => {
-    setGetServerTime(
-      serverTimeAPI.getServerTime,
-      serverTimeAPI.timeOffset,
-      serverTimeAPI.isSynced
-    );
-  }, [serverTimeAPI.getServerTime, serverTimeAPI.timeOffset, serverTimeAPI.isSynced]);
+    setGetServerTime(serverTimeAPI.getServerTime);
+  }, [serverTimeAPI.getServerTime]);
 
   return (
     <ServerTimeContext.Provider value={serverTimeAPI}>
@@ -59,5 +55,3 @@ export function useServerTimeContext() {
   
   return context;
 }
-
-export default ServerTimeContext;

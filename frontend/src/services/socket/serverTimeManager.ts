@@ -10,21 +10,15 @@
  */
 
 let getServerTimeFn = null;
-let timeOffset = 0;
-let isSynced = false;
 
 /**
  * Définit la fonction de récupération du temps serveur
  * Appelé par le ServerTimeProvider au démarrage
  * 
  * @param {Function} fn - Fonction getServerTime du hook useServerTime
- * @param {number} offset - Offset temporel actuel
- * @param {boolean} synced - État de synchronisation
  */
-export function setGetServerTime(fn, offset, synced) {
+export function setGetServerTime(fn) {
   getServerTimeFn = fn;
-  timeOffset = offset;
-  isSynced = synced;
 }
 
 /**
@@ -42,39 +36,3 @@ export function getServerTime() {
   // (cela peut arriver pendant les premiers instants de l'application)
   return Date.now();
 }
-
-/**
- * Retourne l'offset temporel actuel
- * 
- * @returns {number} - Offset en millisecondes (serveur - client)
- */
-export function getTimeOffset() {
-  return timeOffset;
-}
-
-/**
- * Retourne l'état de synchronisation
- * 
- * @returns {boolean} - true si synchronisé
- */
-export function getIsSynced() {
-  return isSynced;
-}
-
-/**
- * Réinitialise le gestionnaire (pour tests ou déconnexion)
- */
-export function resetServerTime() {
-  getServerTimeFn = null;
-  timeOffset = 0;
-  isSynced = false;
-  console.log('[serverTimeManager] Réinitialisation du gestionnaire de temps');
-}
-
-export default {
-  setGetServerTime,
-  getServerTime,
-  getTimeOffset,
-  getIsSynced,
-  resetServerTime
-};

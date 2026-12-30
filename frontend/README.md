@@ -121,7 +121,7 @@ Le système supporte deux niveaux d'accès administrateur :
 
 ## 🚀 Installation et démarrage
 
-Installez Node.js 26 et activez Corepack en suivant le [guide à la racine](../README.md#développement-local), puis placez-vous dans le dossier `frontend`.
+Installez Node.js 26 et pnpm en suivant le [guide à la racine](../README.md#développement-local), puis placez-vous dans le dossier `frontend`.
 
 ### 1️⃣ Installer les dépendances  
 ```bash

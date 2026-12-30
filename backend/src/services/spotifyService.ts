@@ -10,8 +10,6 @@ import spotifyRecovery = require('../middlewares/spotifyRecovery'); // NOUVEAU: 
 
 // Stockage des tokens par salle (en mémoire) - existant
 const roomTokens = {};
-// Stockage des ID utilisateur Spotify associés à l'admin d'une salle
-const roomAdminUserIds = {}; // { roomCode: spotifyUserId }
 
 // NOUVEAU : Cache des informations de playlist par salle
 // TODO FUTUR : Implémenter une vérification périodique pour détecter les modifications de playlist
@@ -128,7 +126,7 @@ const getAuthorizationUrl = (roomCode) => {
   return spotifyApi.createAuthorizeURL(scopes, roomCode, true);
 };
 
-// Stocker les tokens pour une salle - Modifier pour stocker aussi l'ID utilisateur
+// Stocker les tokens pour une salle
 const storeTokenForRoom = async (roomCode, { accessToken, refreshToken, expiresIn = 3600 }) => { // Rendre async
   // Stocker avec expiration
   roomTokens[roomCode] = { 
@@ -136,49 +134,12 @@ const storeTokenForRoom = async (roomCode, { accessToken, refreshToken, expiresI
     refreshToken,
     expiresAt: Date.now() + (expiresIn * 1000) // Ajouter l'expiration dès le stockage initial
   };
-  // Essayer de récupérer et stocker l'ID utilisateur immédiatement
-  const spotifyApi = await initSpotifyApiForRoom(roomCode);
-  if (spotifyApi) {
-      try {
-          const data = await spotifyApi.getMe();
-          if (data.body?.id) {
-              roomAdminUserIds[roomCode] = data.body.id;
-              logger.info('SPOTIFY', `ID Utilisateur ${data.body.id} stocké pour admin de ${roomCode}`);
-          }
-      } catch (error) {
-          logger.error('SPOTIFY', `Impossible de récupérer l'ID utilisateur pour ${roomCode} après auth`, error);
-      }
-  }
   return true;
 };
 
 // Vérifier si une salle est connectée à Spotify
 const isRoomConnected = (roomCode) => {
   return !!roomTokens[roomCode];
-};
-
-// Récupérer le profil utilisateur
-const getUserProfile = async (roomCode) => {
-  const spotifyApi = await initSpotifyApiForRoom(roomCode);
-  if (!spotifyApi) {
-    return { success: false, error: 'NOT_AUTHENTICATED' };
-  }
-  
-  try {
-    const data = await spotifyApi.getMe();
-    return { 
-      success: true, 
-      user: {
-        id: data.body.id,
-        name: data.body.display_name,
-        email: data.body.email,
-        image: data.body.images?.[0]?.url
-      }
-    };
-  } catch (error) {
-    logger.error('SPOTIFY', 'Erreur lors de la récupération du profil', error);
-    return { success: false, error: error.message || 'Erreur Spotify inconnue' };
-  }
 };
 
 /**
@@ -432,16 +393,12 @@ async function getCurrentPlayback(roomCode) {
     }
 }
 
-// Méthode pour supprimer les tokens ET l'ID utilisateur d'une salle
+// Méthode pour supprimer les tokens d'une salle
 function removeTokenForRoom(roomCode) { // Existant, modifier
   let removed = false;
   if (roomTokens[roomCode]) {
     delete roomTokens[roomCode];
     removed = true;
-  }
-  if (roomAdminUserIds[roomCode]) {
-      delete roomAdminUserIds[roomCode];
-      removed = true; // Assurer que c'est true si l'un ou l'autre est supprimé
   }
   // NOUVEAU : Nettoyer le cache de playlist
   clearPlaylistCache(roomCode);
@@ -753,14 +710,10 @@ export = {
   getAuthorizationUrl,
   storeTokenForRoom,
   isRoomConnected,
-  getUserProfile,
   removeTokenForRoom,
   getAvailableDevices,
   getCurrentPlayback,
   checkAndNotifyTrackChange,
   startSpotifyPolling,
   stopSpotifyPolling,
-  // NOUVEAUX EXPORTS
-  clearPlaylistCache,
-  getPlaylistDetails, // Pour utilisation externe si besoin
 };

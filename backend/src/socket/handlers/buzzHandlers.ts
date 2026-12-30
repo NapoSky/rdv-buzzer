@@ -114,8 +114,6 @@ function handlePing(socket, clientTimestamp, callback) {
   }
   
   // 🚀 AMÉLIORATION 7: Gestion des pics de latence temporaires
-  let shouldIgnoreSpike = false;
-  
   // Si on a déjà des données de latence, vérifier les pics
   if (playerLatencies[socket.id] && playerLatencies[socket.id].average) {
     const currentAverage = playerLatencies[socket.id].average;
@@ -124,7 +122,6 @@ function handlePing(socket, clientTimestamp, callback) {
     
     // Ignorer les pics isolés significatifs
     if (isSignificantSpike) {
-      shouldIgnoreSpike = true;
       logger.warn('PING', 'Pic de latence temporaire ignoré', {
         socketId: socket.id,
         latency,
@@ -142,8 +139,7 @@ function handlePing(socket, clientTimestamp, callback) {
   if (!playerLatencies[socket.id]) {
     playerLatencies[socket.id] = {
       values: [latency],
-      average: latency,
-      spikeCount: 0 // Compteur de pics pour statistiques
+      average: latency
     };
   } else {
     const values = playerLatencies[socket.id].values;
@@ -159,11 +155,6 @@ function handlePing(socket, clientTimestamp, callback) {
       playerLatencies[socket.id].average = null;
     }
 
-    
-    // Incrémenter le compteur de pics si c'était un pic ignoré
-    if (shouldIgnoreSpike) {
-      playerLatencies[socket.id].spikeCount = (playerLatencies[socket.id].spikeCount || 0) + 1;
-    }
   }
 
   callback({ serverTimestamp, latency });

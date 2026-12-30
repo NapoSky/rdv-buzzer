@@ -18,8 +18,7 @@
         "react-dom": "^19.3.1",
         "react-router-dom": "^7.18.8",
         "react-toastify": "^11.2.0",
-        "socket.io-client": "^4.8.4",
-        "spotify-web-api-node": "^5.0.2"
+        "socket.io-client": "^4.8.4"
     },
     "scripts": {
         "start": "vite",
@@ -28,7 +27,8 @@
         "dev": "node scripts/copy-brand-assets.ts && vite",
         "preview": "vite preview",
         "typecheck": "tsc --noEmit",
-        "test:layout": "playwright test"
+        "test:layout": "playwright test",
+        "knip": "knip"
     },
     "devDependencies": {
         "@playwright/test": "1.66.1",

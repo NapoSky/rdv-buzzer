@@ -38,6 +38,7 @@ logs
 
 # IDE and editors
 .vscode/
+.serena/
 .idea/
 *.swp
 *.swo

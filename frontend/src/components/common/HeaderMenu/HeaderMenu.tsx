@@ -14,7 +14,7 @@ const menuItemClass = 'tw:my-1 tw:block tw:w-full tw:cursor-pointer tw:rounded-l
 const menuLinkClass = `${menuItemClass} tw:text-inherit tw:no-underline`;
 const menuButtonClass = `${menuItemClass} tw:border-0 tw:bg-transparent tw:text-left tw:text-inherit`;
 
-function HeaderMenu({ activeRoomCode }: { activeRoomCode: string | null; adminAuthenticated?: boolean }) {
+function HeaderMenu({ activeRoomCode }: { activeRoomCode: string | null }) {
   const { isAdminAuthenticated, setIsAdminAuthenticated, setAdminRole } = useContext(AdminAuthContext);
   const { isDarkMode, toggleDarkMode } = useContext(ThemeContext); // Utiliser toggleDarkMode au lieu de setIsDarkMode
   const navigate = useNavigate();

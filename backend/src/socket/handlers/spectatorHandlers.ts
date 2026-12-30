@@ -112,6 +112,5 @@ function attachEvents(socket, io) {
 
 export = {
   attachEvents,
-  broadcastSpectatorUpdate,
   syncSpectatorsAfterScoreUpdate
 };

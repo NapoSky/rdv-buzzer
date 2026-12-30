@@ -34,7 +34,7 @@ export const initializeSocket = () => {
   return client;
 };
 
-export const ensureSocketConnection = () => {
+const ensureSocketConnection = () => {
   const client = initializeSocket();
   if (client.connected) return Promise.resolve(client);
 
@@ -133,11 +133,6 @@ export const joinRoom = async (roomCode, pseudo, isAdmin = false, forceOwnership
 };
 
 // Autres fonctions de service
-export const leaveRoom = (roomCode, pseudo) => {
-  const socket = getSocket();
-  socket.emit('leave_room', { roomCode, pseudo });
-};
-
 export const closeRoom = (roomCode: string, saveRoom?: boolean) => { // Accepter saveRoom en argument
   const socket = getSocket();
   return new Promise<RoomAcknowledgement>((resolve) => {
@@ -199,12 +194,6 @@ export const off = (event, callback?) => {
     socket.off(event, callback);
   } else {
     socket.off(event);
-  }
-};
-
-export const disconnect = () => {
-  if (socket) {
-    socket.disconnect();
   }
 };
 

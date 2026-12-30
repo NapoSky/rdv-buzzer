@@ -61,7 +61,7 @@ const checkRoomExists = async (roomCode, error, setRoomCodeFn = null) => {
   }
 };
 
-function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | null) => void; setAdminAuthenticated?: (authenticated: boolean) => void }) {
+function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | null) => void }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [roomCode, setRoomCode] = useState('');

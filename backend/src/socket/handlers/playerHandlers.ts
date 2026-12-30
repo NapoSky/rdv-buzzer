@@ -124,17 +124,7 @@ function handleJudgeAnswer(socket, io, data) {
         // case 'incorrect': // Ne change rien
     }
     
-    // Vérifier si Room.updateTrackFoundStatus existe, sinon mettre à jour directement
-    if (typeof Room.updateTrackFoundStatus === 'function') {
-        Room.updateTrackFoundStatus(roomCode, newArtistFound, newTitleFound);
-    } else {
-        // Mettre à jour directement dans l'objet room si la méthode n'existe pas
-        room.artistFound = newArtistFound;
-        room.titleFound = newTitleFound;
-        // Calculer si la piste est entièrement trouvée selon le type de salle
-        room.trackIsFullyFound = (roomType === 'Standard' && (newArtistFound || newTitleFound)) || 
-                               (roomType === 'Titre/Artiste' && newArtistFound && newTitleFound);
-    }
+    Room.updateTrackFoundStatus(roomCode, newArtistFound, newTitleFound);
 
     // --- 3. Émissions Socket ---
     // Émettre la mise à jour des joueurs (inclut nouveau score et potentiellement état buzzed)
@@ -509,6 +499,5 @@ function attachEvents(socket, io) {
 }
 
 export = {
-  attachEvents,
-  handleNextQuestion
+  attachEvents
 };
