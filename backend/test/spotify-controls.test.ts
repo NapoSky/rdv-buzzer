@@ -40,6 +40,20 @@ test('skips both ways and reports a missing device', async () => {
   await expect(spotify.skipToNext(roomCode)).resolves.toMatchObject({ success: false, error: 'NO_ACTIVE_DEVICE' });
 });
 
+test('dates the playback position halfway through the Spotify round trip', async () => {
+  jest.spyOn(sockets, 'getIO').mockReturnValue({ to: () => ({ emit: () => {} }) } as never);
+  const now = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+  const answer = await api.getMyCurrentPlaybackState();
+  api.getMyCurrentPlaybackState.mockImplementationOnce(async () => {
+    now.mockReturnValue(1_400);
+    return answer;
+  });
+
+  await spotify.checkAndNotifyTrackChange(roomCode);
+
+  expect(Room.get(roomCode).playback.at).toBe(1_200);
+});
+
 test('sends the playback state to the admin only', async () => {
   const sent: unknown[][] = [];
   jest.spyOn(sockets, 'getIO').mockReturnValue({

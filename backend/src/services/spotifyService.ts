@@ -271,6 +271,16 @@ function extractPlaylistId(contextUri) {
 }
 
 /**
+ * La position renvoyée date du moment où Spotify a lu son état, pas de celui où la réponse arrive :
+ * on la place au milieu de l'aller-retour, sinon les paroles prennent du retard.
+ */
+async function readPlaybackState(spotifyApi) {
+    const sentAt = Date.now();
+    const data: Awaited<ReturnType<typeof spotifyApi.getMyCurrentPlaybackState>> = await spotifyApi.getMyCurrentPlaybackState();
+    return { data, measuredAt: Math.round((sentAt + Date.now()) / 2) };
+}
+
+/**
  * Récupère l'état de lecture actuel pour l'admin de la salle, y compris la piste chargée (même si en pause).
  * ENRICHI : Détecte et gère les informations de playlist
  * @param {string} roomCode
@@ -282,7 +292,7 @@ async function getCurrentPlayback(roomCode) {
 
     try {
         // Utiliser getMyCurrentPlaybackState pour obtenir l'état, même si en pause
-        const data = await spotifyApi.getMyCurrentPlaybackState();
+        const { data, measuredAt } = await readPlaybackState(spotifyApi);
 
         // Vérifier si un 'item' (piste) est présent dans la réponse.
         if (data.body && data.body.item) {
@@ -290,7 +300,7 @@ async function getCurrentPlayback(roomCode) {
             if (data.body.currently_playing_type === 'track' || !data.body.currently_playing_type) {
                 
                 // NOUVEAU : Enrichir avec les informations de playlist
-                const enrichedPlayback: typeof data.body & { playlistInfo?: PlaylistInfo } = { ...data.body };
+                const enrichedPlayback: typeof data.body & { playlistInfo?: PlaylistInfo; measuredAt: number } = { ...data.body, measuredAt };
                 
                 // Vérifier si on joue depuis une playlist
                 const contextUri = data.body.context?.uri;
@@ -365,11 +375,11 @@ async function getCurrentPlayback(roomCode) {
                 if (!spotifyApi) return null;
                 try {
                     // Réessayer après refresh - même logique enrichie
-                    const data = await spotifyApi.getMyCurrentPlaybackState();
+                    const { data, measuredAt } = await readPlaybackState(spotifyApi);
                     if (data.body && data.body.item) {
                         if (data.body.currently_playing_type === 'track' || !data.body.currently_playing_type) {
                             // Répéter la logique d'enrichissement (à factoriser si nécessaire)
-                            const enrichedPlayback: typeof data.body & { playlistInfo?: PlaylistInfo } = { ...data.body };
+                            const enrichedPlayback: typeof data.body & { playlistInfo?: PlaylistInfo; measuredAt: number } = { ...data.body, measuredAt };
                             const contextUri = data.body.context?.uri;
                             const playlistId = extractPlaylistId(contextUri);
                             
@@ -626,7 +636,7 @@ async function checkAndNotifyTrackChange(roomCode) {
                 positionMs: currentPlayback.progress_ms ?? 0,
                 durationMs: currentPlayback.item.duration_ms,
                 playing: currentPlayback.is_playing,
-                at: Date.now()
+                at: currentPlayback.measuredAt
             };
         }
 
