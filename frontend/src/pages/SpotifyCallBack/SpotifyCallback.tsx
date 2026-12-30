@@ -90,11 +90,11 @@ function SpotifyCallback() {
   }, [navigate, searchParams]);
 
   return (
-    <div className="d-flex justify-content-center align-items-center" style={{ height: '100vh' }}>
-      <div className="text-center">
-        <h2>Connexion à Spotify réussie</h2>
-        <div className="spinner-border text-success" role="status">
-          <span className="visually-hidden">Redirection en cours...</span>
+    <div className="tw:flex tw:min-h-[calc(100dvh-72px)] tw:items-center tw:justify-center tw:px-4">
+      <div className="tw:text-center">
+        <h2 className="tw:mt-0 tw:mb-2 tw:text-2xl tw:font-medium tw:leading-tight tw:md:text-3xl">Connexion à Spotify réussie</h2>
+        <div className="tw:inline-block tw:size-8 tw:animate-spin tw:rounded-full tw:border-4 tw:border-solid tw:border-success tw:border-r-transparent" role="status">
+          <span className="tw:sr-only">Redirection en cours...</span>
         </div>
       </div>
     </div>

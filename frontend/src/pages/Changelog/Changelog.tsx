@@ -5,7 +5,9 @@ import {
   MagicWandIcon,
   Component1Icon
 } from '@radix-ui/react-icons';
-import './Changelog.css';
+import Card from '../../components/ui/Card';
+
+const changeIconClass = 'tw:mt-[0.1rem] tw:size-5 tw:shrink-0';
 
 function Changelog() {
   // Données du changelog - vous pouvez les externaliser dans un fichier JSON plus tard
@@ -578,54 +580,56 @@ function Changelog() {
 
   const getVersionTypeClass = (type) => {
     switch (type) {
-      case 'major': return 'version-major';
-      case 'minor': return 'version-minor';
-      case 'patch': return 'version-patch';
-      default: return 'version-patch';
+      case 'major': return 'tw:from-danger tw:to-danger-strong tw:text-white';
+      case 'minor': return 'tw:from-warning tw:to-warning-strong tw:text-neutral-900';
+      case 'patch': return 'tw:from-success tw:to-success-strong tw:text-white';
+      default: return 'tw:from-success tw:to-success-strong tw:text-white';
     }
   };
 
+  // `!` : PublicRanking.css blanchit tous les svg en sombre
   const getChangeIcon = (type) => {
     switch (type) {
-      case 'feature': return <StarIcon className="change-icon feature" />;
-      case 'fix': return <ExclamationTriangleIcon className="change-icon fix" />;
-      case 'improvement': return <MagicWandIcon className="change-icon improvement" />;
-      default: return <MagicWandIcon className="change-icon" />;
+      case 'feature': return <StarIcon className={`${changeIconClass} tw:text-success!`} />;
+      case 'fix': return <ExclamationTriangleIcon className={`${changeIconClass} tw:text-danger!`} />;
+      case 'improvement': return <MagicWandIcon className={`${changeIconClass} tw:text-brand!`} />;
+      default: return <MagicWandIcon className={changeIconClass} />;
     }
   };
 
   const getChangeTypeClass = (type) => {
     switch (type) {
-      case 'feature': return 'change-feature';
-      case 'fix': return 'change-fix';
-      case 'improvement': return 'change-improvement';
-      default: return 'change-improvement';
+      case 'feature': return 'tw:border-success';
+      case 'fix': return 'tw:border-danger';
+      case 'improvement': return 'tw:border-brand';
+      default: return 'tw:border-brand';
     }
   };
 
   return (
-    <div className="changelog-container">
-      <div className="changelog-header">
-        <h1 className="changelog-title">
-          <Component1Icon className="title-icon" />
+    <div className="tw:mx-auto tw:max-w-[1000px] tw:px-4 tw:py-6 tw:min-[769px]:px-6 tw:min-[769px]:py-8">
+      <div className="tw:mb-12 tw:text-center">
+        {/* En sombre le titre est uni, pas en dégradé */}
+        <h1 className="tw:mt-0 tw:mb-4 tw:flex tw:flex-col tw:items-center tw:justify-center tw:gap-2 tw:bg-linear-to-br tw:from-brand tw:to-[#6610f2] tw:bg-clip-text tw:text-[2rem] tw:font-bold tw:text-transparent tw:min-[481px]:flex-row tw:min-[481px]:gap-3 tw:min-[769px]:text-[2.5rem] tw:dark:bg-none tw:dark:text-ink-dark">
+          <Component1Icon className="tw:size-8 tw:text-brand! tw:min-[769px]:size-10 tw:dark:text-[#40c9ff]!" />
           Nouveautés
         </h1>
-        <p className="changelog-subtitle">
+        <p className="tw:mx-auto tw:my-0 tw:max-w-[600px] tw:text-[1.1rem] tw:leading-relaxed tw:text-ink-soft tw:min-[769px]:text-[1.2rem] tw:dark:text-ink-soft-dark!">
           Découvrez les dernières améliorations et fonctionnalités ajoutées au RDV-Buzzer
         </p>
       </div>
 
-      <div className="changelog-content">
+      <div className="tw:flex tw:flex-col tw:gap-10">
         {changelogEntries.map((entry, index) => (
-          <div key={index} className="changelog-entry">
-            <div className="entry-header">
-              <div className="version-info">
-                <span className={`version-badge ${getVersionTypeClass(entry.type)}`}>
+          <Card key={index} className="tw:border tw:border-solid tw:border-black/10 tw:p-4 tw:transition tw:duration-300 tw:hover:-translate-y-0.5 tw:min-[481px]:p-6 tw:min-[769px]:p-8 tw:dark:border-white/10">
+            <div className="tw:mb-6">
+              <div className="tw:mb-3 tw:flex tw:flex-col tw:items-start tw:gap-2 tw:min-[769px]:flex-row tw:min-[769px]:items-center tw:min-[769px]:gap-4">
+                <span className={`tw:inline-flex tw:items-center tw:rounded-full tw:bg-linear-to-br tw:px-4 tw:py-1.5 tw:text-sm tw:font-semibold tw:tracking-wide ${getVersionTypeClass(entry.type)}`}>
                   v{entry.version}
                 </span>
-                <div className="entry-meta">
-                  <CalendarIcon className="date-icon" />
-                  <span className="entry-date">
+                <div className="tw:flex tw:items-center tw:gap-2 tw:text-ink-soft tw:dark:text-ink-soft-dark">
+                  <CalendarIcon className="tw:size-4" />
+                  <span className="tw:text-sm tw:font-medium">
                     {new Date(entry.date).toLocaleDateString('fr-FR', {
                       year: 'numeric',
                       month: 'long',
@@ -634,37 +638,35 @@ function Changelog() {
                   </span>
                 </div>
               </div>
-              <h2 className="entry-title">{entry.title}</h2>
+              <h2 className="tw:m-0 tw:text-[1.2rem] tw:font-semibold tw:leading-snug tw:min-[769px]:text-[1.4rem]">{entry.title}</h2>
             </div>
 
-            <div className="changes-list">
+            <div className="tw:flex tw:flex-col tw:gap-3">
               {entry.changes.map((change, changeIndex) => (
-                <div key={changeIndex} className={`change-item ${getChangeTypeClass(change.type)}`}>
+                <div key={changeIndex} className={`tw:flex tw:items-start tw:gap-3 tw:rounded-lg tw:border-0 tw:border-l-[3px] tw:border-solid tw:p-2 tw:transition-colors tw:hover:bg-black/[0.02] tw:min-[481px]:p-3 tw:dark:hover:bg-white/5 ${getChangeTypeClass(change.type)}`}>
                   {getChangeIcon(change.type)}
-                  <span className="change-text">{change.text}</span>
+                  <span>{change.text}</span>
                 </div>
               ))}
             </div>
-          </div>
+          </Card>
         ))}
       </div>
 
-      <div className="changelog-footer">
-        <div className="legend">
-          <h3>Légende</h3>
-          <div className="legend-items">
-            <div className="legend-item">
-              <StarIcon className="change-icon feature" />
-              <span>Nouvelle fonctionnalité</span>
-            </div>
-            <div className="legend-item">
-              <MagicWandIcon className="change-icon improvement" />
-              <span>Amélioration</span>
-            </div>
-            <div className="legend-item">
-              <ExclamationTriangleIcon className="change-icon fix" />
-              <span>Correction de bug</span>
-            </div>
+      <div className="tw:mt-12 tw:border-0 tw:border-t tw:border-solid tw:border-black/10 tw:pt-8 tw:dark:border-white/10">
+        <h3 className="tw:mt-0 tw:mb-4 tw:text-[1.1rem] tw:font-semibold">Légende</h3>
+        <div className="tw:flex tw:flex-col tw:flex-wrap tw:gap-6 tw:text-sm tw:text-ink-soft tw:min-[769px]:flex-row tw:dark:text-ink-soft-dark">
+          <div className="tw:flex tw:items-center tw:gap-2">
+            {getChangeIcon('feature')}
+            <span>Nouvelle fonctionnalité</span>
+          </div>
+          <div className="tw:flex tw:items-center tw:gap-2">
+            {getChangeIcon('improvement')}
+            <span>Amélioration</span>
+          </div>
+          <div className="tw:flex tw:items-center tw:gap-2">
+            {getChangeIcon('fix')}
+            <span>Correction de bug</span>
           </div>
         </div>
       </div>
