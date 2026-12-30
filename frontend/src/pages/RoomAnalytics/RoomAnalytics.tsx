@@ -62,7 +62,7 @@ function RoomAnalytics() {
   }, [autoRefresh, loadAnalytics]);
 
   const handleBackClick = () => {
-    navigate('/admin');
+    navigate('/admin-panel');
   };
 
   const handleRefreshClick = () => {

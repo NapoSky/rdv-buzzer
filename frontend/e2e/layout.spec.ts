@@ -124,6 +124,20 @@ test('admin, portable : « Kick joueur » montre l’essentiel d’une salle san
   await expect(rows.nth(17)).toBeInViewport({ ratio: 1 });
 });
 
+test.describe('menu ☰', () => {
+  test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+
+  test('toute la ligne navigue et le menu se referme', async ({ page }) => {
+    await page.goto('/classement');
+    await page.getByRole('button', { name: 'Menu' }).tap();
+    const item = page.getByRole('menuitem', { name: /Nouveautés/ });
+    const box = (await item.boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width - 8, box.y + box.height / 2);
+    await expect(page).toHaveURL(/changelog/);
+    await expect(page.getByRole('menu')).toHaveCount(0);
+  });
+});
+
 test('en-tête : aucun débordement, admin connecté avec « Ma salle »', async ({ page }) => {
   await remember(page, { ...ADMIN, roomCode: 'ABCDE', pseudo: 'Testeur' });
   await page.goto('/classement');

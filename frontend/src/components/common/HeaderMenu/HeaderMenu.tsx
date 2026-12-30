@@ -10,9 +10,9 @@ import { cn } from '../../ui/cn';
 const barClass = 'tw:after:absolute tw:after:bottom-0 tw:after:left-0 tw:after:h-0.5 tw:after:w-0 tw:after:transition-[width] tw:after:duration-300 tw:hover:after:w-full';
 const navLinkClass = `tw:relative tw:inline-flex tw:h-full tw:items-center tw:py-2 tw:font-medium tw:no-underline ${barClass}`;
 const navItemClass = `${navLinkClass} tw:text-inherit tw:after:bg-brand`;
-const menuItemClass = 'tw:my-1 tw:cursor-pointer tw:rounded-lg tw:px-4 tw:py-3';
-const menuLinkClass = 'tw:text-inherit tw:no-underline';
-const menuButtonClass = 'tw:w-full tw:cursor-pointer tw:border-0 tw:bg-transparent tw:p-0 tw:text-left tw:text-inherit';
+const menuItemClass = 'tw:my-1 tw:block tw:w-full tw:cursor-pointer tw:rounded-lg tw:px-4 tw:py-3';
+const menuLinkClass = `${menuItemClass} tw:text-inherit tw:no-underline`;
+const menuButtonClass = `${menuItemClass} tw:border-0 tw:bg-transparent tw:text-left tw:text-inherit`;
 
 function HeaderMenu({ activeRoomCode }: { activeRoomCode: string | null; adminAuthenticated?: boolean }) {
   const { isAdminAuthenticated, setIsAdminAuthenticated, setAdminRole } = useContext(AdminAuthContext);
@@ -118,40 +118,41 @@ function HeaderMenu({ activeRoomCode }: { activeRoomCode: string | null; adminAu
 
           <DropdownMenu.Portal>
             <DropdownMenu.Content className="tw:z-[1000] tw:max-h-(--radix-dropdown-menu-content-available-height) tw:min-w-[220px] tw:overflow-y-auto tw:animate-menu-in tw:rounded-xl tw:bg-white/80 tw:p-2 tw:shadow-[0_10px_30px_rgb(0_0_0/0.1)] tw:backdrop-blur-[10px] tw:dark:bg-[rgb(30_30_35/0.8)]" sideOffset={5}>
-              <DropdownMenu.Item className={menuItemClass}>
+              {/* `asChild` : le lien ou le bouton est l'entrée elle-même, toute la ligne réagit et le menu se ferme */}
+              <DropdownMenu.Item asChild>
                 <Link className={menuLinkClass} to="/">Accueil</Link>
               </DropdownMenu.Item>
 
               {storedRoomCode && storedPseudo && (
-                <DropdownMenu.Item className={menuItemClass}>
+                <DropdownMenu.Item asChild>
                   <Link className={menuLinkClass} to={`/client?roomCode=${encodeURIComponent(storedRoomCode)}&pseudo=${encodeURIComponent(storedPseudo)}`}>
                     Ma salle
                   </Link>
                 </DropdownMenu.Item>
               )}
 
-              <DropdownMenu.Item className={menuItemClass}>
+              <DropdownMenu.Item asChild>
                 <Link className={menuLinkClass} to="/classement">Classement</Link>
               </DropdownMenu.Item>
 
-              <DropdownMenu.Item className={menuItemClass}>
+              <DropdownMenu.Item asChild>
                 <Link className={menuLinkClass} to="/changelog">Nouveautés✨</Link>
               </DropdownMenu.Item>
 
               {isAdminAuthenticated && (
-                <DropdownMenu.Item className={menuItemClass}>
+                <DropdownMenu.Item asChild>
                   <Link className={menuLinkClass} to="/admin-panel">Admin Panel</Link>
                 </DropdownMenu.Item>
               )}
               {isAdminAuthenticated && (
-                <DropdownMenu.Item className={menuItemClass}>
+                <DropdownMenu.Item asChild>
                   <button className={menuButtonClass} onClick={handleAdminLogout}>Me déconnecter</button>
                 </DropdownMenu.Item>
               )}
 
               <DropdownMenu.Separator className="tw:my-2 tw:h-px tw:bg-black/10 tw:dark:bg-white/10" />
 
-              <DropdownMenu.Item className={menuItemClass}>
+              <DropdownMenu.Item asChild>
                 <button className={menuButtonClass} onClick={toggleDarkMode}> {/* Utiliser toggleDarkMode à la place */}
                   {isDarkMode ? 'Mode clair ☀️' : 'Mode sombre 🌙'}
                 </button>

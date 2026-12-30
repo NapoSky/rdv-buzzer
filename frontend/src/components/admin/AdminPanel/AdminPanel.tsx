@@ -219,6 +219,8 @@ function AdminPanelContent({ sessions, fetchSessions, isFullAdmin }: { sessions:
 
   const handleCloseRoom = async (roomCodeToClose) => {
     const roomCode = roomCodeToClose || selectedRoomCode;
+    // La fenêtre de résultat détaille la fermeture d'après cette action
+    setModalAction("closeRoom");
     try {
       // NOUVEAU : Récupérer l'option saveRoom de la session avant fermeture
       const session = sessions[roomCode];

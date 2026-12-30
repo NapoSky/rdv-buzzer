@@ -65,10 +65,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
   const [checkingRoom, setCheckingRoom] = useState(false);
   const { isAdminAuthenticated, setIsAdminAuthenticated, setAdminRole, isOperator } = useContext(AdminAuthContext);
   const operator = isOperator();
-  // L'ancien parcours appelle encore l'alias warn. Son comportement reste identique.
-  const { info, warn, error, success } = useNotification() as ReturnType<typeof useNotification> & {
-    warn?: (message: string) => void;
-  };
+  const { info, warning, error, success } = useNotification();
   const [showCreateRoomDialog, setShowCreateRoomDialog] = useState(false);
   const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [roomOptions, setRoomOptions] = useState({
@@ -181,7 +178,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     const wasKicked = storage.getItem('kicked_from_' + roomCode) === 'true';
     
     if (wasKicked) {
-      warn('Vous avez été expulsé de cette salle par l\'admin et ne pouvez pas la rejoindre à nouveau.');
+      warning('Vous avez été expulsé de cette salle par l\'admin et ne pouvez pas la rejoindre à nouveau.');
       return;
     }
 

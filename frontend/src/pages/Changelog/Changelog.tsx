@@ -44,7 +44,23 @@ function Changelog() {
         },
         {
           type: "fix",
+          text: "Admin : Fermer une salle depuis le panneau affiche bien le résultat."
+        },
+        {
+          type: "fix",
+          text: "Admin : « Retour » depuis les statistiques ramène au panneau admin."
+        },
+        {
+          type: "fix",
           text: "Client : Plus rien n’est coupé par les barres du navigateur."
+        },
+        {
+          type: "fix",
+          text: "Client : Le menu ☰ se referme après un appui, et toute la ligne est cliquable."
+        },
+        {
+          type: "fix",
+          text: "Client : Un joueur expulsé qui revient voit le message d’explication."
         },
         {
           type: "fix",
@@ -53,6 +69,10 @@ function Changelog() {
         {
           type: "fix",
           text: "Spectateur : Sur projecteur, le titre, l’artiste et les paroles ne sont plus coupés."
+        },
+        {
+          type: "fix",
+          text: "Backend : Un message mal formé ne peut plus arrêter le serveur."
         }
       ]
     },
