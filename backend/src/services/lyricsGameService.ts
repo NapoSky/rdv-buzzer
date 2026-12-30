@@ -1,7 +1,7 @@
 import type { Server, Socket } from 'socket.io';
 import roomModule = require('../models/Room');
 import logger = require('../utils/logger');
-import { currentPlayback, syncedLines, type LyricLine } from './lyricsService';
+import { currentPlayback, normalize, syncedLines, type LyricLine } from './lyricsService';
 import type { RoomState, Track } from '../types/game';
 
 /** « Finis les paroles » : une manche Standard où la musique se coupe juste avant une ligne à deviner. */
@@ -16,7 +16,9 @@ interface Round {
   timer?: ReturnType<typeof setTimeout>;
 }
 
+// Sans refrain reconnu
 const FIRST_CUT_MS = 30_000;
+const LATEST_CHORUS = 0.6;
 // Le temps d'entendre un peu le morceau avant une coupure
 const RUN_UP_MS = 8_000;
 // Des relevés de l'ancienne position arrivent encore pendant que le lecteur se déplace
@@ -41,12 +43,28 @@ const wordsOf = (text: string) => text.split(/\s+/).filter(word => /[\p{L}\p{N}]
 export function passages(lines: LyricLine[]) {
   const heard = new Set<string>();
   return lines.flatMap(({ text }, index) => {
-    const words = wordsOf(text).map(word => word.toLowerCase());
-    const line = words.join(' ');
+    const line = normalize(text);
+    const words = wordsOf(text);
     const known = heard.has(line);
     heard.add(line);
-    return lines[index - 1]?.text && !known && words.length >= 4 && words.length <= 12 && new Set(words).size >= 3 ? [index] : [];
+    return lines[index - 1]?.text && !known && words.length >= 4 && words.length <= 12 && new Set(line.split(' ')).size >= 3 ? [index] : [];
   });
+}
+
+/** Refrain : le passage qui revient le plus, avec la ligne qui le précède, à sa première apparition. */
+export function chorus(lines: LyricLine[], fromMs = 0) {
+  const counts = new Map<string, number>();
+  for (const { text } of lines) counts.set(normalize(text), (counts.get(normalize(text)) ?? 0) + 1);
+  // Une phrase répétée seulement à la fin ferait attendre presque tout le morceau
+  const latest = lines.at(-1)?.timeMs * LATEST_CHORUS;
+  let best: number | undefined;
+  let most = 1;
+  for (const index of passages(lines)) {
+    if (lines[index].timeMs < fromMs || lines[index].timeMs > latest) continue;
+    const repeats = Math.min(counts.get(normalize(lines[index].text)), counts.get(normalize(lines[index - 1].text)));
+    if (repeats > most) [best, most] = [index, repeats];
+  }
+  return best;
 }
 
 /** Paroles pour la vue spectateur : la ligne à deviner n'est qu'un nombre de mots, et rien ne sort au-delà. */
@@ -86,6 +104,10 @@ function choose(server: Server, room: RoomState, round: Round, index?: number) {
 
 const passageFrom = ({ lines }: Round, fromMs: number) => passages(lines).find(index => lines[index].timeMs >= fromMs);
 
+/** Passage proposé d'office : le refrain, sinon une ligne après un début de morceau. */
+const defaultPassage = (round: Round, fromMs: number) => chorus(round.lines, fromMs)
+  ?? passageFrom(round, Math.max(FIRST_CUT_MS, fromMs)) ?? passageFrom(round, fromMs);
+
 function schedule(server: Server, room: RoomState, round: Round) {
   clearTimeout(round.timer);
   const playback = currentPlayback(room);
@@ -94,7 +116,7 @@ function schedule(server: Server, room: RoomState, round: Round) {
 
   let delay = round.lines[round.index].timeMs - cutLead(room) - playback.positionMs;
   if (delay < -MISSED_MS) {
-    if (!choose(server, room, round, passageFrom(round, playback.positionMs + RUN_UP_MS))) {
+    if (!choose(server, room, round, defaultPassage(round, playback.positionMs + RUN_UP_MS))) {
       round.phase = 'unavailable';
       return publish(server, room, round);
     }
@@ -125,7 +147,7 @@ export async function followPlayback(server: Server, roomCode: string) {
     round.lines = await syncedLines(room).catch(() => []);
     if (currentRound(room) !== round) return;
     const soon = (currentPlayback(room)?.positionMs ?? 0) + RUN_UP_MS;
-    if (!choose(server, room, round, passageFrom(round, Math.max(FIRST_CUT_MS, soon)) ?? passageFrom(round, soon))) {
+    if (!choose(server, room, round, defaultPassage(round, soon))) {
       round.phase = 'unavailable';
       publish(server, room, round);
     }

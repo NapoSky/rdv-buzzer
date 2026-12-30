@@ -47,7 +47,7 @@ const cache = new Map<string, Promise<LrclibRecord[]>>();
 // Fin de la pause réclamée par lrclib : elle vaut pour tous les morceaux, pas seulement celui refusé
 let pausedUntil = 0;
 
-const normalize = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+export const normalize = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
   .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 function alike(a: string, b: string) {

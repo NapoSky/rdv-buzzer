@@ -1,7 +1,7 @@
 import type { Server, Socket } from 'socket.io';
 import roomModule = require('../src/models/Room');
 import logger = require('../src/utils/logger');
-import { attachLyricsGameHandlers, followPlayback, maskedLines, passages, sendRound, waitingForCut } from '../src/services/lyricsGameService';
+import { attachLyricsGameHandlers, chorus, followPlayback, maskedLines, passages, sendRound, waitingForCut } from '../src/services/lyricsGameService';
 import { cleanTitle } from '../src/services/lyricsService';
 
 const { Room, defaultRoomOptions } = roomModule;
@@ -168,4 +168,23 @@ test('skips lines that are too short, repetitive, already heard or right after a
     'une ligne après un blanc musical !', 'Et celle-là aussi convient',
   ].map((text, index) => ({ timeMs: index * 1000, text }));
   expect(passages(lines)).toEqual([4, 6]);
+});
+
+test('starts on the first chorus, wherever the player already is', async () => {
+  const song = [
+    [5, 'Premier couplet que personne ne connaît'], [9, 'Il raconte une histoire assez longue'],
+    [20, 'Voici le refrain que tout le monde attend'], [24, 'Et tout le monde le chante ensemble'],
+    [40, 'Deuxième couplet encore moins connu'], [44, 'Il continue la même histoire ici'],
+    [60, 'Voici le refrain que tout le monde attend'], [64, 'Et tout le monde le chante, ensemble !'],
+    [90, 'Un pont original vers la fin'], [95, 'On répète cette phrase finale'], [99, 'On répète cette phrase finale'],
+  ] as const;
+  const stamp = (seconds: number) => `[${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}.00]`;
+  start(song.map(([seconds, text]) => `${stamp(seconds)} ${text}`).join('\n'));
+  await report(0);
+  expect(last('admin')).toMatchObject({ cutAtMs: 24_000, answer: 'Et tout le monde le chante ensemble', hasPrevious: true, hasNext: true });
+
+  // Refrain déjà passé : on revient à une ligne pas encore entendue
+  await report(30_000);
+  expect(last('admin')).toMatchObject({ cutAtMs: 40_000 });
+  expect(chorus([{ timeMs: 0, text: 'Aucune ligne ne revient ici' }, { timeMs: 1000, text: 'Donc pas de refrain ici' }])).toBeUndefined();
 });
