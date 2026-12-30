@@ -17,6 +17,8 @@ const titleClass = 'tw:mt-0 tw:mb-3 tw:text-2xl tw:font-medium tw:leading-tight 
 const fieldClass = 'tw:phone-short:mb-0';
 const inputPadding = 'tw:py-3 tw:phone-short:py-2';
 const joinButtonClass = 'tw:px-2! tw:phone-short:py-2.5!';
+// Une carte repliée sur une seule ligne
+const foldButtonClass = 'tw:cursor-pointer tw:self-center tw:border-0 tw:bg-transparent tw:px-4 tw:py-2 tw:text-sm tw:text-inherit tw:animate-slide-up tw:[animation-delay:0.4s] tw:phone-short:py-1 tw:hover:underline';
 const linkClass = 'tw:text-black/80 tw:no-underline tw:hover:text-black tw:hover:underline tw:dark:text-white/80 tw:dark:hover:text-white';
 
 const ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD;
@@ -73,6 +75,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
   const { info, warning, error, success } = useNotification();
   const [showCreateRoomDialog, setShowCreateRoomDialog] = useState(false);
   const [showAdminLogin, setShowAdminLogin] = useState(false);
+  const [showJoinForm, setShowJoinForm] = useState(false);
   const [scannedRoom, setScannedRoom] = useState(false);
   const [monthLeader, setMonthLeader] = useState<string | null>(null);
 
@@ -157,6 +160,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     if (roomFromUrl) {
       setRoomCode(roomFromUrl.toUpperCase());
       setScannedRoom(true);
+      setShowJoinForm(true);
       // Nettoyer l'URL pour ne pas garder le paramètre visible
       setSearchParams({});
       
@@ -299,9 +303,11 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
   };
 
   const adminCard = (
-    <Card className={`${cardPadding} tw:relative tw:animate-slide-up tw:[animation-delay:0.4s]`}>
-      <span aria-hidden="true" className="tw:absolute tw:top-5 tw:right-5 tw:flex tw:size-10 tw:items-center tw:justify-center tw:rounded-full tw:border-2 tw:border-solid tw:border-black/10 tw:dark:border-white/70">👤</span>
-      <h2 className={`${titleClass} tw:pr-12`}>La cave du patron</h2>
+    <Card className={`${cardPadding} tw:animate-slide-up tw:[animation-delay:0.4s]`}>
+      <div className="tw:mb-3 tw:flex tw:items-center tw:justify-between tw:gap-3 tw:phone-short:mb-2">
+        <h2 className={`${titleClass} tw:mb-0!`}>La cave du patron</h2>
+        <span aria-hidden="true" className="tw:flex tw:size-10 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-full tw:border-2 tw:border-solid tw:border-black/10 tw:phone-short:size-8 tw:dark:border-white/70">👤</span>
+      </div>
       {!isAdminAuthenticated ? (
         <div>
           <form
@@ -353,6 +359,12 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
       {/* Connecté, le patron trouve « Créer une salle » sans défiler */}
       {isAdminAuthenticated && adminCard}
 
+      {/* Le patron connecté n'ouvre le formulaire joueur qu'à la demande */}
+      {isAdminAuthenticated && !showJoinForm ? (
+        <button type="button" className={foldButtonClass} onClick={() => setShowJoinForm(true)}>
+          🎮 Rejoindre une salle
+        </button>
+      ) : (
       <Card className={`${cardPadding} tw:animate-slide-up tw:[animation-delay:0.3s]`}>
         <h2 className={titleClass}>{hideRoomCode ? `Rejoindre la salle ${roomCode}` : 'Rejoindre une salle'}</h2>
         {/* Formulaire : la touche « Entrée » du clavier rejoint la salle */}
@@ -431,6 +443,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
           </div>
         </form>
       </Card>
+      )}
 
       {monthLeader && (
         <Link to="/classement" className={`${linkClass} tw:self-center tw:text-center`}>
@@ -439,7 +452,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
       )}
 
       {!isAdminAuthenticated && (showAdminLogin ? adminCard : (
-        <button type="button" className="tw:cursor-pointer tw:self-center tw:border-0 tw:bg-transparent tw:px-4 tw:py-2 tw:text-sm tw:text-inherit tw:animate-slide-up tw:[animation-delay:0.4s] tw:phone-short:py-1 tw:hover:underline" onClick={() => setShowAdminLogin(true)}>
+        <button type="button" className={foldButtonClass} onClick={() => setShowAdminLogin(true)}>
           🔑 La cave du patron
         </button>
       ))}

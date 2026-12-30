@@ -189,6 +189,11 @@ test('accueil, portable : admin connecté, « Créer une salle » visible sans d
   await remember(page, ADMIN);
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Créer une salle' })).toBeInViewport({ ratio: 1 });
+
+  // Le formulaire joueur tient sur une ligne tant qu'il n'est pas demandé
+  await expect(page.getByPlaceholder('30 caractères max')).toBeHidden();
+  await page.getByRole('button', { name: /Rejoindre une salle/ }).click();
+  await expect(page.getByPlaceholder('30 caractères max')).toBeVisible();
 });
 
 test.describe('téléphone couché', () => {
