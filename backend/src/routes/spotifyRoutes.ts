@@ -22,6 +22,7 @@ router.post('/disconnect/:roomCode', admin, spotifyController.disconnectSpotify)
 router.get('/devices/:roomCode', admin, spotifyController.getDevices);
 router.post('/pause/:roomCode', admin, spotifyController.pausePlayback);
 router.post('/play/:roomCode', admin, spotifyController.resumePlayback);
+router.post('/seek/:roomCode', admin, spotifyController.seekPlayback);
 router.post('/next/:roomCode', admin, spotifyController.skipToNext);
 router.post('/previous/:roomCode', admin, spotifyController.skipToPrevious);
 

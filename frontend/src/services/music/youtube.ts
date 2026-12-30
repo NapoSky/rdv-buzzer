@@ -7,6 +7,7 @@ const youtubeStatusMessage = 'YOUTUBE_STATUS';
 export interface YouTubePlayer {
   playVideo: () => void;
   pauseVideo: () => void;
+  seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   nextVideo: () => void;
   previousVideo: () => void;
   getPlaylist: () => string[] | null;
@@ -46,6 +47,7 @@ export const youtubePlayback = {
   status: async () => ({ connected: !!activePlayer }),
   pause: async () => activePlayer?.pauseVideo(),
   play: async () => activePlayer?.playVideo(),
+  seek: async (_roomCode: string, positionMs: number) => activePlayer?.seekTo(positionMs / 1000, true),
   previous: async () => activePlayer?.previousVideo(),
   next: async () => activePlayer?.nextVideo(),
 };

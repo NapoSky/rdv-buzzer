@@ -1,7 +1,7 @@
 import type { Server, Socket } from 'socket.io';
 import roomModule = require('../src/models/Room');
 import logger = require('../src/utils/logger');
-import { attachLyricsGameHandlers, followPlayback, pickLine, sendRound, waitingForCut } from '../src/services/lyricsGameService';
+import { attachLyricsGameHandlers, followPlayback, maskedLines, passages, sendRound, waitingForCut } from '../src/services/lyricsGameService';
 import { cleanTitle } from '../src/services/lyricsService';
 
 const { Room, defaultRoomOptions } = roomModule;
@@ -117,7 +117,7 @@ test('does not cut once the answer is out, nor after the track changed', async (
 test('lets the admin, and nobody else, move the cut', async () => {
   const room = start(lrc);
   await report(10_000);
-  await expect(admin('player')('lyrics_other_line')).resolves.toEqual({ error: expect.any(String) });
+  await expect(admin('player')('lyrics_passage')).resolves.toEqual({ error: expect.any(String) });
   await admin('player')('lyrics_cut_lead', { leadMs: 1000 });
   expect(room.options.lyricsCutLeadMs).toBeUndefined();
 
@@ -125,11 +125,34 @@ test('lets the admin, and nobody else, move the cut', async () => {
   jest.advanceTimersByTime(21_000);
   expect(cuts()).toHaveLength(1);
   await report(31_000, false);
-  await expect(admin()('lyrics_other_line')).resolves.toEqual({ success: true });
-  expect(last('admin')).toMatchObject({ phase: 'playing', cutAtMs: 50_000 });
+
+  const move = (direction: string) => admin()('lyrics_passage', { direction });
+  await expect(move('next')).resolves.toEqual({ success: true, positionMs: 42_000 });
+  expect(last('admin')).toMatchObject({ phase: 'playing', cutAtMs: 50_000, hasPrevious: true, hasNext: true });
   expect(last(roomCode)).toEqual({ phase: 'playing' });
-  await admin()('lyrics_other_line');
-  await expect(admin()('lyrics_other_line')).resolves.toEqual({ error: expect.stringMatching(/autre passage/) });
+  await move('next');
+  expect(last('admin')).toMatchObject({ cutAtMs: 55_000, hasNext: false });
+  await expect(move('next')).resolves.toEqual({ error: expect.any(String) });
+  await move('previous');
+  await expect(move('previous')).resolves.toEqual({ success: true, positionMs: 24_000 });
+
+  // Un relevé parti avant le déplacement du lecteur ne doit pas faire sauter le passage choisi
+  await report(47_000);
+  expect(last('admin')).toMatchObject({ phase: 'playing', cutAtMs: 32_000 });
+  await report(24_000);
+  jest.advanceTimersByTime(7_000);
+  expect(cuts()).toHaveLength(2);
+});
+
+test('shows the spectators the lyrics up to a masked line, and nothing after it', async () => {
+  const room = start(lrc);
+  expect(maskedLines(room)).toBeNull();
+  await report(10_000);
+  expect(maskedLines(room)).toEqual([
+    { timeMs: 5_000, text: 'Voici le premier couplet chanté' },
+    { timeMs: 28_000, text: 'La ligne juste avant la coupure' },
+    { timeMs: 32_000, text: '', masked: 6 },
+  ]);
 });
 
 test('leaves the other room types alone', async () => {
@@ -139,9 +162,10 @@ test('leaves the other room types alone', async () => {
   expect(waitingForCut(room)).toBe(false);
 });
 
-test('skips lines that are too short, repetitive or right after a break', () => {
-  const lines = ['', 'Une ligne après un blanc musical', 'oh oh oh oh oh', 'trop court', 'Celle-ci convient très bien']
-    .map((text, index) => ({ timeMs: index * 1000, text }));
-  expect(pickLine(lines, 0)).toBe(4);
-  expect(pickLine(lines, 5000)).toBe(-1);
+test('skips lines that are too short, repetitive, already heard or right after a break', () => {
+  const lines = [
+    '', 'Une ligne après un blanc musical', 'oh oh oh oh oh', 'trop court', 'Celle-ci convient très bien',
+    'une ligne après un blanc musical !', 'Et celle-là aussi convient',
+  ].map((text, index) => ({ timeMs: index * 1000, text }));
+  expect(passages(lines)).toEqual([4, 6]);
 });

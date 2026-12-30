@@ -1,6 +1,8 @@
 import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SocketContext } from '../../contexts/SocketContext';
 import { cn } from '../../components/ui/cn';
+import { LyricsBlanks } from '../../components/shared/LyricsGap';
+import type { LyricsRound } from '../../types/game';
 
 const REFRESH_MS = 2000;
 // La ligne s'allume un peu avant d'être chantée, le temps de la lire
@@ -9,7 +11,7 @@ const LEAD_MS = 300;
 type LyricsState = {
   lyrics: {
     synced: boolean;
-    lines: { timeMs?: number; text: string; words?: { timeMs: number; endMs: number; text: string }[] }[];
+    lines: { timeMs?: number; text: string; words?: { timeMs: number; endMs: number; text: string }[]; masked?: number }[];
   } | null;
   playback: { positionMs: number; durationMs: number; playing: boolean } | null;
   receivedAt: number;
@@ -24,12 +26,13 @@ function smooth(previous: LyricsState | null, next: LyricsState): LyricsState {
   return { ...next, playback: { ...next.playback, positionMs: expected + drift / 4 } };
 }
 
-export function useRoomLyrics(roomCode: string, found: boolean) {
+/** `round` : une autre ligne à deviner change ce que le serveur laisse voir. */
+export function useRoomLyrics(roomCode: string, wanted: boolean, round: LyricsRound | null) {
   const socket = useContext(SocketContext)?.socket;
   const [state, setState] = useState<LyricsState | null>(null);
 
   useEffect(() => {
-    if (!socket || !found) return;
+    if (!socket || !wanted) return;
     let disposed = false;
     let timeout: ReturnType<typeof setTimeout>;
     const request = () => {
@@ -48,9 +51,9 @@ export function useRoomLyrics(roomCode: string, found: boolean) {
       clearTimeout(timeout);
       setState(null);
     };
-  }, [socket, roomCode, found]);
+  }, [socket, roomCode, wanted, round]);
 
-  return found && state?.lyrics?.lines.length ? state : null;
+  return wanted && state?.lyrics?.lines.length ? state : null;
 }
 
 const lineClass = 'tw:m-0 tw:[transition:opacity_0.35s,transform_0.35s]';
@@ -145,7 +148,7 @@ function SpectatorLyrics({ lyrics, playback, receivedAt, wordByWord, complete }:
                   </span>
                 ))
                 // En attendant le chant, les notes dansent l'une après l'autre
-                : line.text || (isCurrent ? <WaitingNotes paused={!playback?.playing} /> : '\u00a0')}
+                : line.masked ? <LyricsBlanks count={line.masked} /> : line.text || (isCurrent ? <WaitingNotes paused={!playback?.playing} /> : '\u00a0')}
             </p>
           );
         })}

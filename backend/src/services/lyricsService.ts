@@ -8,6 +8,8 @@ export interface LyricLine {
   timeMs?: number;
   text: string;
   words?: { timeMs: number; endMs: number; text: string }[];
+  /** Ligne à deviner : son nombre de mots, à la place du texte. */
+  masked?: number;
 }
 
 export interface Lyrics {

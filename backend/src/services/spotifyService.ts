@@ -87,21 +87,21 @@ const resumePlayback = async (roomCode) => {
   }
 };
 
-// Piste suivante / précédente : le polling détecte ensuite la nouvelle piste et la publie
-const skipTrack = async (roomCode, direction: 'skipToNext' | 'skipToPrevious') => {
+// Changement de piste ou de position : le polling détecte ensuite le résultat et le publie
+const sendCommand = async (roomCode, command: (api: SpotifyWebApi) => Promise<unknown>) => {
   const spotifyApi = await initSpotifyApiForRoom(roomCode);
   if (!spotifyApi) {
     return { success: false, error: 'NOT_AUTHENTICATED' };
   }
 
   try {
-    await spotifyApi[direction]();
+    await command(spotifyApi);
     return { success: true };
   } catch (error) {
-    logger.error('SPOTIFY', 'Erreur lors du changement de piste Spotify', error);
+    logger.error('SPOTIFY', 'Commande Spotify en échec', error);
 
     if (error.statusCode === 403) {
-      return { success: false, error: 'FORBIDDEN', message: 'Spotify refuse ce changement de piste.' };
+      return { success: false, error: 'FORBIDDEN', message: 'Spotify refuse cette commande.' };
     } else if (error.statusCode === 404) {
       return { success: false, error: 'NO_ACTIVE_DEVICE', message: 'Aucun appareil actif trouvé.' };
     }
@@ -110,8 +110,9 @@ const skipTrack = async (roomCode, direction: 'skipToNext' | 'skipToPrevious') =
   }
 };
 
-const skipToNext = (roomCode) => skipTrack(roomCode, 'skipToNext');
-const skipToPrevious = (roomCode) => skipTrack(roomCode, 'skipToPrevious');
+const skipToNext = (roomCode) => sendCommand(roomCode, api => api.skipToNext());
+const skipToPrevious = (roomCode) => sendCommand(roomCode, api => api.skipToPrevious());
+const seekPlayback = (roomCode, positionMs: number) => sendCommand(roomCode, api => api.seek(positionMs));
 
 // Générer l'URL d'authentification
 const getAuthorizationUrl = (roomCode) => {
@@ -708,6 +709,7 @@ export = {
   pausePlayback,
   resumePlayback,
   skipToNext,
+  seekPlayback,
   skipToPrevious,
   getAuthorizationUrl,
   storeTokenForRoom,

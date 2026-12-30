@@ -61,15 +61,17 @@ type SpectatorMusicStageProps = {
   waiting: boolean;
   /** Musique coupée, en mode « Finis les paroles » : la ligne à deviner. */
   gap: LyricsRound | null;
+  /** La même manche, musique en cours : les paroles défilent avec la ligne à deviner masquée. */
+  singing: LyricsRound | null;
 };
 
-function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artistRevealed, titleRevealed, spinning, waiting, gap }: SpectatorMusicStageProps) {
+function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artistRevealed, titleRevealed, spinning, waiting, gap, singing }: SpectatorMusicStageProps) {
   const [artworkFailed, setArtworkFailed] = useState(false);
   const { playlistInfo } = track;
   const showArtwork = artistRevealed && titleRevealed && track.artworkUrl && !artworkFailed;
   // Demandées dès que tout est trouvé, affichées une fois les cartes retournées
-  const lyrics = useRoomLyrics(roomCode, lyricsWanted);
-  const showLyrics = artistRevealed && titleRevealed && lyrics;
+  const lyrics = useRoomLyrics(roomCode, lyricsWanted, singing);
+  const showLyrics = (singing || (artistRevealed && titleRevealed)) && lyrics;
 
   const vinylClass = cn('tw:h-full', waiting && 'tw:[animation-play-state:paused]!');
   const coverClass = 'tw:aspect-square tw:h-full tw:min-w-0 tw:rounded-[20px] tw:object-cover tw:shadow-[0_16px_40px_rgba(0,0,0,0.4)]';

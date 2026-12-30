@@ -11,13 +11,16 @@ interface Round {
   phase: 'loading' | 'playing' | 'cut' | 'unavailable';
   lines: LyricLine[];
   index: number;
+  /** Passage choisi par l'admin : le lecteur est attendu à cette position. */
+  seek?: { positionMs: number; until: number };
   timer?: ReturnType<typeof setTimeout>;
 }
 
 const FIRST_CUT_MS = 30_000;
-// Le temps d'entendre un peu le morceau avant une nouvelle coupure
+// Le temps d'entendre un peu le morceau avant une coupure
 const RUN_UP_MS = 8_000;
-const RESUME_RUN_UP_MS = 5_000;
+// Des relevés de l'ancienne position arrivent encore pendant que le lecteur se déplace
+const SEEK_TIMEOUT_MS = 5_000;
 // Au-delà, la ligne a déjà été entendue : on en prend une autre
 const MISSED_MS = 1_500;
 const MAX_LEAD_MS = 3_000;
@@ -34,24 +37,36 @@ const cutLead = ({ options }: RoomState) => options.lyricsCutLeadMs ?? (options.
 
 const wordsOf = (text: string) => text.split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word));
 
-/** Première ligne à deviner à partir de `fromMs` : assez de mots, et une ligne chantée juste avant. */
-export function pickLine(lines: LyricLine[], fromMs: number) {
-  return lines.findIndex(({ timeMs, text }, index) => {
-    const words = wordsOf(text);
-    const before = lines[index - 1]?.text;
-    return timeMs >= fromMs && !!before && before !== text
-      && words.length >= 4 && words.length <= 12 && new Set(words.map(word => word.toLowerCase())).size >= 3;
+/** Lignes que l'on peut deviner : assez de mots, une ligne chantée juste avant, et jamais entendues plus tôt. */
+export function passages(lines: LyricLine[]) {
+  const heard = new Set<string>();
+  return lines.flatMap(({ text }, index) => {
+    const words = wordsOf(text).map(word => word.toLowerCase());
+    const line = words.join(' ');
+    const known = heard.has(line);
+    heard.add(line);
+    return lines[index - 1]?.text && !known && words.length >= 4 && words.length <= 12 && new Set(words).size >= 3 ? [index] : [];
   });
+}
+
+/** Paroles pour la vue spectateur : la ligne à deviner n'est qu'un nombre de mots, et rien ne sort au-delà. */
+export function maskedLines(room: RoomState): LyricLine[] | null {
+  const round = currentRound(room);
+  if (!room.options.lyricsGame || (round?.phase !== 'playing' && round?.phase !== 'cut')) return null;
+  const { timeMs, text } = round.lines[round.index];
+  return [...round.lines.slice(0, round.index), { timeMs, text: '', masked: wordsOf(text).length }];
 }
 
 function describe(room: RoomState, round: Round, forAdmin: boolean) {
   const line = round.lines[round.index];
+  const choices = forAdmin ? passages(round.lines) : [];
   const shown = line && (forAdmin || round.phase === 'cut');
   return {
     phase: round.phase,
     before: shown ? round.lines[round.index - 1].text : undefined,
     words: shown ? wordsOf(line.text).length : undefined,
-    ...(forAdmin && { answer: line?.text, cutAtMs: line?.timeMs, leadMs: cutLead(room) }),
+    ...(forAdmin && { answer: line?.text, cutAtMs: line?.timeMs, leadMs: cutLead(room),
+      hasPrevious: choices[0] < round.index, hasNext: choices.at(-1) > round.index }),
   };
 }
 
@@ -60,23 +75,26 @@ function publish(server: Server, room: RoomState, round: Round) {
   server.to(room.code).except(room.adminId ?? []).emit('lyrics_round', describe(room, round, false));
 }
 
-function choose(server: Server, room: RoomState, round: Round, ...starts: number[]) {
-  const index = starts.map(from => pickLine(round.lines, from)).find(found => found >= 0) ?? -1;
-  if (index < 0) return false;
+function choose(server: Server, room: RoomState, round: Round, index?: number) {
+  if (index === undefined) return false;
   round.index = index;
   round.phase = 'playing';
+  round.seek = undefined;
   publish(server, room, round);
   return true;
 }
+
+const passageFrom = ({ lines }: Round, fromMs: number) => passages(lines).find(index => lines[index].timeMs >= fromMs);
 
 function schedule(server: Server, room: RoomState, round: Round) {
   clearTimeout(round.timer);
   const playback = currentPlayback(room);
   if (round.phase !== 'playing' || !playback?.playing) return;
+  if (round.seek && Date.now() < round.seek.until && Math.abs(playback.positionMs - round.seek.positionMs) >= RUN_UP_MS) return;
 
   let delay = round.lines[round.index].timeMs - cutLead(room) - playback.positionMs;
   if (delay < -MISSED_MS) {
-    if (!choose(server, room, round, playback.positionMs + RUN_UP_MS)) {
+    if (!choose(server, room, round, passageFrom(round, playback.positionMs + RUN_UP_MS))) {
       round.phase = 'unavailable';
       return publish(server, room, round);
     }
@@ -107,7 +125,7 @@ export async function followPlayback(server: Server, roomCode: string) {
     round.lines = await syncedLines(room).catch(() => []);
     if (currentRound(room) !== round) return;
     const soon = (currentPlayback(room)?.positionMs ?? 0) + RUN_UP_MS;
-    if (!choose(server, room, round, Math.max(FIRST_CUT_MS, soon), soon)) {
+    if (!choose(server, room, round, passageFrom(round, Math.max(FIRST_CUT_MS, soon)) ?? passageFrom(round, soon))) {
       round.phase = 'unavailable';
       publish(server, room, round);
     }
@@ -135,18 +153,24 @@ export function attachLyricsGameHandlers(socket: Socket, server: Server) {
     return room?.adminId === socket.id && room.options.lyricsGame ? room : null;
   };
 
-  socket.on('lyrics_other_line', (data, callback) => {
+  // La réponse dit où replacer le lecteur, que la page de l'admin pilote
+  socket.on('lyrics_passage', (data, callback) => {
     const reply = typeof callback === 'function' ? callback : () => {};
     const room = adminRoom(data?.roomCode);
     const round = currentRound(room);
     if (!room || !['playing', 'cut'].includes(round?.phase) || room.firstBuzz || room.trackIsFullyFound) {
       return reply({ error: 'Impossible pour le moment' });
     }
-    const position = currentPlayback(room)?.positionMs ?? 0;
-    const from = Math.max(round.lines[round.index].timeMs + 1, position + RESUME_RUN_UP_MS);
-    if (!choose(server, room, round, from)) return reply({ error: 'Pas d\'autre passage dans ce morceau' });
-    schedule(server, room, round);
-    reply({ success: true });
+    const choices = passages(round.lines);
+    const index = data.direction === 'previous'
+      ? choices.filter(choice => choice < round.index).at(-1)
+      : choices.find(choice => choice > round.index);
+    if (index === undefined) return reply({ error: 'Pas d\'autre passage de ce côté' });
+    clearTimeout(round.timer);
+    choose(server, room, round, index);
+    const positionMs = Math.max(0, round.lines[index].timeMs - RUN_UP_MS);
+    round.seek = { positionMs, until: Date.now() + SEEK_TIMEOUT_MS };
+    reply({ success: true, positionMs });
   });
 
   socket.on('lyrics_cut_lead', (data) => {

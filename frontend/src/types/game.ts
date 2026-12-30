@@ -19,7 +19,7 @@ export interface RoomOptions {
   saveRoom?: boolean;
 }
 
-/** `before` et `words` arrivent à la coupure ; `answer`, `cutAtMs` et `leadMs` ne vont qu'à l'admin. */
+/** `before` et `words` arrivent à la coupure ; le reste ne va qu'à l'admin. */
 export interface LyricsRound {
   phase: 'loading' | 'playing' | 'cut' | 'unavailable';
   before?: string;
@@ -27,6 +27,8 @@ export interface LyricsRound {
   answer?: string;
   cutAtMs?: number;
   leadMs?: number;
+  hasPrevious?: boolean;
+  hasNext?: boolean;
 }
 
 export interface Player {

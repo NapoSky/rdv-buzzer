@@ -373,6 +373,7 @@ test.describe('« Finis les paroles »', () => {
   // Serveur simulé : une vraie manche demanderait un lecteur de musique et les paroles en ligne
   const options = { roomType: 'Standard', lyricsGame: true, musicProvider: 'youtube' };
   const gap = { phase: 'cut', before: 'Une ligne plutôt longue chantée juste avant la coupure du morceau', words: 9 };
+  const lines = [{ timeMs: 5000, text: 'Première ligne' }, { timeMs: 10000, text: 'Ligne chantée en ce moment' }, { timeMs: 15000, text: '', masked: 9 }];
   const simulate = (page: Page, round: object) => page.routeWebSocket(/socket\.io/, (ws) => {
     const send = (event: string, data: unknown) => ws.send('42' + JSON.stringify([event, data]));
     const room = {
@@ -385,7 +386,9 @@ test.describe('« Finis les paroles »', () => {
       if (message === '40') return ws.send('40{"sid":"sio"}');
       const ack = /^42(\d+)/.exec(message)?.[1];
       if (message.includes('"join_as_spectator"')) send('spectator_room_data', room);
-      else if (message.includes('"join_room"')) ws.send(`43${ack}` + JSON.stringify([room]));
+      else if (message.includes('"spectator_lyrics"')) {
+        return ws.send(`43${ack}` + JSON.stringify([{ lyrics: { synced: true, lines }, playback: { positionMs: 11000, durationMs: 200000, playing: false } }]));
+      } else if (message.includes('"join_room"')) ws.send(`43${ack}` + JSON.stringify([room]));
       else return;
       send('lyrics_round', round);
     });
@@ -424,13 +427,22 @@ test.describe('« Finis les paroles »', () => {
     });
   }
 
+  test('spectateur : les paroles défilent, la ligne à deviner reste masquée', async ({ page }) => {
+    await simulate(page, { phase: 'playing' });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/spectator/ABCDE');
+    await expect(page.getByText('Ligne chantée en ce moment')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('img', { name: '9 mots à trouver' })).toBeInViewport({ ratio: 1 });
+    await expectNoPageScroll(page);
+  });
+
   test('admin : la réponse et ses commandes tiennent sur téléphone', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 690 });
     await remember(page, { adminToken: token });
-    await simulate(page, { ...gap, answer: 'Neuf mots que seul l’admin peut lire ici même', cutAtMs: 42000, leadMs: 200 });
+    await simulate(page, { ...gap, answer: 'Neuf mots que seul l’admin peut lire ici même', cutAtMs: 42000, leadMs: 200, hasPrevious: true, hasNext: true });
     await page.goto('/admin-room?roomCode=ABCDE');
     await expect(page.getByText('Neuf mots que seul')).toBeInViewport({ ratio: 1 });
-    for (const name of ['Autre passage', 'Révéler', 'Couper plus tôt']) {
+    for (const name of ['Passage précédent', 'Passage suivant', 'Révéler', 'Couper plus tôt']) {
       await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
     }
     await expect(page.getByRole('button', { name: 'Fermer la salle' })).toBeInViewport({ ratio: 1 });

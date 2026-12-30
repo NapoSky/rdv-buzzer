@@ -208,19 +208,25 @@ async function resumePlayback(req, res) {
   }
 }
 
-async function skipTrack(req, res, skip: typeof spotifyService.skipToNext) {
+async function sendCommand(req, res, command: typeof spotifyService.skipToNext) {
   if (!verifyRoomAndSpotify(req, res)) return;
 
   try {
-    res.json(await skip(req.params.roomCode));
+    res.json(await command(req.params.roomCode));
   } catch (error) {
-    logger.error('SPOTIFY', 'Erreur lors du changement de piste', error);
-    res.status(500).json({ error: 'Erreur lors du changement de piste', message: error.message });
+    logger.error('SPOTIFY', 'Commande Spotify en échec', error);
+    res.status(500).json({ error: 'Commande Spotify en échec', message: error.message });
   }
 }
 
-const skipToNext = (req, res) => skipTrack(req, res, spotifyService.skipToNext);
-const skipToPrevious = (req, res) => skipTrack(req, res, spotifyService.skipToPrevious);
+const skipToNext = (req, res) => sendCommand(req, res, spotifyService.skipToNext);
+const skipToPrevious = (req, res) => sendCommand(req, res, spotifyService.skipToPrevious);
+
+async function seekPlayback(req, res) {
+  const positionMs = req.body?.positionMs;
+  if (!Number.isInteger(positionMs) || positionMs < 0) return res.status(400).json({ error: 'Position invalide' });
+  await sendCommand(req, res, roomCode => spotifyService.seekPlayback(roomCode, positionMs));
+}
 
 // Exporter toutes les fonctions du contrôleur
 export = {
@@ -232,7 +238,8 @@ export = {
   pausePlayback,
   resumePlayback,
   skipToNext,
-  skipToPrevious
+  skipToPrevious,
+  seekPlayback
 };
 
 /**

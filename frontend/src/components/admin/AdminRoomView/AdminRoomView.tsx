@@ -994,11 +994,14 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
     if (musicConnected) void runMusicCommand(provider.play, true);
   };
 
-  const handleOtherLine = () => {
-    const wasCut = lyricsCut;
-    getSocket().emit('lyrics_other_line', { roomCode }, ({ error }: { error?: string }) => {
-      if (error) notifyError(error);
-      else if (wasCut && musicConnected) void runMusicCommand(provider.play, true);
+  const handlePassage = (direction: 'previous' | 'next') => {
+    getSocket().emit('lyrics_passage', { roomCode, direction }, ({ error, positionMs }: { error?: string; positionMs?: number }) => {
+      if (error) return notifyError(error);
+      if (!musicConnected) return;
+      void runMusicCommand(async code => {
+        const moved = await provider.seek(code, positionMs!) as { success?: boolean } | undefined;
+        return moved?.success === false ? moved : provider.play(code);
+      }, true);
     });
   };
 
@@ -1114,7 +1117,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
               round={lyricsRound}
               disabled={!!buzzedPlayer}
               onReveal={handleLyricsReveal}
-              onOtherLine={handleOtherLine}
+              onPassage={handlePassage}
               onLeadChange={leadMs => getSocket().emit('lyrics_cut_lead', { roomCode, leadMs })}
             />
           )}

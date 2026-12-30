@@ -569,7 +569,9 @@ useEffect(() => {
     window.dispatchEvent(new Event('toggleSpectatorHeader'));
   };
 
-  const lyricsGap = roomOptions?.lyricsGame && lyricsRound?.phase === 'cut' && !foundArtist && !foundTitle ? lyricsRound : null;
+  const lyricsPending = Boolean(roomOptions?.lyricsGame) && !foundArtist && !foundTitle;
+  const lyricsGap = lyricsPending && lyricsRound?.phase === 'cut' ? lyricsRound : null;
+  const lyricsSinging = lyricsPending && lyricsRound?.phase === 'playing' ? lyricsRound : null;
   const hasTrack = Boolean(roomMusicProviderId(roomOptions) && musicTrackInfo);
   // Un masquage est immédiat (jamais de réponse qui fuit), une révélation attend `announced`
   const artistShown = foundArtist && announced.artist;
@@ -650,13 +652,14 @@ useEffect(() => {
               key={musicTrackInfo.id || `${musicTrackInfo.artist}-${musicTrackInfo.title}`}
               roomCode={roomCode}
               track={musicTrackInfo}
-              lyricsWanted={roomOptions?.lyricsEnabled !== false && (isStandard ? foundArtist || foundTitle : foundArtist && foundTitle)}
+              lyricsWanted={roomOptions?.lyricsEnabled !== false && (lyricsSinging !== null || (isStandard ? foundArtist || foundTitle : foundArtist && foundTitle))}
               wordByWord={roomOptions?.lyricsWordByWord !== false}
               artistRevealed={artistRevealed}
               titleRevealed={titleRevealed}
               spinning={gameStatus !== 'paused' && !buzzedBy && !lyricsGap}
               waiting={trackChangeCountdown !== null}
               gap={lyricsGap}
+              singing={lyricsSinging}
             />
           ) : (
             <div className="tw:flex tw:h-full tw:min-h-0 tw:w-full tw:flex-col tw:items-center tw:justify-center tw:gap-4">

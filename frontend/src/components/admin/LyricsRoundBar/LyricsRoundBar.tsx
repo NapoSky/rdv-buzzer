@@ -10,12 +10,12 @@ interface Props {
   round: LyricsRound | null;
   disabled: boolean;
   onReveal: () => void;
-  onOtherLine: () => void;
+  onPassage: (direction: 'previous' | 'next') => void;
   onLeadChange: (leadMs: number) => void;
 }
 
 /** Suivi de la manche « Finis les paroles », avec la réponse que seul l'admin voit. */
-const LyricsRoundBar = ({ round, disabled, onReveal, onOtherLine, onLeadChange }: Props) => {
+const LyricsRoundBar = ({ round, disabled, onReveal, onPassage, onLeadChange }: Props) => {
   const phase = round?.phase ?? 'loading';
   const leadMs = round?.leadMs ?? 0;
   const ready = phase === 'playing' || phase === 'cut';
@@ -34,7 +34,8 @@ const LyricsRoundBar = ({ round, disabled, onReveal, onOtherLine, onLeadChange }
             {phase === 'cut' ? '🎤 Réponse' : `🎤 Coupure à ${clock(round!.cutAtMs ?? 0)}`} : <b>« {round!.answer} »</b>
           </span>
           <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-            <Button size="sm" variant="secondary" disabled={disabled} onClick={onOtherLine}>Autre passage</Button>
+            <Button size="sm" variant="secondary" disabled={disabled || !round!.hasPrevious} onClick={() => onPassage('previous')}>Passage précédent</Button>
+            <Button size="sm" variant="secondary" disabled={disabled || !round!.hasNext} onClick={() => onPassage('next')}>Passage suivant</Button>
             {phase === 'cut' && <Button size="sm" disabled={disabled} onClick={onReveal}>Révéler</Button>}
             <span className="tw:inline-flex tw:items-center tw:gap-1 tw:whitespace-nowrap">
               <Button size="sm" variant="ghost" aria-label="Couper plus tard" disabled={leadMs <= 0} onClick={() => onLeadChange(leadMs - LEAD_STEP_MS)}>−</Button>
