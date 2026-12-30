@@ -24,6 +24,10 @@ function Changelog() {
         },
         {
           type: "improvement",
+          text: "Admin : Boutons, champs et fenêtres ont le même style sur tous les écrans."
+        },
+        {
+          type: "improvement",
           text: "Client : La salle se joue en portrait, le paysage est bloqué."
         },
         {
