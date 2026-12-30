@@ -21,6 +21,7 @@
 @custom-variant short (@media (max-height: 860px));
 /* Très bas : petits téléphones */
 @custom-variant compact (@media (max-height: 660px));
+@custom-variant phone-short (@media (max-width: 600px) and (max-height: 860px));
 
 @theme inline {
   /* Un noir et des gris « purs » seraient émis avec un canal `none`, mal pris en charge avant Safari 16.2 */

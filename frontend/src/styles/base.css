@@ -100,3 +100,30 @@
 #root > .modern-header {
   flex-shrink: 0;
 }
+
+/* Accueil : au moins la hauteur visible, pour caler le pied de page en bas ; il défile si besoin. */
+#root:has(> .home-view) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+#root > .home-view {
+  flex: 1 0 auto;
+}
+
+/* Classement sur téléphone : la liste défile dans son cadre, le reste ne bouge pas. */
+@media (max-width: 600px) {
+  #root:has(> .ranking-view) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+
+  /* Filtres dépliés sur un petit écran : c'est la vue qui défile */
+  #root > .ranking-view {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}

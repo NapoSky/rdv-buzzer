@@ -25,8 +25,8 @@ const formRowClass = 'tw:mb-5 tw:flex tw:gap-4 tw:max-[769px]:flex-col';
 const formGroupClass = 'tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-2';
 const labelClass = 'tw:m-0 tw:text-[0.9rem] tw:font-medium';
 const fieldClass = cn(inputClass, 'tw:min-w-0 tw:dark:scheme-dark');
-const headCellClass = 'tw:border-0 tw:border-b tw:border-solid tw:border-black/10 tw:p-4 tw:text-left tw:text-[0.9rem] tw:font-semibold tw:uppercase tw:tracking-wider tw:text-[#666] tw:dark:border-white/10 tw:dark:text-[#aaa] tw:max-[577px]:px-2 tw:max-[577px]:py-3 tw:max-[577px]:text-xs tw:print:border-black';
-const cellClass = 'tw:border-0 tw:border-b tw:border-solid tw:border-black/5 tw:p-4 tw:text-left tw:align-middle tw:break-words tw:dark:border-white/5 tw:max-[577px]:px-2 tw:max-[577px]:py-3 tw:max-[577px]:text-[0.85rem] tw:print:border-black';
+const headCellClass = 'tw:border-0 tw:border-b tw:border-solid tw:border-black/10 tw:p-4 tw:text-left tw:text-[0.9rem] tw:font-semibold tw:uppercase tw:tracking-wider tw:text-[#666] tw:dark:border-white/10 tw:dark:text-[#aaa] tw:max-[601px]:sticky tw:max-[601px]:top-0 tw:max-[601px]:z-10 tw:max-[601px]:bg-white tw:max-[601px]:dark:bg-surface-dark tw:max-[577px]:px-2 tw:max-[577px]:py-3 tw:max-[577px]:text-xs tw:phone-short:py-2 tw:print:border-black';
+const cellClass = 'tw:border-0 tw:border-b tw:border-solid tw:border-black/5 tw:p-4 tw:text-left tw:align-middle tw:break-words tw:dark:border-white/5 tw:max-[577px]:px-2 tw:max-[577px]:py-2 tw:max-[577px]:text-[0.85rem] tw:phone-short:py-1.5 tw:print:border-black';
 const podiumClasses = [
   'tw:font-medium tw:bg-[linear-gradient(to_bottom,rgb(255_215_0/0.1),transparent)] tw:dark:bg-[linear-gradient(to_bottom,rgb(255_215_0/0.15),transparent)]',
   'tw:font-medium tw:bg-[linear-gradient(to_bottom,rgb(192_192_192/0.1),transparent)] tw:dark:bg-[linear-gradient(to_bottom,rgb(192_192_192/0.15),transparent)]',
@@ -38,7 +38,7 @@ const pageIdleClass = 'tw:border-black/10 tw:bg-white/70 tw:text-ink tw:hover:bg
 const pageActiveClass = 'tw:border-brand tw:bg-brand tw:text-white tw:dark:border-ranking-neon tw:dark:bg-ranking-neon';
 const pageNumberClass = 'tw:w-10 tw:p-0 tw:max-[769px]:w-9';
 const pageNavClass = cn(pageButtonClass, pageIdleClass, 'tw:px-4 tw:max-[577px]:px-3');
-const statClass = 'tw:flex tw:items-center tw:gap-[0.4rem] tw:max-[577px]:basis-full tw:max-[577px]:justify-center';
+const statClass = 'tw:flex tw:items-center tw:gap-[0.4rem] tw:max-[577px]:gap-1';
 const statValueClass = 'tw:font-semibold tw:text-brand tw:dark:text-ranking-neon';
 
 function PublicRanking() {
@@ -237,11 +237,11 @@ const formatDate = (dateString) => {
 };
 
   return (
-    <div className="tw:mx-auto tw:max-w-[1100px] tw:px-6 tw:py-8 tw:print:max-w-full tw:print:p-0">
+    <div className="ranking-view tw:mx-auto tw:w-full tw:max-w-[1100px] tw:px-6 tw:py-8 tw:max-[601px]:flex tw:max-[601px]:flex-col tw:max-[601px]:px-3 tw:max-[601px]:py-3 tw:print:max-w-full tw:print:p-0">
       {/* Header section avec le slogan */}
-      <div className="tw:mb-10 tw:text-center tw:print:hidden">
-        <h1 className="tw:m-0 tw:mb-2 tw:inline-block tw:bg-[linear-gradient(135deg,#007bff,#6610f2)] tw:bg-clip-text tw:text-[2.5rem] tw:font-bold tw:text-transparent tw:dark:bg-none tw:dark:text-ink-dark tw:max-[769px]:text-[2rem] tw:max-[577px]:text-[1.75rem]">Classement Général</h1>
-        <p className="tw:mx-auto tw:my-0 tw:max-w-[600px] tw:p-3 tw:text-[1.1rem] tw:italic tw:opacity-85 tw:max-[577px]:text-[0.95rem]">
+      <div className="tw:mb-10 tw:shrink-0 tw:text-center tw:max-[601px]:mb-3 tw:print:hidden">
+        <h1 className="tw:m-0 tw:mb-2 tw:inline-block tw:bg-[linear-gradient(135deg,#007bff,#6610f2)] tw:bg-clip-text tw:text-[2.5rem] tw:font-bold tw:text-transparent tw:dark:bg-none tw:dark:text-ink-dark tw:max-[769px]:text-[2rem] tw:max-[577px]:text-[1.75rem] tw:phone-short:mb-0 tw:phone-short:text-2xl">Classement Général</h1>
+        <p className="tw:mx-auto tw:my-0 tw:max-w-[600px] tw:p-3 tw:text-[1.1rem] tw:italic tw:opacity-85 tw:max-[577px]:text-[0.95rem] tw:phone-short:p-0 tw:phone-short:text-sm tw:max-[601px]:compact:hidden">
           Le classement est là... Mais le <span className="tw:font-semibold tw:text-brand tw:dark:text-ranking-neon">vrai challenge</span>, c'est d'y rester
           <span className="tw:ml-1 tw:inline-block tw:align-middle tw:text-[1.2em]">🏆</span>
         </p>
@@ -251,11 +251,11 @@ const formatDate = (dateString) => {
       <Collapsible.Root 
         open={showFilters} 
         onOpenChange={setShowFilters}
-        className={cn(cardClass, 'tw:mb-8 tw:overflow-hidden tw:print:hidden')}
+        className={cn(cardClass, 'tw:mb-8 tw:shrink-0 tw:overflow-hidden tw:max-[601px]:mb-3 tw:print:hidden')}
       >
-        <div className="tw:flex tw:items-center tw:justify-between tw:px-2 tw:max-[577px]:flex-col tw:max-[577px]:gap-2 tw:max-[577px]:pb-3">
+        <div className="tw:flex tw:items-center tw:justify-between tw:px-2 tw:max-[577px]:flex-col tw:max-[577px]:gap-1 tw:max-[577px]:pb-2">
           <Collapsible.Trigger asChild>
-            <button className="tw:flex tw:cursor-pointer tw:items-center tw:border-0 tw:bg-transparent tw:p-4 tw:text-base tw:font-medium tw:text-inherit tw:transition-opacity tw:hover:opacity-85">
+            <button className="tw:flex tw:cursor-pointer tw:items-center tw:border-0 tw:bg-transparent tw:p-4 tw:text-base tw:font-medium tw:text-inherit tw:transition-opacity tw:hover:opacity-85 tw:max-[577px]:p-2">
               <span className="tw:mr-3 tw:flex">
                 <MagnifyingGlassIcon />
               </span>
@@ -266,7 +266,7 @@ const formatDate = (dateString) => {
             </button>
           </Collapsible.Trigger>
           
-          <div className="tw:flex tw:gap-6 tw:text-[0.9rem] tw:opacity-85 tw:max-[769px]:flex-wrap tw:max-[769px]:justify-center">
+          <div className="tw:flex tw:gap-6 tw:text-[0.9rem] tw:opacity-85 tw:max-[769px]:flex-wrap tw:max-[769px]:justify-center tw:max-[577px]:gap-3 tw:max-[577px]:text-xs">
             <div className={statClass}>
               <CaretSortIcon />
               <span>Entrées: <span className={statValueClass}>{totalEntries}</span></span>
@@ -414,7 +414,7 @@ const formatDate = (dateString) => {
           <p className="tw:m-0">Chargement du classement...</p>
         </div>
       ) : globalRanking.length === 0 ? (
-        <div className={cn(cardClass, 'tw:flex tw:flex-col tw:items-center tw:justify-center tw:px-8 tw:py-16 tw:text-center')}>
+        <div className={cn(cardClass, 'tw:flex tw:flex-col tw:items-center tw:justify-center tw:px-8 tw:py-16 tw:text-center tw:max-[601px]:py-8')}>
           <div className="tw:mb-6 tw:text-[4rem] tw:opacity-70">🏅</div>
           <h2 className="tw:m-0 tw:text-[clamp(1.5rem,1.325rem+0.9vw,2rem)] tw:font-medium">Aucune entrée trouvée</h2>
           <p className="tw:mt-2 tw:mb-0 tw:opacity-70">
@@ -423,7 +423,8 @@ const formatDate = (dateString) => {
         </div>
       ) : (
         <>
-          <div className={cn(cardClass, 'tw:mb-8 tw:overflow-x-auto tw:p-2 tw:print:bg-transparent tw:print:shadow-none')}>
+          {/* La clé ramène la liste en haut à chaque changement de page */}
+          <div key={currentPage} className={cn(cardClass, 'tw:mb-8 tw:overflow-x-auto tw:p-2 tw:max-[601px]:mb-0 tw:max-[601px]:min-h-32 tw:max-[601px]:overflow-y-auto tw:max-[601px]:py-0 tw:print:bg-transparent tw:print:shadow-none')}>
             <table className="tw:w-full tw:table-fixed tw:border-collapse">
               <thead>
                 <tr>
@@ -474,7 +475,7 @@ const formatDate = (dateString) => {
           
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="tw:mt-8 tw:flex tw:items-center tw:justify-center tw:gap-2 tw:print:hidden">
+            <div className="tw:mt-8 tw:flex tw:shrink-0 tw:items-center tw:justify-center tw:gap-2 tw:max-[601px]:mt-3 tw:print:hidden">
               <button 
                 type="button"
                 className={pageNavClass}

@@ -32,7 +32,35 @@ function Changelog() {
         },
         {
           type: "improvement",
+          text: "Admin : « Créer une salle » est en haut de l’accueil une fois connecté."
+        },
+        {
+          type: "improvement",
           text: "Client : Le buzzer est plus gros et mieux centré."
+        },
+        {
+          type: "improvement",
+          text: "Client : Sur téléphone, toute la page d’accueil s’affiche sans avoir à faire défiler."
+        },
+        {
+          type: "improvement",
+          text: "Client : Sur téléphone, le classement général tient à l’écran ; seule la liste des joueurs défile."
+        },
+        {
+          type: "improvement",
+          text: "Client : Avec le QR code, seul le pseudo est demandé."
+        },
+        {
+          type: "improvement",
+          text: "Client : Le bouton « Revenir dans la salle » disparaît, « Rejoindre » fait la même chose."
+        },
+        {
+          type: "fix",
+          text: "Client : La touche « Entrée » du clavier permet de rejoindre la salle."
+        },
+        {
+          type: "fix",
+          text: "Client : Quand le serveur ne répond pas, l’accueil affiche « Serveur injoignable » au lieu de « Cette salle n’existe pas »."
         },
         {
           type: "fix",

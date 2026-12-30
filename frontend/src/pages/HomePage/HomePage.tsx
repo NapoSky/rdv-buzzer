@@ -11,8 +11,11 @@ import { storage } from '../../utils/storage';
 import { brand, brandAssets } from '../../config/brand';
 import { enterFullscreen } from '../../utils/fullscreen';
 
-const cardPadding = 'tw:p-6 tw:md:p-10';
-const titleClass = 'tw:mt-0 tw:mb-3 tw:text-2xl tw:font-medium tw:leading-tight tw:md:text-3xl';
+const cardPadding = 'tw:p-6 tw:phone-short:p-4 tw:md:p-10';
+const titleClass = 'tw:mt-0 tw:mb-3 tw:text-2xl tw:font-medium tw:leading-tight tw:phone-short:mb-2 tw:phone-short:text-xl tw:md:text-3xl';
+const fieldClass = 'tw:phone-short:mb-0';
+const inputPadding = 'tw:py-3 tw:phone-short:py-2';
+const joinButtonClass = 'tw:px-2! tw:phone-short:py-2.5!';
 const linkClass = 'tw:text-black/80 tw:no-underline tw:hover:text-black tw:hover:underline tw:dark:text-white/80 tw:dark:hover:text-white';
 
 const ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD;
@@ -63,11 +66,15 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
   const [adminPassword, setAdminPassword] = useState('');
   const [roomExists, setRoomExists] = useState(null); // null, true, false
   const [checkingRoom, setCheckingRoom] = useState(false);
+  const [serverUnreachable, setServerUnreachable] = useState(false);
   const { isAdminAuthenticated, setIsAdminAuthenticated, setAdminRole, isOperator } = useContext(AdminAuthContext);
   const operator = isOperator();
   const { info, warning, error, success } = useNotification();
   const [showCreateRoomDialog, setShowCreateRoomDialog] = useState(false);
   const [showAdminLogin, setShowAdminLogin] = useState(false);
+  const [scannedRoom, setScannedRoom] = useState(false);
+  // Arrivé par QR code, le code est déjà bon : on ne le redemande que si la salle n'existe pas
+  const hideRoomCode = scannedRoom && Boolean(roomCode) && roomExists !== false;
   const [roomOptions, setRoomOptions] = useState({
     roomType: 'Titre/Artiste',
     pointsCorrect: 10,
@@ -97,14 +104,17 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
       });
       
       if (!response.ok) {
+        setServerUnreachable(true);
         setRoomExists(false);
         return;
       }
       
       const rooms = await response.json();
+      setServerUnreachable(false);
       setRoomExists(!!rooms[code]);
       
     } catch (err) {
+      setServerUnreachable(true);
       setRoomExists(false);
     } finally {
       setCheckingRoom(false);
@@ -136,6 +146,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     // Priorité au paramètre URL, sinon localStorage
     if (roomFromUrl) {
       setRoomCode(roomFromUrl.toUpperCase());
+      setScannedRoom(true);
       // Nettoyer l'URL pour ne pas garder le paramètre visible
       setSearchParams({});
       
@@ -204,40 +215,6 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     navigate(`/client?roomCode=${encodeURIComponent(roomCode)}&pseudo=${encodeURIComponent(pseudo)}`);
   };
   
-  // Permettre de revenir dans une salle si les informations sont déjà enregistrées
-  const handleRejoinRoom = async () => {
-    const savedRoomCode = storage.getItem('roomCode');
-    const savedPseudo = storage.getItem('pseudo');
-    
-    // Vérifier si l'utilisateur a été kické de cette salle
-    const wasKicked = storage.getItem('kicked_from_' + savedRoomCode) === 'true';
-    
-    if (!savedRoomCode || !savedPseudo) {
-      error('Pas d\'informations de connexion sauvegardées');
-      return;
-    }
-    
-    if (wasKicked) {
-      error('Vous avez été expulsé de cette salle par l\'admin.');
-      // Nettoyer pour éviter de futurs problèmes
-      storage.removeItem('roomCode');
-      return;
-    }
-
-    // Vérifier si la salle existe toujours
-    const roomExists = await checkRoomExists(savedRoomCode, error, setRoomCode);
-    
-    if (!roomExists) {
-      storage.removeItem('roomCode');
-      return;
-    }
-    
-    // La salle existe, on peut continuer
-    enterFullscreen();
-    setActiveRoomCode(savedRoomCode);
-    navigate(`/client?roomCode=${encodeURIComponent(savedRoomCode)}&pseudo=${encodeURIComponent(savedPseudo)}`);
-  };
-
   // Connexion admin
   const handleAdminLogin = () => {
     let adminRole = null;
@@ -261,6 +238,8 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
       
       const roleLabel = adminRole === 'admin_full' ? 'Administrateur' : 'Opérateur';
       success(`Connexion ${roleLabel} réussie!`);
+      // La carte du patron passe en haut de page
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       
       // Si on est admin, on n'est plus client
       storage.removeItem('roomCode');
@@ -309,127 +288,147 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     navigate(`/spectator/${roomCode}`);
   };
 
-  return (
-    <div className="tw:mx-auto tw:flex tw:max-w-[1200px] tw:flex-col tw:gap-[clamp(1.5rem,3vw,2.5rem)] tw:p-[clamp(1.5rem,5vw,3rem)]">
-      {/* Sur téléphone, « Rejoindre » doit rester visible sans défiler malgré le logo */}
-      <img className="tw:-mb-[clamp(0.75rem,2vw,1.5rem)] tw:h-21 tw:self-center tw:object-contain tw:animate-slide-up tw:[animation-delay:0.1s] tw:min-[601px]:h-[clamp(96px,16vh,180px)]" src={brandAssets.logo} alt={`Logo ${brand.name}`} />
-      <h1 className="tw:mt-0 tw:mb-4 tw:text-center tw:text-[1.3rem] tw:font-bold tw:leading-tight tw:tracking-tight tw:animate-slide-up tw:[animation-delay:0.2s] tw:min-[601px]:mb-10 tw:min-[601px]:text-[clamp(2rem,5vw,3.2rem)]">Prêt(e) pour un blindtest ? 😏</h1>
-      
-      <Card className={`${cardPadding} tw:animate-slide-up tw:[animation-delay:0.3s]`}>
-        <h2 className={titleClass}>Rejoindre une salle</h2>
-        <div className="tw:flex tw:flex-col tw:gap-2">
-          <Field label="Code de la salle :">
-            <div className="tw:relative tw:flex tw:items-center">
-              <input
-                type="text"
-                className={`${inputClass} tw:py-3 ${
-                  roomCode.length === 5 ? (
-                    checkingRoom ? 'tw:border-warning!' : (
-                      roomExists ? 'tw:border-success!' : 'tw:border-danger!'
-                    )
-                  ) : ''
-                }`}
-                maxLength={5}  
-                value={roomCode}
-                onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
-              />
-              {checkingRoom && (
-                <span className="tw:pointer-events-none tw:absolute tw:right-3 tw:text-sm tw:animate-pulse">⏳</span>
-              )}
-              {roomCode.length === 5 && !checkingRoom && (
-                <span className="tw:pointer-events-none tw:absolute tw:right-3 tw:text-sm">
-                  {roomExists ? '✅' : '❌'}
-                </span>
-              )}
-            </div>
-            {roomExists === false && roomCode.length === 5 && (
-              <small className="tw:mt-1 tw:block tw:text-sm tw:text-danger">Cette salle n'existe pas</small>
-            )}
-          </Field>
-          
-          <Field label="Pseudo :">
-            <Input
+  const adminCard = (
+    <Card className={`${cardPadding} tw:relative tw:animate-slide-up tw:[animation-delay:0.4s]`}>
+      <span aria-hidden="true" className="tw:absolute tw:top-5 tw:right-5 tw:flex tw:size-10 tw:items-center tw:justify-center tw:rounded-full tw:border-2 tw:border-solid tw:border-black/10 tw:dark:border-white/70">👤</span>
+      <h2 className={`${titleClass} tw:pr-12`}>La cave du patron</h2>
+      {!isAdminAuthenticated ? (
+        <div>
+          <form
+            className="tw:flex tw:flex-col tw:items-stretch tw:gap-3 tw:md:items-start"
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleAdminLogin();
+            }}
+          >
+            <input
               type="text"
-              placeholder="30 caractères max"  
-              className="tw:py-3"
-              maxLength={30}  
-              value={pseudo}
-              onChange={(e) => setPseudo(e.target.value)}
+              name="username"
+              value="admin"
+              className="tw:hidden"
+              readOnly
+              autoComplete="username"
             />
-          </Field>
+            <Input
+              type="password"
+              placeholder="Mot de passe admin"
+              value={adminPassword}
+              onChange={(e) => setAdminPassword(e.target.value)}
+              className="tw:py-3"
+              autoComplete="current-password"
+              autoFocus
+            />
+            <Button type="submit" variant="secondary" size="lg">
+              Se connecter en tant qu'admin
+            </Button>
+          </form>
         </div>
-        
-        <div className="tw:mt-3 tw:flex tw:flex-col tw:gap-3">
-          <Button size="lg" className="tw:px-2!" onClick={handleJoinRoom}>
-            Rejoindre en tant que joueur
+      ) : (
+        <div className="tw:flex tw:flex-col tw:items-stretch tw:gap-3 tw:md:items-start">
+          <div>Vous êtes authentifié en tant qu'admin.</div>
+          <Button size="lg" onClick={handleCreateRoom}>
+            Créer une salle
           </Button>
-          
-          {/* Bouton spectateur conditionnel */}
-          {roomExists && (
-            <Button variant="outline" size="lg" className="tw:px-2!" onClick={handleJoinAsSpectator}>
-              👁️ Regarder en spectateur
-            </Button>
-          )}
-        
-          {storage.getItem('roomCode') && storage.getItem('pseudo') && (
-            <Button variant="secondary" size="lg" onClick={handleRejoinRoom}>
-              Revenir dans la salle
-            </Button>
-          )}
         </div>
+      )}
+    </Card>
+  );
+
+  return (
+    <div className="home-view tw:mx-auto tw:flex tw:w-full tw:max-w-[1200px] tw:flex-col tw:gap-[clamp(1.5rem,3vw,2.5rem)] tw:p-[clamp(1.5rem,5vw,3rem)] tw:phone-short:gap-3 tw:phone-short:py-3">
+      {/* Sur téléphone, le logo ne prend que la hauteur libre : l'en-tête l'affiche déjà */}
+      <img className="tw:-mb-[clamp(0.75rem,2vw,1.5rem)] tw:max-h-21 tw:min-h-0 tw:w-full tw:grow tw:basis-0 tw:object-contain tw:animate-slide-up tw:[animation-delay:0.1s] tw:max-[601px]:compact:hidden tw:min-[601px]:h-[clamp(96px,16vh,180px)] tw:min-[601px]:max-h-none tw:min-[601px]:grow-0 tw:min-[601px]:basis-auto" src={brandAssets.logo} alt={`Logo ${brand.name}`} />
+      <h1 className="tw:mt-0 tw:mb-4 tw:text-center tw:text-[1.3rem] tw:font-bold tw:leading-tight tw:tracking-tight tw:animate-slide-up tw:[animation-delay:0.2s] tw:phone-short:mb-0 tw:phone-short:text-[1.15rem] tw:min-[601px]:mb-10 tw:min-[601px]:text-[clamp(2rem,5vw,3.2rem)]">Prêt(e) pour un blindtest ? 😏</h1>
+      
+      {/* Connecté, le patron trouve « Créer une salle » sans défiler */}
+      {isAdminAuthenticated && adminCard}
+
+      <Card className={`${cardPadding} tw:animate-slide-up tw:[animation-delay:0.3s]`}>
+        <h2 className={titleClass}>{hideRoomCode ? `Rejoindre la salle ${roomCode}` : 'Rejoindre une salle'}</h2>
+        {/* Formulaire : la touche « Entrée » du clavier rejoint la salle */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleJoinRoom();
+          }}
+        >
+          <div className="tw:flex tw:flex-col tw:gap-2">
+            {!hideRoomCode && (
+              <Field label="Code de la salle :" className={fieldClass}>
+                <div className="tw:relative tw:flex tw:items-center">
+                  <input
+                    type="text"
+                    className={`${inputClass} ${inputPadding} ${
+                      roomCode.length === 5 ? (
+                        checkingRoom ? 'tw:border-warning!' : serverUnreachable ? 'tw:border-orange-500!' : (
+                          roomExists ? 'tw:border-success!' : 'tw:border-danger!'
+                        )
+                      ) : ''
+                    }`}
+                    maxLength={5}
+                    autoCapitalize="characters"
+                    autoCorrect="off"
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={roomCode}
+                    onChange={(e) => {
+                      // Une fois corrigé à la main, le champ reste affiché
+                      setScannedRoom(false);
+                      setRoomCode(e.target.value.toUpperCase());
+                    }}
+                  />
+                  {checkingRoom && (
+                    <span className="tw:pointer-events-none tw:absolute tw:right-3 tw:text-sm tw:animate-pulse">⏳</span>
+                  )}
+                  {roomCode.length === 5 && !checkingRoom && (
+                    <span className="tw:pointer-events-none tw:absolute tw:right-3 tw:text-sm">
+                      {serverUnreachable ? '⚠️' : roomExists ? '✅' : '❌'}
+                    </span>
+                  )}
+                </div>
+                {roomExists === false && roomCode.length === 5 && (
+                  serverUnreachable
+                    ? <small className="tw:mt-1 tw:block tw:text-sm tw:text-orange-700 tw:dark:text-orange-400">Serveur injoignable</small>
+                    : <small className="tw:mt-1 tw:block tw:text-sm tw:text-danger">Cette salle n'existe pas</small>
+                )}
+              </Field>
+            )}
+
+            <Field label="Pseudo :" className={fieldClass}>
+              <Input
+                type="text"
+                placeholder="30 caractères max"
+                className={inputPadding}
+                maxLength={30}
+                enterKeyHint="go"
+                value={pseudo}
+                onChange={(e) => setPseudo(e.target.value)}
+              />
+            </Field>
+          </div>
+
+          <div className="tw:mt-3 tw:flex tw:flex-col tw:gap-3 tw:phone-short:gap-2">
+            <Button type="submit" size="lg" className={joinButtonClass}>
+              Rejoindre en tant que joueur
+            </Button>
+
+            {/* Bouton spectateur conditionnel */}
+            {roomExists && (
+              <Button variant="outline" size="lg" className={joinButtonClass} onClick={handleJoinAsSpectator}>
+                👁️ Regarder en spectateur
+              </Button>
+            )}
+          </div>
+        </form>
       </Card>
 
-      {!isAdminAuthenticated && !showAdminLogin ? (
-        <button type="button" className="tw:cursor-pointer tw:self-center tw:border-0 tw:bg-transparent tw:px-4 tw:py-2 tw:text-sm tw:text-inherit tw:animate-slide-up tw:[animation-delay:0.4s] tw:hover:underline" onClick={() => setShowAdminLogin(true)}>
+      {!isAdminAuthenticated && (showAdminLogin ? adminCard : (
+        <button type="button" className="tw:cursor-pointer tw:self-center tw:border-0 tw:bg-transparent tw:px-4 tw:py-2 tw:text-sm tw:text-inherit tw:animate-slide-up tw:[animation-delay:0.4s] tw:phone-short:py-1 tw:hover:underline" onClick={() => setShowAdminLogin(true)}>
           🔑 La cave du patron
         </button>
-      ) : (
-      <Card className={`${cardPadding} tw:relative tw:animate-slide-up tw:[animation-delay:0.4s]`}>
-        <span aria-hidden="true" className="tw:absolute tw:top-5 tw:right-5 tw:flex tw:size-10 tw:items-center tw:justify-center tw:rounded-full tw:border-2 tw:border-solid tw:border-black/10 tw:dark:border-white/70">👤</span>
-        <h2 className={`${titleClass} tw:pr-12`}>La cave du patron</h2>
-        {!isAdminAuthenticated ? (
-          <div>
-            <form
-              className="tw:flex tw:flex-col tw:items-stretch tw:gap-3 tw:md:items-start"
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleAdminLogin();
-              }}
-            >
-              <input
-                type="text"
-                name="username"
-                value="admin"
-                className="tw:hidden"
-                readOnly
-                autoComplete="username"
-              />
-              <Input
-                type="password"
-                placeholder="Mot de passe admin"
-                value={adminPassword}
-                onChange={(e) => setAdminPassword(e.target.value)}
-                className="tw:py-3"
-                autoComplete="current-password"
-                autoFocus
-              />
-              <Button type="submit" variant="secondary" size="lg">
-                Se connecter en tant qu'admin
-              </Button>
-            </form>
-          </div>
-        ) : (
-          <div className="tw:flex tw:flex-col tw:items-stretch tw:gap-3 tw:md:items-start">
-            <div>Vous êtes authentifié en tant qu'admin.</div>
-            <Button size="lg" onClick={handleCreateRoom}>
-              Créer une salle
-            </Button>
-          </div>
-        )}
-      </Card>
-      )}
+      ))}
 
-      <footer className="tw:mt-12 tw:py-8 tw:text-center tw:italic tw:text-ink-soft tw:animate-slide-up tw:dark:text-white/60">
+      <footer className="tw:mt-auto tw:text-center tw:italic tw:text-ink-soft tw:animate-slide-up tw:phone-short:text-sm tw:dark:text-white/60">
         {/* Lien Instagram ajouté */}
         <div>
           Suivez {brand.name} sur{' '}
