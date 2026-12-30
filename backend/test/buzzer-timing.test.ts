@@ -164,6 +164,15 @@ describe.each(versions)('$title buzzer timing', ({ room: { Room }, buzz, players
     expect(decisions()).toEqual([expect.objectContaining({ _debug: expect.objectContaining({ compensatedTime: epoch - 300 }) })]);
   });
 
+  // Sans heure exploitable le bornage ne s'applique pas : l'avance estimée doit rester plafonnée
+  test.each([null, NaN])('caps the head start of a phone that passes as unsynchronized (%s)', (stamp) => {
+    const mallory = addPlayer('Mallory');
+    registerSync(mallory, 5_000);
+    press(mallory, stamp as number);
+    jest.advanceTimersByTime(600);
+    expect(decisions()).toEqual([expect.objectContaining({ _debug: expect.objectContaining({ compensatedTime: epoch - 75 }) })]);
+  });
+
   test('ignores a clock offset sent without a sync', () => {
     const mallory = addPlayer('Mallory');
     mallory.send('time_sync_offset', { offset: 0, rtt: 1 });

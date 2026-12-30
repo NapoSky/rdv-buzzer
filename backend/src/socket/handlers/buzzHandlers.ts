@@ -395,7 +395,8 @@ function handleBuzz(socket, io, data, callback) {
       // ⚠️ CLIENT NON SYNCHRONISÉ: Fallback sur méthode classique
       // Utiliser le timestamp serveur et soustraire la demi-latence
       // Note: playerRTT ici est le VRAI RTT (pas l'offset déguisé)
-      compensatedTime = serverTimestamp - (playerRTT / 2);
+      // Plafonnée à la valeur par défaut : le RTT dépend du délai de réponse du téléphone, qu'un tricheur choisit
+      compensatedTime = serverTimestamp - Math.min(playerRTT / 2, 75);
       const timeDifference = Math.abs(clientTimestamp - serverTimestamp);
       
       logger.warn('BUZZ', 'Client non synchronisé, fallback méthode classique', {
