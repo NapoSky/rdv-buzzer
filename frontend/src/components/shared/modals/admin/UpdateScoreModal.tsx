@@ -26,7 +26,7 @@ const UpdateScoreModal = ({ show, players, scoreUpdates, onScoreChange, onUpdate
           >
             {/* Utiliser flexbox pour aligner l'input et le bouton */}
             <div className="tw:ml-auto tw:flex tw:shrink-0 tw:items-center tw:gap-2">
-              <div className="tw:w-24">
+              <div className="tw:w-20">
                 <Input
                   type="number"
                   placeholder="Score"
@@ -37,6 +37,7 @@ const UpdateScoreModal = ({ show, players, scoreUpdates, onScoreChange, onUpdate
               </div>
               <Button
                 variant="success"
+                size="sm"
                 className="tw:min-h-11"
                 onClick={() => onUpdateScore(playerId)}
                 // Désactiver le bouton si aucune valeur n'est entrée ou si elle est identique au score actuel

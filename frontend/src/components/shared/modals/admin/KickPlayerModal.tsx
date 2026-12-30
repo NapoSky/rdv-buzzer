@@ -30,6 +30,7 @@ const KickPlayerModal = ({ show, players, onKick, onClose }) => {
                 <>
                   <Button
                     variant="danger"
+                    size="sm"
                     className="tw:min-h-11"
                     onClick={() => {
                       setPendingId(null);
@@ -39,12 +40,12 @@ const KickPlayerModal = ({ show, players, onKick, onClose }) => {
                     Confirmer
                   </Button>
                   {/* À la place de "Kick" : un double appui annule au lieu d'expulser */}
-                  <Button variant="secondary" className="tw:min-h-11" onClick={() => setPendingId(null)}>
+                  <Button variant="secondary" size="sm" className="tw:min-h-11" onClick={() => setPendingId(null)}>
                     Annuler
                   </Button>
                 </>
               ) : (
-                <Button variant="danger" className="tw:min-h-11" onClick={() => setPendingId(playerId)}>
+                <Button variant="danger" size="sm" className="tw:min-h-11 tw:min-w-16" onClick={() => setPendingId(playerId)}>
                   Kick
                 </Button>
               )}
