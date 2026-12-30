@@ -55,7 +55,6 @@ export interface LyricsRound {
 /** `year` et `results` arrivent à la révélation ; l'admin a l'année dès le début. */
 export interface YearRound {
   phase: 'loading' | 'playing' | 'revealed' | 'unavailable';
-  answered: number;
   totalMs?: number;
   remainingMs?: number;
   running?: boolean;

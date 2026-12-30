@@ -592,8 +592,10 @@ useEffect(() => {
   const artistShown = foundArtist && announced.artist;
   const titleShown = foundTitle && announced.title;
   const isStandard = (roomOptions?.roomType || 'Standard') === 'Standard';
-  // « Finis les paroles » : le serveur donne titre et artiste d'office quand le morceau a des paroles
-  const given = Boolean(roomOptions?.lyricsGame && lyricsRound?.phase !== 'unavailable' && musicTrackInfo?.artist && musicTrackInfo.title);
+  // Dans un mode de jeu, le serveur donne titre et artiste d'office, sauf au morceau joué en manche Standard
+  const modeRound = roomOptions?.lyricsGame ? lyricsRound : yearRound;
+  const gameMode = Boolean(roomOptions?.lyricsGame || roomOptions?.yearGame) && modeRound?.phase !== 'unavailable';
+  const given = Boolean(gameMode && musicTrackInfo?.artist && musicTrackInfo.title);
   const artistRevealed = given || (isStandard ? artistShown || titleShown : artistShown);
   const titleRevealed = given || (isStandard ? artistShown || titleShown : titleShown);
 
@@ -669,7 +671,7 @@ useEffect(() => {
               key={musicTrackInfo.id || `${musicTrackInfo.artist}-${musicTrackInfo.title}`}
               roomCode={roomCode}
               track={musicTrackInfo}
-              oneLine={Boolean(roomOptions?.lyricsGame) && lyricsRound?.phase !== 'unavailable'}
+              oneLine={gameMode}
               lyricsWanted={roomOptions?.lyricsEnabled !== false && (lyricsSinging !== null || yearPlaying || (isStandard ? foundArtist || foundTitle : foundArtist && foundTitle))}
               wordByWord={roomOptions?.lyricsWordByWord !== false}
               artistRevealed={artistRevealed}
@@ -679,7 +681,6 @@ useEffect(() => {
               gap={lyricsGap}
               singing={yearPlaying ? 'year' : lyricsSinging}
               year={yearShown}
-              playerCount={totalPlayers}
             />
           ) : (
             <div className="tw:flex tw:h-full tw:min-h-0 tw:w-full tw:flex-col tw:items-center tw:justify-center tw:gap-4">

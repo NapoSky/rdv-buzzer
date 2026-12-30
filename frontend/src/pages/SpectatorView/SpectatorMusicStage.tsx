@@ -64,7 +64,7 @@ type SpectatorMusicStageProps = {
   titleRevealed: boolean;
   spinning: boolean;
   waiting: boolean;
-  /** « Finis les paroles » : les cartes restent sur une ligne du début à la fin, pour que rien ne saute. */
+  /** Modes de jeu : les cartes restent sur une ligne du début à la fin, pour que rien ne saute. */
   oneLine: boolean;
   /** Musique coupée, en mode « Finis les paroles » : la ligne à deviner, puis la réponse. */
   gap: LyricsRound | null;
@@ -72,13 +72,12 @@ type SpectatorMusicStageProps = {
   singing: LyricsRound | 'year' | null;
   /** « Quelle année ? » : le compte à rebours sur les paroles, puis l'année. */
   year: YearRound | null;
-  playerCount: number;
 };
 
 // Le temps de lire la réponse, avant de rendre la place aux paroles qui défilent
 const ANSWER_SHOWN_MS = 6000;
 
-function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artistRevealed, titleRevealed, spinning, waiting, oneLine, gap, singing, year, playerCount }: SpectatorMusicStageProps) {
+function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artistRevealed, titleRevealed, spinning, waiting, oneLine, gap, singing, year }: SpectatorMusicStageProps) {
   const [artworkFailed, setArtworkFailed] = useState(false);
   const { playlistInfo } = track;
   const showArtwork = artistRevealed && titleRevealed && track.artworkUrl && !artworkFailed;
@@ -148,13 +147,11 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artist
         ) : vinyl}
       </div>
 
-      {/* Côte à côte tant que rien n'est trouvé : la platine gagne la hauteur. Le compte à rebours de « Quelle année ? » prend toute la place */}
-      {(!countdown || oneLine) && (
-        <div className="tw:flex tw:w-full tw:flex-wrap tw:gap-x-[min(2vw,calc(3*var(--u)))] tw:gap-y-[2vh]">
-          <RevealCard kind="artist" value={track.artist} revealed={artistRevealed} split={!revealedAny && !oneLine} compact={oneLine || Boolean(showLyrics || showGap || yearResult)} />
-          <RevealCard kind="title" value={track.title} revealed={titleRevealed} split={!revealedAny && !oneLine} compact={oneLine || Boolean(showLyrics || showGap || yearResult)} />
-        </div>
-      )}
+      {/* Côte à côte tant que rien n'est trouvé : la platine gagne la hauteur */}
+      <div className="tw:flex tw:w-full tw:flex-wrap tw:gap-x-[min(2vw,calc(3*var(--u)))] tw:gap-y-[2vh]">
+        <RevealCard kind="artist" value={track.artist} revealed={artistRevealed} split={!revealedAny && !oneLine} compact={oneLine || Boolean(showLyrics || showGap)} />
+        <RevealCard kind="title" value={track.title} revealed={titleRevealed} split={!revealedAny && !oneLine} compact={oneLine || Boolean(showLyrics || showGap)} />
+      </div>
 
       {showGap && (
         <div className={cn(
@@ -166,8 +163,8 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artist
       )}
 
       {year?.phase === 'playing' && (
-        <div className="tw:shrink-0 tw:text-center tw:text-[min(3.6vh,calc(6*var(--u)))] tw:font-extrabold">
-          📅 De quelle année ? · {year.answered}/{playerCount} réponse{year.answered > 1 ? 's' : ''}
+        <div className={cn('tw:shrink-0 tw:text-center tw:text-[min(3.6vh,calc(4.5*var(--u)))] tw:font-extrabold', showArtwork && 'tw:text-white tw:[text-shadow:0_3px_12px_rgba(0,0,0,0.6)]')}>
+          📅 De quelle année ?
         </div>
       )}
 

@@ -87,7 +87,6 @@ test('counts down on the chorus, keeps the year secret, then scores by distance'
   expect(as('Bruno')('year_answer', { year: 1981 })).toEqual({ success: true });
   for (const year of [1200, 2500, '1984', 1984.5, null]) expect(as('Chloé')('year_answer', { year })).toHaveProperty('error');
   expect(as('admin')('year_answer', { year: 1984 })).toHaveProperty('error');
-  expect(last(roomCode)).toMatchObject({ answered: 2 });
   expect(JSON.stringify(events.filter(event => event.target !== 'admin'))).not.toMatch(/19\d\d/);
 
   const back = { id: 'Aline', emit: jest.fn() };
@@ -95,15 +94,16 @@ test('counts down on the chorus, keeps the year secret, then scores by distance'
   expect(back.emit).toHaveBeenCalledWith('year_round', expect.objectContaining({ mine: 1984, year: undefined }));
 
   jest.advanceTimersByTime(15_700);
+  // Chloé n'a rien touché : le 1990 affiché sur son téléphone compte
   expect(last(roomCode)).toMatchObject({ phase: 'revealed', year: 1984, results: [
-    { pseudo: 'Aline', year: 1984, points: 10 }, { pseudo: 'Bruno', year: 1981, points: 7 },
+    { pseudo: 'Aline', year: 1984, points: 10 }, { pseudo: 'Bruno', year: 1981, points: 7 }, { pseudo: 'Chloé', year: 1990, points: 4 },
   ] });
-  expect(scores()).toEqual([10, 7, 0]);
+  expect(scores()).toEqual([10, 7, 4]);
   expect(named('judge_answer', roomCode).at(-1)?.payload).toMatchObject({ artistFound: true, titleFound: true, trackInfo: { artist: 'Les Testeurs' } });
   expect(as('Chloé')('year_answer', { year: 1984 })).toHaveProperty('error');
   await report(80_000);
   jest.advanceTimersByTime(60_000);
-  expect(scores()).toEqual([10, 7, 0]);
+  expect(scores()).toEqual([10, 7, 4]);
 });
 
 test('freezes while the music is paused, and lets the admin reveal early', async () => {
@@ -128,13 +128,21 @@ test('lets only the admin correct the year, and recounts the points', async () =
   as('Aline')('year_answer', { year: 1984 });
   as('Bruno')('year_answer', { year: 1974 });
   as('admin')('year_reveal');
-  expect(scores()).toEqual([10, 0, 0]);
+  expect(scores()).toEqual([10, 0, 4]);
   room.players.Aline.score += 5;
   expect(as('Aline')('year_set', { year: 1974 })).toHaveProperty('error');
   expect(as('admin')('year_set', { year: 12 })).toHaveProperty('error');
   expect(as('admin')('year_set', { year: 1975 })).toEqual({ success: true });
   expect(scores()).toEqual([6, 9, 0]);
-  expect(last(roomCode)).toMatchObject({ year: 1975, results: [{ pseudo: 'Bruno' }, { pseudo: 'Aline' }] });
+  expect(last(roomCode)).toMatchObject({ year: 1975, results: [{ pseudo: 'Bruno' }, { pseudo: 'Aline' }, { pseudo: 'Chloé' }] });
+});
+
+test('does not answer for a player who is away', async () => {
+  const room = start('1990', { lyrics: null });
+  room.players.Chloé.disconnected = true;
+  await report(10_000);
+  as('admin')('year_reveal');
+  expect(scores()).toEqual([10, 10, 0]);
 });
 
 test('plays a Standard round without a year, unless the admin types it', async () => {
@@ -154,6 +162,20 @@ test('places a track without a year too, and asks for silence before it ends', a
   await report(197_000);
   jest.advanceTimersByTime(2_000);
   expect(named('lyrics_mute')).toEqual([expect.objectContaining({ target: 'admin' })]);
+});
+
+test('gives artist and title but never the year, unless there is no year to find', async () => {
+  const screens = () => named('music_track_changed', roomCode).at(-1).payload.track;
+  start('1984', { spotify: 1984 });
+  await report(1_000);
+  expect(screens()).toMatchObject({ artist: 'Les Testeurs', title: `Millésime ${title}` });
+  expect(screens()).not.toHaveProperty('releaseYear');
+
+  start(null);
+  await report(1_000);
+  expect(screens()).toMatchObject({ artist: undefined, title: undefined });
+  as('admin')('year_set', { year: 1999 });
+  expect(named('judge_answer', roomCode).at(-1).payload.trackInfo).toMatchObject({ artist: 'Les Testeurs' });
 });
 
 test('drops the round when the track changes', async () => {

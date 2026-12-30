@@ -22,12 +22,11 @@ const wikipediaUrl = ({ title = '', artist = '' }: Track) => {
 const YearRoundBar = ({ round, track, onYear, onReveal, onNext }: Props) => {
   const phase = round?.phase ?? 'loading';
   const seconds = Math.ceil(useRoundSeconds(round) ?? 0);
-  const answers = `${round?.answered ?? 0} réponse${(round?.answered ?? 0) > 1 ? 's' : ''}`;
   const status = {
     loading: '📅 Recherche de l’année…',
     unavailable: '📅 Année introuvable : manche Standard, ou saisissez-la',
-    playing: `📅 ${seconds} s · ${answers}`,
-    revealed: `📅 Année dévoilée · ${answers}`,
+    playing: `📅 ${seconds} s`,
+    revealed: '📅 Année dévoilée',
   }[phase];
 
   return (

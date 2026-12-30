@@ -3,7 +3,7 @@ import roomModule = require('../models/Room');
 import logger = require('../utils/logger');
 import { chorus, muteBeforeEnd } from './lyricsGameService';
 import { currentPlayback, syncedLines, type LyricLine } from './lyricsService';
-import { emitWithTrack } from './musicTrack';
+import { announceTrack, emitWithTrack } from './musicTrack';
 import { releaseYear } from './releaseYearService';
 import type { RoomState, Track } from '../types/game';
 
@@ -27,6 +27,8 @@ interface Round {
 
 export const DEFAULT_ANSWER_S = 15;
 const FIRST_YEAR = 1940;
+// Le curseur l'affiche d'entrée (voir `YearPicker`) : qui n'y touche pas l'a choisie
+const START_YEAR = 1990;
 // À partir de cet écart, plus aucun point
 const MAX_GAP = 10;
 // Le début de la ligne, avant qu'elle soit chantée
@@ -53,7 +55,6 @@ function describe(room: RoomState, round: Round, forAdmin: boolean) {
   const revealed = round.phase === 'revealed';
   return {
     phase: round.phase,
-    answered: round.answers.size,
     totalMs: answerMs(room),
     remainingMs: round.remainingMs === undefined ? undefined : Math.max(0, Math.round(round.remainingMs)),
     running: round.running,
@@ -66,7 +67,8 @@ function describe(room: RoomState, round: Round, forAdmin: boolean) {
 
 function publish(server: Server, room: RoomState, round: Round) {
   if (room.adminId) server.to(room.adminId).emit('year_round', describe(room, round, true));
-  server.to(room.code).except(room.adminId ?? []).emit('year_round', describe(room, round, false));
+  // La recherche ne regarde que l'admin : les écrans gardent le morceau précédent
+  if (round.phase !== 'loading') server.to(room.code).except(room.adminId ?? []).emit('year_round', describe(room, round, false));
 }
 
 const pointsFor = (room: RoomState, gap: number) => Math.round(room.options.pointsCorrect * Math.max(0, 1 - gap / MAX_GAP));
@@ -90,6 +92,10 @@ function reveal(server: Server, room: RoomState, round: Round) {
   clearInterval(round.timer);
   round.phase = 'revealed';
   round.remainingMs = round.running = undefined;
+  // Un joueur déconnecté n'a rien sous les yeux : il ne marque que ce qu'il a choisi
+  for (const { pseudo, isAdmin, disconnected } of Object.values(room.players)) {
+    if (!isAdmin && !disconnected && !round.answers.has(pseudo)) round.answers.set(pseudo, START_YEAR);
+  }
   score(server, room, round);
   publish(server, room, round);
   // L'artiste et le titre se dévoilent avec l'année
@@ -152,6 +158,8 @@ export async function followYearRound(server: Server, roomCode: string) {
   round.lines = lines;
   // L'admin a pu la saisir pendant la recherche
   if (round.year === undefined && found) Object.assign(round, found);
+  round.track.given = round.year !== undefined;
+  announceTrack(server, room.code);
   if (round.year !== undefined) return begin(server, room, round, 0);
   round.phase = 'unavailable';
   publish(server, room, round);
@@ -187,10 +195,8 @@ export function attachYearGameHandlers(socket: Socket, server: Server) {
     const { room, round } = find(data?.roomCode);
     const player = room?.players[socket.id];
     if (!player || player.isAdmin || round?.phase !== 'playing' || !validYear(data.year)) return reply({ error: 'Trop tard !' });
-    const first = !round.answers.has(player.pseudo);
+    // Ce que chacun a choisi reste secret jusqu'à la fin
     round.answers.set(player.pseudo, data.year);
-    // Le nombre de réponses seulement : ce que chacun a choisi reste secret jusqu'à la fin
-    if (first) publish(server, room, round);
     reply({ success: true });
   });
 
@@ -203,8 +209,12 @@ export function attachYearGameHandlers(socket: Socket, server: Server) {
     if (round.phase === 'unavailable' && (room.firstBuzz || room.trackIsFullyFound)) return reply({ error: 'La manche est déjà jouée' });
     round.year = data.year;
     round.doubtful = false;
-    if (round.phase === 'unavailable') begin(server, room, round);
-    else {
+    if (round.phase === 'unavailable') {
+      // L'année est connue : ce n'est plus le morceau qu'on cherche
+      round.track.given = true;
+      emitWithTrack(server, room.code, 'judge_answer', trackInfo => ({ trackInfo, artistFound: false, titleFound: false }));
+      begin(server, room, round);
+    } else {
       if (round.phase === 'revealed') score(server, room, round);
       publish(server, room, round);
     }

@@ -265,7 +265,7 @@ export async function followPlayback(server: Server, roomCode: string) {
     // Une recherche en échec est déjà journalisée par le service
     round.lines = await syncedLines(room).catch(() => []);
     if (currentRound(room) !== round) return;
-    room.currentTrack.hasLyrics = passages(round.lines).length > 0;
+    room.currentTrack.given = passages(round.lines).length > 0;
     announceTrack(server, room.code);
     place(server, room, round);
   }

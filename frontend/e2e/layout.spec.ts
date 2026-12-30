@@ -380,8 +380,8 @@ test.describe('Modes de jeu', () => {
     const send = (event: string, data: unknown) => ws.send('42' + JSON.stringify([event, data]));
     const room = {
       roomCode: 'ABCDE', options: roomOptions, paused: false, adminPresent: true, artistFound: false, titleFound: false,
-      // Le serveur ne donne le morceau d'office qu'en « Finis les paroles »
-      currentTrack: roomOptions === options ? { id: 't1', ...track } : { id: 't1' },
+      // En mode de jeu, le serveur donne le morceau d'office
+      currentTrack: { id: 't1', ...track },
       players: { p1: { pseudo: 'Testeur', score: 0, isAdmin: false, buzzed: false, disconnected: false } },
     };
     ws.send('0{"sid":"eio","upgrades":[],"pingInterval":100000,"pingTimeout":100000,"maxPayload":1000000}');
@@ -418,7 +418,7 @@ test.describe('Modes de jeu', () => {
     await simulate(page, { phase: 'playing' });
     await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
     await expect(page.getByText('Attends la coupure')).toBeVisible();
-    await expect(page.getByText('Écoute bien, la musique va se couper')).toBeInViewport({ ratio: 1 });
+    for (const text of [track.artist, track.title]) await expect(page.getByText(text)).toBeInViewport({ ratio: 1 });
     await expect(page.getByText(/manquant/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: /BUZZ/ })).toBeDisabled();
   });
@@ -472,9 +472,9 @@ test.describe('Modes de jeu', () => {
   });
 
   const yearOptions = { roomType: 'Standard', yearGame: true, musicProvider: 'youtube' };
-  const yearPlaying = { phase: 'playing', answered: 1, totalMs: 15000, remainingMs: 9000, running: false };
+  const yearPlaying = { phase: 'playing', totalMs: 15000, remainingMs: 9000, running: false };
   const yearRevealed = {
-    phase: 'revealed', answered: 3, totalMs: 15000, year: 1984,
+    phase: 'revealed', totalMs: 15000, year: 1984,
     results: [{ pseudo: 'Testeur', year: 1984, points: 10 }, { pseudo: 'Un pseudo de trente caractères', year: 1983, points: 9 }, { pseudo: 'Zoé', year: 1980, points: 6 }],
   };
 
@@ -488,14 +488,25 @@ test.describe('Modes de jeu', () => {
       await page.getByRole('slider').fill('1983');
       await page.getByRole('button', { name: 'Une année plus tard' }).click();
       await expect(page.getByText('1984', { exact: true })).toBeInViewport({ ratio: 1 });
-      const saved = page.getByText('Réponse enregistrée');
-      await expect(saved).toBeInViewport({ ratio: 1 });
+      const prompt = page.getByText('De quelle année est ce morceau ?');
+      await expect(prompt).toBeInViewport({ ratio: 1 });
       const bar = (await page.locator('.ranking-header').boundingBox())!;
-      const box = (await saved.boundingBox())!;
+      const box = (await prompt.boundingBox())!;
       expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+      // La carte du morceau tient elle aussi au-dessus du classement
+      const title = (await page.getByText(track.title).boundingBox())!;
+      expect(title.y + title.height).toBeLessThanOrEqual(bar.y);
       await expectNoPageScroll(page);
     });
   }
+
+  test('« Quelle année ? » : le choix est centré à l’écran, comme le buzzer', async ({ page }) => {
+    await simulate(page, yearPlaying, 'year_round', yearOptions);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
+    const card = (await page.getByRole('slider').locator('xpath=../..').boundingBox())!;
+    expect(Math.abs(card.y + card.height / 2 - 400)).toBeLessThanOrEqual(24);
+  });
 
   for (const [width, height] of [[1024, 768], [1920, 1080]]) {
     test(`« Quelle année ? », spectateur ${width}×${height}`, async ({ page }) => {
@@ -503,8 +514,10 @@ test.describe('Modes de jeu', () => {
       await simulate(page, yearPlaying, 'year_round', yearOptions);
       await page.goto('/spectator/ABCDE');
       await expect(page.getByRole('timer', { name: '9 secondes' })).toBeInViewport({ ratio: 1 });
-      await expect(page.getByText('1/1 réponse')).toBeInViewport({ ratio: 1 });
+      await expect(page.getByText('De quelle année ?')).toBeInViewport({ ratio: 1 });
       await expect(page.getByText('Ligne en cours')).toBeInViewport({ ratio: 1 });
+      for (const text of [track.artist, track.title]) await expect(page.getByText(text)).toBeInViewport({ ratio: 1 });
+      expect((await page.getByRole('timer').boundingBox())!.height).toBeGreaterThan(height * 0.12);
       await expectNoPageScroll(page);
     });
   }
@@ -518,6 +531,17 @@ test.describe('Modes de jeu', () => {
     await expect(page.getByText('1984', { exact: true })).toBeInViewport({ ratio: 1 });
     await expect(page.getByText('Zoé · 1980 · +6')).toBeInViewport({ ratio: 1 });
     await expectNoPageScroll(page);
+  });
+
+  test('« Quelle année ? » : « Ta réponse » est verte si exacte, ambre avec des points, rouge sans', async ({ page }) => {
+    for (const [year, points, colour] of [[1984, 10, /text-success/], [1981, 7, /text-\[#d97706\]/], [1960, 0, /text-danger/]] as const) {
+      const other = await page.context().newPage();
+      await simulate(other, { ...yearRevealed, results: [{ pseudo: 'Testeur', year, points }] }, 'year_round', yearOptions);
+      await other.setViewportSize({ width: 390, height: 844 });
+      await other.goto('/client?roomCode=ABCDE&pseudo=Testeur');
+      await expect(other.getByText(`Ta réponse : ${year}`)).toHaveClass(colour);
+      await other.close();
+    }
   });
 
   test('« Quelle année ? », admin : l’année et ses commandes tiennent sur téléphone', async ({ page }) => {

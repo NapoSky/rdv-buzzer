@@ -55,8 +55,8 @@ export interface Track {
   /** Sortie de l'album joué, donnée par Spotify. Réservée à l'admin, comme le reste de la réponse. */
   releaseYear?: number;
   playlistInfo?: PlaylistInfo | null;
-  /** « Finis les paroles » : une ligne peut être devinée, titre et artiste ne sont pas à trouver. */
-  hasLyrics?: boolean;
+  /** Titre et artiste donnés d'office : dans ce mode de jeu, on cherche autre chose. */
+  given?: boolean;
 }
 
 /** Position du lecteur, relevée à l'instant `at`. */

@@ -491,7 +491,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
           <Field
             label="Temps pour répondre (secondes) :"
             htmlFor="yearAnswerSeconds"
-            hint="Chacun choisit une année sur son téléphone pendant le refrain. L’année exacte rapporte tous les points, puis 10 % de moins par année d’écart. Spotify ou YouTube est nécessaire."
+            hint="Chacun choisit une année sur son téléphone pendant le refrain. L’année exacte rapporte tous les points, puis 10 % de moins par année d’écart. Sans rien toucher, c’est 1990 qui compte. Spotify ou YouTube est nécessaire."
           >
             <Input
               type="number"
