@@ -16,27 +16,27 @@ function Changelog() {
       version: "2.9.0",
       date: "2026-12-30",
       type: "minor",
-      title: "Le classement du mois",
+      title: "La course au numéro 1",
       changes: [
         {
           type: "feature",
-          text: "Admin : Un interrupteur « Mot à mot » arrête la couleur qui suit le chant."
+          text: "Admin : Le suivi mot à mot des paroles peut être désactivé."
         },
         {
           type: "feature",
-          text: "Client : Sur Android, la salle s’affiche en plein écran."
+          text: "Client : Classement du mois, avec podium et position."
         },
         {
           type: "feature",
-          text: "Client : Le classement montre le mois en cours, avec un podium et ta position."
+          text: "Client : Nouvel écran de fin de partie."
+        },
+        {
+          type: "feature",
+          text: "Client : Plein écran sur Android."
         },
         {
           type: "improvement",
-          text: "Client : Le buzzer est plus gros."
-        },
-        {
-          type: "fix",
-          text: "Spectateur : Les paroles et les réponses ne sont plus coupées sur projecteur."
+          text: "Client : Par QR code, il ne reste que le pseudo à saisir."
         }
       ]
     },
