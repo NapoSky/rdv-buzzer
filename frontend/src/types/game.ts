@@ -56,6 +56,8 @@ interface RoomSnapshot {
 
 export interface RoomAcknowledgement {
   error?: string;
+  /** Jeton admin absent, expiré ou refusé. */
+  unauthorized?: boolean;
   success?: boolean;
   dataSaved?: boolean;
 }

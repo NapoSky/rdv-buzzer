@@ -9,6 +9,9 @@ import type { RoomOptions } from '../../types/game';
 import { getRoomMusicProvider, musicProviders } from '../../services/musicProviders';
 import analyticsService = require('../../services/analyticsService');
 import { lyricsDetail } from '../../services/lyricsService';
+import { verifyToken } from '../../services/authService';
+
+const unauthorized = { error: 'Session administrateur expirée, reconnectez-vous', unauthorized: true };
 
 /**
  * Attache les événements de salle au socket
@@ -46,8 +49,11 @@ function attachEvents(socket, io) {
  * Crée une nouvelle salle
  * @param {object} options - Options de configuration de la salle
  */
-function handleCreateRoom(socket, options, callback) {
+function handleCreateRoom(socket, { token, ...options }, callback) {
   try {
+    const role = verifyToken(token);
+    if (!role) return callback(unauthorized);
+
     logger.info('ROOM', 'Tentative de création de salle', { socketId: socket.id, options });
 
     // Validation simple des options (peut être étendue)
@@ -57,7 +63,8 @@ function handleCreateRoom(socket, options, callback) {
       pointsWrong: typeof options?.pointsWrong === 'number' && options.pointsWrong >= 0 ? options.pointsWrong : defaultRoomOptions.pointsWrong,
       penaltyDelay: typeof options?.penaltyDelay === 'number' && options.penaltyDelay >= 0 ? options.penaltyDelay : defaultRoomOptions.penaltyDelay,
       correctAnswerDelay: typeof options?.correctAnswerDelay === 'number' && options.correctAnswerDelay >= 0 ? options.correctAnswerDelay : defaultRoomOptions.correctAnswerDelay,
-      saveRoom: typeof options?.saveRoom === 'boolean' ? options.saveRoom : defaultRoomOptions.saveRoom,
+      // Un opérateur ne peut pas alimenter le classement
+      saveRoom: role === 'admin_operator' ? false : typeof options?.saveRoom === 'boolean' ? options.saveRoom : defaultRoomOptions.saveRoom,
       spotifyEnabled: typeof options?.spotifyEnabled === 'boolean' ? options.spotifyEnabled : defaultRoomOptions.spotifyEnabled,
     };
       
@@ -96,7 +103,7 @@ function handleCreateRoom(socket, options, callback) {
  * Gère la connexion d'un joueur à une salle
  */
 function handleJoinRoom(socket, io, data, callback) {
-  const { roomCode, pseudo, isAdmin, forceOwnership } = data; // Assurez-vous que ces variables sont bien extraites
+  const { roomCode, pseudo, isAdmin, forceOwnership, token } = data; // Assurez-vous que ces variables sont bien extraites
 
   try {
     // Vérification du pseudo
@@ -112,6 +119,8 @@ function handleJoinRoom(socket, io, data, callback) {
     }
 
     if (isAdmin) {
+      if (!verifyToken(token)) return callback(unauthorized);
+
       // CAS 1: L'admin qui rejoint EST l'admin actuel (reconnexion ou juste après création)
       if (room.adminId === socket.id) {
         logger.info('ROOM', `Admin ${pseudo} (${socket.id}) se reconnecte ou rejoint après création pour ${roomCode}`);
@@ -191,6 +200,8 @@ function handleJoinRoom(socket, io, data, callback) {
 
       if (existingPlayer) {
         const [existingPlayerId, playerData] = existingPlayer;
+        // Le pseudo ne prouve rien : reprendre l'entrée de l'admin donnerait son statut
+        if (playerData.isAdmin) return callback({ error: 'Ce pseudo est déjà pris' });
         // Supprimer l'ancienne entrée socket
         Room.removePlayer(roomCode, existingPlayerId);
         // Ajouter la nouvelle entrée socket avec les données existantes
@@ -222,13 +233,11 @@ function handleJoinRoom(socket, io, data, callback) {
     // --- RÉCONCILIATION AVEC JOUEURS PERSISTÉS (REDIS) ---
     // Si la room a été restaurée depuis Redis, vérifier si ce pseudo correspond à un joueur persisté
     let initialScore = 0;
-    let wasAdmin = false;
     if (room._persistedPlayers && Array.isArray(room._persistedPlayers)) {
-      const persistedIndex = room._persistedPlayers.findIndex(p => p.pseudo === pseudo);
+      const persistedIndex = room._persistedPlayers.findIndex(p => p.pseudo === pseudo && !p.isAdmin);
       if (persistedIndex !== -1) {
         const persistedPlayer = room._persistedPlayers[persistedIndex];
         initialScore = persistedPlayer.score || 0;
-        wasAdmin = persistedPlayer.isAdmin || false;
         // Retirer ce joueur de la liste des joueurs persistés
         room._persistedPlayers.splice(persistedIndex, 1);
         logger.info('ROOM', `Joueur ${pseudo} réconcilié depuis Redis avec score ${initialScore}`, { roomCode });
@@ -241,7 +250,7 @@ function handleJoinRoom(socket, io, data, callback) {
       pseudo,
       score: initialScore, // Utiliser le score persisté ou 0
       buzzed: false,
-      isAdmin: !!isAdmin || wasAdmin, // Prendre en compte si le joueur était admin
+      isAdmin: false, // Un admin est déjà traité plus haut
       disconnected: false
     });
 

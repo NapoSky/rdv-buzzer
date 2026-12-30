@@ -2,6 +2,7 @@ import type { BuzzResponse, CreateRoomResponse, JoinRoomResponse, RoomAcknowledg
 // src/services/socket/socketService.js
 import { io, type Socket } from 'socket.io-client';
 import { getServerTime } from './serverTimeManager';
+import { adminToken, clearAdminToken } from '../adminSession';
 
 const SOCKET_SERVER_URL = import.meta.env.VITE_BACKEND_URL;
 let socket: Socket | null = null;
@@ -67,8 +68,9 @@ export const createRoom = async (options: Partial<RoomOptions>) => { // Accepter
       }, 5000);
 
       // Envoyer les options au backend
-      socket.emit('create_room', options, (response) => {
+      socket.emit('create_room', { ...options, token: adminToken() }, (response) => {
         clearTimeout(timeout);
+        if (response?.unauthorized) clearAdminToken();
 
         if (response && response.error) {
           console.error('Erreur serveur lors de la création de salle:', response.error);
@@ -107,8 +109,9 @@ export const joinRoom = async (roomCode, pseudo, isAdmin = false, forceOwnership
         reject(new Error('Délai de jointure de salle dépassé'));
       }, 10000);
       
-      socket.emit('join_room', { roomCode, pseudo, isAdmin, forceOwnership }, (response) => {
+      socket.emit('join_room', { roomCode, pseudo, isAdmin, forceOwnership, token: isAdmin ? adminToken() : undefined }, (response) => {
         clearTimeout(timeout);
+        if (response?.unauthorized) clearAdminToken();
         
         if (response && response.error) {
           console.error('Erreur serveur lors de la jointure:', response.error);

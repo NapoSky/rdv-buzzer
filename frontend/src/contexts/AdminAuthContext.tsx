@@ -1,50 +1,41 @@
 import React, { createContext, useState, useEffect } from 'react';
+import { adminRole, clearAdminToken, requestAdminToken } from '../services/adminSession';
 
 export const AdminAuthContext = createContext<{
   isAdminAuthenticated: boolean;
-  setIsAdminAuthenticated: React.Dispatch<React.SetStateAction<boolean>>;
-  adminRole: string | null;
-  setAdminRole: React.Dispatch<React.SetStateAction<string | null>>;
+  login: (password: string) => Promise<void>;
+  logout: () => void;
   isFullAdmin: () => boolean;
   isOperator: () => boolean;
 } | undefined>(undefined);
 
 export const AdminAuthProvider = ({ children }: React.PropsWithChildren) => {
-  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(
-    localStorage.getItem('localAdminAuthenticated') === 'true'
-  );
-  
-  const [adminRole, setAdminRole] = useState(
-    localStorage.getItem('adminRole') || null
-  );
+  const [role, setRole] = useState(adminRole);
 
   useEffect(() => {
-    const updateAdminAuth = () => {
-      const authStatus = localStorage.getItem('localAdminAuthenticated') === 'true';
-      const role = localStorage.getItem('adminRole');
-      setIsAdminAuthenticated(authStatus);
-      setAdminRole(role);
-    };
-
-    window.addEventListener('storage', updateAdminAuth);
-
-    return () => {
-      window.removeEventListener('storage', updateAdminAuth);
-    };
+    // Connexion ou déconnexion dans un autre onglet
+    const updateRole = () => setRole(adminRole());
+    window.addEventListener('storage', updateRole);
+    return () => window.removeEventListener('storage', updateRole);
   }, []);
-  
-  // Fonction helper pour vérifier les permissions
-  const isFullAdmin = () => adminRole === 'admin_full';
-  const isOperator = () => adminRole === 'admin_operator';
+
+  const login = async (password: string) => {
+    await requestAdminToken(password);
+    setRole(adminRole());
+  };
+
+  const logout = () => {
+    clearAdminToken();
+    setRole(null);
+  };
 
   return (
-    <AdminAuthContext.Provider value={{ 
-      isAdminAuthenticated, 
-      setIsAdminAuthenticated,
-      adminRole,
-      setAdminRole,
-      isFullAdmin,
-      isOperator
+    <AdminAuthContext.Provider value={{
+      isAdminAuthenticated: role !== null,
+      login,
+      logout,
+      isFullAdmin: () => role === 'admin_full',
+      isOperator: () => role === 'admin_operator',
     }}>
       {children}
     </AdminAuthContext.Provider>

@@ -1,9 +1,8 @@
 // frontend/src/components/SpotifyCallback.js
 import React, { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { authHeaders } from '../../services/adminSession';
 
-// Importation de la constante APP_SECRET pour les appels API sécurisés
-const APP_SECRET = import.meta.env.VITE_APP_SECRET;
 const BASE_URL = import.meta.env.VITE_BACKEND_URL;
 
 function SpotifyCallback() {
@@ -69,7 +68,7 @@ function SpotifyCallback() {
       
       // Vérification avec le backend
       fetch(`${BASE_URL}/api/spotify/status/${state}`, {
-        headers: { 'Authorization': `Bearer ${APP_SECRET}` }
+        headers: authHeaders()
       })
         .then(response => response.json())
         .then(data => {

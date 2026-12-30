@@ -9,7 +9,10 @@ services:
     depends_on:
       - redis
     environment:
+      # À changer avant toute mise en ligne, comme les mots de passe : openssl rand -hex 32
       - APP_SECRET=a1b2c3d4e5f67890123456789abcdef0123456789abcdef0123456789abcdef
+      - ADMIN_PASSWORD=secret
+      - OPERATOR_PASSWORD=operator
       - FRONTEND_URL=http://localhost
       # Optionnel
       #- SPOTIFY_CLIENT_ID=
@@ -23,9 +26,6 @@ services:
       dockerfile: frontend/Dockerfile
       args:
         - VITE_BACKEND_URL=http://localhost:3001
-        - VITE_ADMIN_PASSWORD=secret
-        - VITE_OPERATOR_PASSWORD=operator
-        - VITE_APP_SECRET=a1b2c3d4e5f67890123456789abcdef0123456789abcdef0123456789abcdef
         - VITE_BRAND=default
         # Optionnel
         # - VITE_SPOTIFY_CLIENT_ID=2157f438f5034a325481be9b9f3f215a

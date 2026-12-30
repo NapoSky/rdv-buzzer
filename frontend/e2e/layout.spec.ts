@@ -3,8 +3,15 @@ import { io, type Socket } from 'socket.io-client';
 
 // Chaque écran doit tenir dans la fenêtre : ces cas sont ceux qui ont déjà été coupés.
 const BACKEND = 'http://localhost:3199';
-const ADMIN = { localAdminAuthenticated: 'true', adminAuthenticated: 'true', adminRole: 'admin' };
 const sockets: Socket[] = [];
+let token: string;
+
+test.beforeAll(async () => {
+  const response = await fetch(`${BACKEND}/api/auth/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'layout-tests' }),
+  });
+  ({ token } = await response.json());
+});
 
 const connect = () => new Promise<Socket>((resolve) => {
   const socket = io(BACKEND, { transports: ['websocket'] });
@@ -23,8 +30,8 @@ async function addPlayers(roomCode: string, count: number) {
 
 async function createRoom(players = 14) {
   const owner = await connect();
-  const { roomCode } = await emit(owner, 'create_room', { musicProvider: 'youtube' });
-  await emit(owner, 'join_room', { roomCode, pseudo: 'Admin', isAdmin: true, forceOwnership: true });
+  const { roomCode } = await emit(owner, 'create_room', { musicProvider: 'youtube', token });
+  await emit(owner, 'join_room', { roomCode, pseudo: 'Admin', isAdmin: true, forceOwnership: true, token });
   await addPlayers(roomCode, players);
   return roomCode as string;
 }
@@ -42,7 +49,7 @@ const overflow = (page: Page) => page.evaluate(() => ({
 const expectNoPageScroll = (page: Page) => expect.poll(() => overflow(page)).toEqual({ x: 0, y: 0 });
 
 async function openAdmin(page: Page, players: number) {
-  await remember(page, ADMIN);
+  await remember(page, { adminToken: token });
   await page.goto('/admin-room');
   await expect(page).toHaveURL(/roomCode=/);
   await addPlayers(new URL(page.url()).searchParams.get('roomCode')!, players);
@@ -178,7 +185,7 @@ test('accueil : un QR code périmé rend le champ du code', async ({ page }) => 
 });
 
 test('accueil : serveur muet, le champ ne prétend pas que la salle n’existe pas', async ({ page }) => {
-  await page.route('**/api/rooms/list', (route) => route.abort());
+  await page.route('**/api/rooms/*/exists', (route) => route.abort());
   await page.goto('/?room=ABC12');
   await expect(page.getByText('Serveur injoignable')).toBeVisible();
   await expect(page.getByText('Cette salle n\'existe pas')).toBeHidden();
@@ -186,7 +193,7 @@ test('accueil : serveur muet, le champ ne prétend pas que la salle n’existe p
 
 test('accueil, portable : admin connecté, « Créer une salle » visible sans défiler', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 657 });
-  await remember(page, ADMIN);
+  await remember(page, { adminToken: token });
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Créer une salle' })).toBeInViewport({ ratio: 1 });
 
@@ -255,7 +262,7 @@ test.describe('menu ☰', () => {
 });
 
 test('en-tête : aucun débordement, admin connecté avec « Ma salle »', async ({ page }) => {
-  await remember(page, { ...ADMIN, roomCode: 'ABCDE', pseudo: 'Testeur' });
+  await remember(page, { adminToken: token, roomCode: 'ABCDE', pseudo: 'Testeur' });
   await page.goto('/classement');
   for (const width of [360, 768, 1023, 1180, 1199, 1200, 1280]) {
     await page.setViewportSize({ width, height: 700 });
@@ -294,4 +301,47 @@ test('spectateur sur projecteur : « ARTISTE » tient sur une ligne', async ({ p
   await expect(label).toBeVisible();
   const lines = await label.evaluate((span) => span.getBoundingClientRect().height / parseFloat(getComputedStyle(span).lineHeight));
   expect(lines).toBeLessThan(1.5);
+});
+
+test('accueil : le mot de passe est vérifié par le serveur', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /admin|patron|animateur/i }).first().click();
+  const password = page.locator('input[type="password"]');
+  await password.fill('faux');
+  await password.press('Enter');
+  await expect(page.getByText('Mot de passe incorrect')).toBeVisible();
+  await password.fill('layout-tests');
+  await password.press('Enter');
+  await expect(page.getByRole('button', { name: 'Créer une salle' })).toBeVisible();
+});
+
+test('admin : un onglet joueur dans le même navigateur ne ferme pas sa session', async ({ page, context }) => {
+  const connections: WebSocketRoute[] = [];
+  await page.routeWebSocket(/socket\.io/, (ws) => {
+    connections.push(ws);
+    ws.connectToServer();
+  });
+  await openAdmin(page, 1);
+  const roomCode = new URL(page.url()).searchParams.get('roomCode')!;
+  const rows = page.locator('.admin-container tbody tr');
+
+  const player = await context.newPage();
+  await player.goto(`/?room=${roomCode}`);
+  await player.getByPlaceholder('30 caractères max').fill('Testeur');
+  await player.keyboard.press('Enter');
+  await expect(rows).toHaveCount(2);
+
+  // Après une coupure réseau, l'admin doit reprendre sa salle
+  await connections[0].close();
+  await expect.poll(() => connections.length).toBe(2);
+  await emit(await connect(), 'join_room', { roomCode, pseudo: 'Retardataire' });
+  await expect(rows).toHaveCount(3);
+  await expect(page).toHaveURL(/\/admin-room/);
+});
+
+test('admin : un jeton refusé par le serveur ramène à l’accueil', async ({ page }) => {
+  page.on('dialog', (dialog) => dialog.accept());
+  await remember(page, { adminToken: 'admin_full.9999999999999.faux' });
+  await page.goto('/admin-room');
+  await expect(page).toHaveURL(/5199\/$/);
 });

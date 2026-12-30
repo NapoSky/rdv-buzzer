@@ -74,7 +74,9 @@ Avant de lancer l’application, configurez vos variables d’environnement. Vou
 
 | Variable               | Description                                | Valeur par défaut       | Obligatoire  |
 |------------------------|--------------------------------------------|-------------------------|---------------|
-| `APP_SECRET`           | Clé secrète JWT                            | —                       | ✅ Oui       |
+| `APP_SECRET`           | Clé qui signe les sessions admin           | —                       | ✅ Oui       |
+| `ADMIN_PASSWORD`       | Mot de passe administrateur complet        | —                       | ✅ Oui       |
+| `OPERATOR_PASSWORD`    | Mot de passe opérateur (droits limités)    | —                       | ❌ Optionnel |
 | `PORT`                 | Port du serveur                            | `3001`                  | ❌ Optionnel |
 | `NODE_ENV`             | Mode (`development` / `production`)        | `development`           | ❌ Optionnel |
 | `CORS_ORIGIN`          | Origine des requêtes CORS                  | `*`                     | ❌ Optionnel |
@@ -84,6 +86,10 @@ Avant de lancer l’application, configurez vos variables d’environnement. Vou
 | `SPOTIFY_CLIENT_SECRET`| Clé secrète API Spotify                    | —                       | ➖ Si activé |
 | `SPOTIFY_REDIRECT_URI` | URL de redirection OAuth côté Backend      | —                       | ➖ Si activé |
 | `FRONTEND_URL`         | URL de callback frontend pour Spotify      | `http://localhost`      | ➖ Si activé |
+
+Une session admin dure 7 jours. Changer un mot de passe déconnecte les sessions de ce rôle ; changer `APP_SECRET` les déconnecte toutes.
+
+La connexion ne limite pas le nombre d’essais : sur un même Wi-Fi, un joueur pourrait sinon bloquer l’admin. Choisissez des mots de passe longs, par exemple une phrase de plusieurs mots.
 
 ---
 
