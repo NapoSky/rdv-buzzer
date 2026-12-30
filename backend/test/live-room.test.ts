@@ -38,7 +38,7 @@ beforeAll(async () => {
   jest.spyOn(logger, 'info').mockImplementation(() => {});
   jest.spyOn(logger, 'warn').mockImplementation(() => {});
   Object.assign(process.env, testEnv);
-  token = login(testEnv.ADMIN_PASSWORD);
+  token = await login(testEnv.ADMIN_PASSWORD);
   const app = jest.requireActual<typeof import('../src/app')>('../src/app');
   const http = createServer(app);
   server = initializeSockets(http);
@@ -563,22 +563,9 @@ test('gives a role for the right password only', async () => {
   for (const body of [{ password: 'nope' }, { password: ['boss'] }, {}]) expect((await post(body)).status).toBe(401);
 });
 
-// Sur un même Wi-Fi, les joueurs ont la même adresse que l'admin
-test('never locks the admin out because of anonymous calls', async () => {
-  const request = (path: string, init?: RequestInit) => fetch(`${url}/api${path}`, init).then(response => response.status);
-  const logIn = (password: string) => request('/auth/login', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }),
-  });
-  await Promise.all(Array.from({ length: 30 }, () => logIn('nope')));
-  expect(await logIn(testEnv.ADMIN_PASSWORD)).toBe(200);
-
-  await Promise.all(Array.from({ length: 301 }, () => request('/spotify/status/NOPE')));
-  expect(await request('/spotify/status/NOPE', { headers: { Authorization: `Bearer ${token}` } })).not.toBe(429);
-});
-
-test('refuses forged, expired and outdated tokens', () => {
+test('refuses forged, expired and outdated tokens', async () => {
   expect(verifyToken(token)).toBe('admin_full');
-  const operator = login(testEnv.OPERATOR_PASSWORD);
+  const operator = await login(testEnv.OPERATOR_PASSWORD);
   const [, expires, signature] = operator.split('.');
   expect(verifyToken(`admin_full.${expires}.${signature}`)).toBeNull();
   expect(verifyToken(`admin_operator.${Number(expires) + 1}.${signature}`)).toBeNull();
@@ -591,7 +578,7 @@ test('refuses forged, expired and outdated tokens', () => {
   process.env.OPERATOR_PASSWORD = 'changed';
   expect(verifyToken(operator)).toBeNull();
   delete process.env.OPERATOR_PASSWORD;
-  expect(login('')).toBeNull();
+  expect(await login('')).toBeNull();
   expect(verifyToken(operator)).toBeNull();
   process.env.OPERATOR_PASSWORD = testEnv.OPERATOR_PASSWORD;
 });
@@ -608,7 +595,7 @@ test('keeps rooms and the ranking away from players and operators', async () => 
   // Le pseudo de l'admin ne donne pas son entrée
   expect(await send('join_room', { roomCode, pseudo: 'Admin' })).toEqual({ error: 'Ce pseudo est déjà pris' });
 
-  const operator = login(testEnv.OPERATOR_PASSWORD);
+  const operator = await login(testEnv.OPERATOR_PASSWORD);
   const created = await send('create_room', { saveRoom: true, token: operator });
   expect(created.roomOptions.saveRoom).toBe(false);
 
@@ -627,4 +614,21 @@ test('keeps rooms and the ranking away from players and operators', async () => 
   expect(await exists(roomCode)).toEqual({ exists: true });
   expect(await exists('__proto__')).toEqual({ exists: false });
   for (const code of [roomCode, created.roomCode]) roomModule.Room.delete(code);
+});
+
+// Sur un même Wi-Fi, les joueurs ont la même adresse que l'admin.
+// En dernier : ce test épuise le quota des appels anonymes.
+test('never locks the admin out because of anonymous calls', async () => {
+  const request = (path: string, init?: RequestInit) => fetch(`${url}/api${path}`, init).then(response => response.status);
+  const logIn = (password: string) => request('/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }),
+  });
+  await Promise.all(Array.from({ length: 30 }, () => logIn('nope')));
+  expect(await logIn(testEnv.ADMIN_PASSWORD)).toBe(200);
+
+  await Promise.all(Array.from({ length: 301 }, () => request('/spotify/status/NOPE')));
+  expect(await request('/spotify/status/NOPE')).toBe(429);
+  for (const path of ['/spotify/status/NOPE', '/rooms/list']) {
+    expect(await request(path, { headers: { Authorization: `Bearer ${token}` } })).not.toBe(429);
+  }
 });

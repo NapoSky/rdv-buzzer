@@ -10,7 +10,7 @@ const router = express.Router();
 // Large pour une partie en cours (quelques appels par buzz), assez bas pour protéger le quota Spotify d'un martèlement
 const limiter = () => rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: 'draft-8', legacyHeaders: false });
 // Compté après l'authentification : un joueur sur le même Wi-Fi ne peut pas épuiser le quota de l'admin
-const admin = [verifyAdminAuth, limiter()];
+const admin = [...verifyAdminAuth, limiter()];
 
 // Routes d'authentification et de callback
 router.get('/auth-url/:roomCode', admin, spotifyController.getAuthUrl);
