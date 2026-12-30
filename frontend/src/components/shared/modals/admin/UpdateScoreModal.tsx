@@ -11,7 +11,6 @@ const UpdateScoreModal = ({ show, players, scoreUpdates, onScoreChange, onUpdate
       open={show}
       title="Modifier un score"
       dismissible={false}
-      className="tw:z-[1100]!"
       footer={<Button variant="secondary" onClick={onClose}>Fermer</Button>}
     >
       <FilteredPlayerList

@@ -9,7 +9,7 @@
 /* Écrans 768p : les 11 lignes et « N autres joueurs » doivent rester visibles */
 @custom-variant spec-tvshort (@media (min-width: 769px) and (max-height: 850px));
 
-@theme {
+@theme inline {
   /* Thème sombre du grand écran : des gris neutres */
   --color-stage: #0e0e11;
   --color-stage-surface: #19191d;

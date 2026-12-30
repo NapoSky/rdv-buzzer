@@ -8,8 +8,6 @@ const CloseRoomModal = ({ show, onConfirm, onCancel }) => {
       open={show}
       title="Confirmer la fermeture"
       dismissible={false}
-      // Même z-index que le voile : la modale « Buzz reçu », ouverte ensuite, la recouvre entièrement
-      className="tw:z-[1100]!"
       footer={(
         <>
           <Button variant="secondary" onClick={onCancel}>

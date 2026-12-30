@@ -1,8 +1,10 @@
 /* Point d'entrée Tailwind.
    Tant que Bootstrap est chargé : classes préfixées `tw:`, pas de preflight, et utilitaires hors
    layer pour qu'ils passent devant le CSS de Bootstrap. */
+/* `inline` : les valeurs sont connues au build, qui peut calculer les transparences pour les
+   navigateurs sans color-mix() (Safari < 16.2), sinon rendues en aplat opaque. */
 @layer theme, components, utilities;
-@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/theme.css" layer(theme) prefix(tw) theme(inline);
 @import "tailwindcss/utilities.css" prefix(tw);
 
 /* Styles propres à une zone : uniquement ce que les utilitaires ne savent pas exprimer */
@@ -19,7 +21,12 @@
 /* Très bas : petits téléphones */
 @custom-variant compact (@media (max-height: 660px));
 
-@theme {
+@theme inline {
+  /* Un noir et des gris « purs » seraient émis avec un canal `none`, mal pris en charge avant Safari 16.2 */
+  --color-black: #000001;
+  --color-neutral-300: #d4d4d5;
+  --color-neutral-900: #171718;
+
   --color-brand: #007bff;
   --color-brand-strong: #0062cc;
   --color-success: #28a745;

@@ -30,7 +30,7 @@ export default function Modal({ open, title, description, footer, size = 'md', o
           onEscapeKeyDown={keepOpen}
           onInteractOutside={keepOpen}
           {...(!description && { 'aria-describedby': undefined })}
-          className={cn('tw:fixed tw:top-1/2 tw:left-1/2 tw:z-[1101] tw:flex tw:max-h-[90dvh] tw:w-[calc(100%-2rem)] tw:-translate-x-1/2 tw:-translate-y-1/2 tw:flex-col tw:overflow-hidden tw:rounded-card tw:bg-white tw:text-ink tw:shadow-2xl tw:outline-none tw:animate-fade-in tw:dark:bg-surface-dark tw:dark:text-ink-dark', widths[size], className)}
+          className={cn('tw:fixed tw:top-1/2 tw:left-1/2 tw:z-[1100] tw:flex tw:max-h-[90dvh] tw:w-[calc(100%-2rem)] tw:-translate-x-1/2 tw:-translate-y-1/2 tw:flex-col tw:overflow-hidden tw:rounded-card tw:bg-white tw:text-ink tw:shadow-2xl tw:outline-none tw:animate-fade-in tw:dark:bg-surface-dark tw:dark:text-ink-dark', widths[size], className)}
         >
           <div className="tw:flex tw:items-center tw:justify-between tw:gap-3 tw:border-0 tw:border-b tw:border-solid tw:border-line tw:px-5 tw:py-3 tw:dark:border-line-dark">
             <Dialog.Title className="tw:m-0 tw:text-lg tw:font-semibold">{title}</Dialog.Title>

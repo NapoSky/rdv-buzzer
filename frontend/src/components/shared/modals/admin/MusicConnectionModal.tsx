@@ -58,7 +58,6 @@ const MusicConnectionModal = ({
       title={<>{icon}{provider.name} {connected ? 'connecté' : 'non connecté'}</>}
       onClose={onClose}
       dismissible={false}
-      className="tw:z-[1100]!"
       footer={(
         <div className="tw:flex tw:w-full tw:flex-wrap tw:justify-between tw:gap-2">
           {!connected ? (

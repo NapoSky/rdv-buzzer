@@ -12,7 +12,6 @@ const KickPlayerModal = ({ show, players, onKick, onClose }) => {
       open={show}
       title="Kicker un joueur"
       dismissible={false}
-      className="tw:z-[1100]!"
       footer={<Button variant="secondary" onClick={onClose}>Fermer</Button>}
     >
       <FilteredPlayerList

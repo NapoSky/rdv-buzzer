@@ -1,6 +1,6 @@
 /* Classement, panel admin, analytics : ce que les utilitaires ne savent pas exprimer. */
 
-@theme {
+@theme inline {
   --color-ranking-neon: #40c9ff;
   --animate-slide-down: slide-down 0.3s ease-out;
   --animate-shine: shine 3s infinite;
