@@ -18,7 +18,8 @@
     color: #333333;
     /* La couleur unie sert à Safari (iOS 26+) pour teinter ses barres : sans elle, elles sont blanches */
     background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%) fixed #f5f7fa;
-    transition: all 0.3s ease;
+    /* Pas de transition sur le fond : Safari garderait la teinte de l'ancien thème dans ses barres */
+    transition: color 0.3s ease;
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
   }
