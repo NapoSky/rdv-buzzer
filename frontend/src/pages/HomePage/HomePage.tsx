@@ -1,13 +1,19 @@
 // src/components/HomePage.js
 import React, { useState, useContext, useEffect, useEffectEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import * as Dialog from '@radix-ui/react-dialog'
 import { AdminAuthContext } from '../../contexts/AdminAuthContext';
-import { ThemeContext } from '../../contexts/ThemeContext';
-import './HomePage.css';  // Import du CSS local
 import { useNotification } from '../../contexts/NotificationContext';
+import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
+import { Field, Input, inputClass } from '../../components/ui/Field';
+import Modal from '../../components/ui/Modal';
 import { storage } from '../../utils/storage';
 import { brand, brandAssets } from '../../config/brand';
+import { enterFullscreen } from '../../utils/fullscreen';
+
+const cardPadding = 'tw:p-6 tw:md:p-10';
+const titleClass = 'tw:mt-0 tw:mb-3 tw:text-2xl tw:font-medium tw:leading-tight tw:md:text-3xl';
+const linkClass = 'tw:text-black/80 tw:no-underline tw:hover:text-black tw:hover:underline tw:dark:text-white/80 tw:dark:hover:text-white';
 
 const ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD;
 const OPERATOR_PASSWORD = import.meta.env.VITE_OPERATOR_PASSWORD;
@@ -59,11 +65,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
   const [checkingRoom, setCheckingRoom] = useState(false);
   const { isAdminAuthenticated, setIsAdminAuthenticated, setAdminRole, isOperator } = useContext(AdminAuthContext);
   const operator = isOperator();
-  const { isDarkMode } = useContext(ThemeContext);
-  // L'ancien parcours appelle encore l'alias warn. Son comportement reste identique.
-  const { info, warn, error, success } = useNotification() as ReturnType<typeof useNotification> & {
-    warn?: (message: string) => void;
-  };
+  const { info, warning, error, success } = useNotification();
   const [showCreateRoomDialog, setShowCreateRoomDialog] = useState(false);
   const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [roomOptions, setRoomOptions] = useState({
@@ -176,7 +178,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     const wasKicked = storage.getItem('kicked_from_' + roomCode) === 'true';
     
     if (wasKicked) {
-      warn('Vous avez été expulsé de cette salle par l\'admin et ne pouvez pas la rejoindre à nouveau.');
+      warning('Vous avez été expulsé de cette salle par l\'admin et ne pouvez pas la rejoindre à nouveau.');
       return;
     }
 
@@ -188,6 +190,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     }
     
     // La salle existe, on peut continuer
+    enterFullscreen();
     storage.setItem('roomCode', roomCode);
     storage.setItem('pseudo', pseudo);
     
@@ -230,6 +233,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     }
     
     // La salle existe, on peut continuer
+    enterFullscreen();
     setActiveRoomCode(savedRoomCode);
     navigate(`/client?roomCode=${encodeURIComponent(savedRoomCode)}&pseudo=${encodeURIComponent(savedPseudo)}`);
   };
@@ -306,93 +310,87 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
   };
 
   return (
-    <div className={`home-container ${isDarkMode ? 'dark-mode' : ''}`}>
-      <img className="home-logo" src={brandAssets.logo} alt={`Logo ${brand.name}`} />
-      <h1 className="home-title">Prêt(e) pour un blindtest ? 😏</h1>
+    <div className="tw:mx-auto tw:flex tw:max-w-[1200px] tw:flex-col tw:gap-[clamp(1.5rem,3vw,2.5rem)] tw:p-[clamp(1.5rem,5vw,3rem)]">
+      {/* Sur téléphone, « Rejoindre » doit rester visible sans défiler malgré le logo */}
+      <img className="tw:-mb-[clamp(0.75rem,2vw,1.5rem)] tw:h-21 tw:self-center tw:object-contain tw:animate-slide-up tw:[animation-delay:0.1s] tw:min-[601px]:h-[clamp(96px,16vh,180px)]" src={brandAssets.logo} alt={`Logo ${brand.name}`} />
+      <h1 className="tw:mt-0 tw:mb-4 tw:text-center tw:text-[1.3rem] tw:font-bold tw:leading-tight tw:tracking-tight tw:animate-slide-up tw:[animation-delay:0.2s] tw:min-[601px]:mb-10 tw:min-[601px]:text-[clamp(2rem,5vw,3.2rem)]">Prêt(e) pour un blindtest ? 😏</h1>
       
-      <div className="card">
-        <h2>Rejoindre une salle</h2>
-        <div className="form-group">
-          <label className="form-label">Code de la salle :</label>
-          <div className="input-group">
-            <input
+      <Card className={`${cardPadding} tw:animate-slide-up tw:[animation-delay:0.3s]`}>
+        <h2 className={titleClass}>Rejoindre une salle</h2>
+        <div className="tw:flex tw:flex-col tw:gap-2">
+          <Field label="Code de la salle :">
+            <div className="tw:relative tw:flex tw:items-center">
+              <input
+                type="text"
+                className={`${inputClass} tw:py-3 ${
+                  roomCode.length === 5 ? (
+                    checkingRoom ? 'tw:border-warning!' : (
+                      roomExists ? 'tw:border-success!' : 'tw:border-danger!'
+                    )
+                  ) : ''
+                }`}
+                maxLength={5}  
+                value={roomCode}
+                onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
+              />
+              {checkingRoom && (
+                <span className="tw:pointer-events-none tw:absolute tw:right-3 tw:text-sm tw:animate-pulse">⏳</span>
+              )}
+              {roomCode.length === 5 && !checkingRoom && (
+                <span className="tw:pointer-events-none tw:absolute tw:right-3 tw:text-sm">
+                  {roomExists ? '✅' : '❌'}
+                </span>
+              )}
+            </div>
+            {roomExists === false && roomCode.length === 5 && (
+              <small className="tw:mt-1 tw:block tw:text-sm tw:text-danger">Cette salle n'existe pas</small>
+            )}
+          </Field>
+          
+          <Field label="Pseudo :">
+            <Input
               type="text"
-              className={`form-control ${
-                roomCode.length === 5 ? (
-                  checkingRoom ? 'checking' : (
-                    roomExists ? 'valid' : 'invalid'
-                  )
-                ) : ''
-              }`}
-              maxLength={5}  
-              value={roomCode}
-              onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
+              placeholder="30 caractères max"  
+              className="tw:py-3"
+              maxLength={30}  
+              value={pseudo}
+              onChange={(e) => setPseudo(e.target.value)}
             />
-            {checkingRoom && (
-              <span className="input-status checking">⏳</span>
-            )}
-            {roomCode.length === 5 && !checkingRoom && (
-              <span className={`input-status ${roomExists ? 'valid' : 'invalid'}`}>
-                {roomExists ? '✅' : '❌'}
-              </span>
-            )}
-          </div>
-          {roomExists === false && roomCode.length === 5 && (
-            <small className="text-danger">Cette salle n'existe pas</small>
-          )}
+          </Field>
         </div>
         
-        <div className="form-group">
-          <label className="form-label">Pseudo :</label>
-          <input
-            type="text"
-            placeholder="30 caractères max"  
-            className="form-control"
-            maxLength={30}  
-            value={pseudo}
-            onChange={(e) => setPseudo(e.target.value)}
-          />
-        </div>
-        
-        <div className="button-group">
-          <button 
-            className="btn btn-primary" 
-            onClick={handleJoinRoom}
-          >
+        <div className="tw:mt-3 tw:flex tw:flex-col tw:gap-3">
+          <Button size="lg" className="tw:px-2!" onClick={handleJoinRoom}>
             Rejoindre en tant que joueur
-          </button>
+          </Button>
           
           {/* Bouton spectateur conditionnel */}
           {roomExists && (
-            <button 
-              className="btn btn-outline-secondary spectator-btn" 
-              onClick={handleJoinAsSpectator}
-            >
+            <Button variant="outline" size="lg" className="tw:px-2!" onClick={handleJoinAsSpectator}>
               👁️ Regarder en spectateur
-            </button>
+            </Button>
+          )}
+        
+          {storage.getItem('roomCode') && storage.getItem('pseudo') && (
+            <Button variant="secondary" size="lg" onClick={handleRejoinRoom}>
+              Revenir dans la salle
+            </Button>
           )}
         </div>
-        
-        {storage.getItem('roomCode') && storage.getItem('pseudo') && (
-          <button 
-            className="btn btn-secondary rejoin-btn" 
-            onClick={handleRejoinRoom}
-          >
-            Revenir dans la salle
-          </button>
-        )}
-      </div>
+      </Card>
 
       {!isAdminAuthenticated && !showAdminLogin ? (
-        <button type="button" className="admin-toggle" onClick={() => setShowAdminLogin(true)}>
+        <button type="button" className="tw:cursor-pointer tw:self-center tw:border-0 tw:bg-transparent tw:px-4 tw:py-2 tw:text-sm tw:text-inherit tw:animate-slide-up tw:[animation-delay:0.4s] tw:hover:underline" onClick={() => setShowAdminLogin(true)}>
           🔑 La cave du patron
         </button>
       ) : (
-      <div className="card admin-card">
-        <h2>La cave du patron</h2>
+      <Card className={`${cardPadding} tw:relative tw:animate-slide-up tw:[animation-delay:0.4s]`}>
+        <span aria-hidden="true" className="tw:absolute tw:top-5 tw:right-5 tw:flex tw:size-10 tw:items-center tw:justify-center tw:rounded-full tw:border-2 tw:border-solid tw:border-black/10 tw:dark:border-white/70">👤</span>
+        <h2 className={`${titleClass} tw:pr-12`}>La cave du patron</h2>
         {!isAdminAuthenticated ? (
           <div>
             <form
+              className="tw:flex tw:flex-col tw:items-stretch tw:gap-3 tw:md:items-start"
               onSubmit={(e) => {
                 e.preventDefault();
                 handleAdminLogin();
@@ -402,162 +400,149 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
                 type="text"
                 name="username"
                 value="admin"
-                style={{ display: 'none' }}
+                className="tw:hidden"
                 readOnly
                 autoComplete="username"
               />
-              <input
+              <Input
                 type="password"
                 placeholder="Mot de passe admin"
                 value={adminPassword}
                 onChange={(e) => setAdminPassword(e.target.value)}
-                className="form-control my-2"
+                className="tw:py-3"
                 autoComplete="current-password"
                 autoFocus
               />
-              <button type="submit" className="btn btn-secondary">
+              <Button type="submit" variant="secondary" size="lg">
                 Se connecter en tant qu'admin
-              </button>
+              </Button>
             </form>
           </div>
         ) : (
-          <div>
-            <p>Vous êtes authentifié en tant qu'admin.</p>
-            <button className="btn btn-primary me-2" onClick={handleCreateRoom}>
+          <div className="tw:flex tw:flex-col tw:items-stretch tw:gap-3 tw:md:items-start">
+            <div>Vous êtes authentifié en tant qu'admin.</div>
+            <Button size="lg" onClick={handleCreateRoom}>
               Créer une salle
-            </button>
+            </Button>
           </div>
         )}
-      </div>
+      </Card>
       )}
 
-      <footer className="page-footer">
+      <footer className="tw:mt-12 tw:py-8 tw:text-center tw:italic tw:text-ink-soft tw:animate-slide-up tw:dark:text-white/60">
         {/* Lien Instagram ajouté */}
-        <p className={`mb-0 fst-italic ${isDarkMode ? 'text-light-muted' : 'text-muted'}`}>
+        <div>
           Suivez {brand.name} sur{' '}
           <a
             href={brand.instagram.url}
             target="_blank"
             rel="noopener noreferrer"
-            className={`${isDarkMode ? 'link-light' : 'link-dark'}`}
+            className={linkClass}
           >
             Instagram
             <img 
               src="https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/instagram.png" 
               alt="Instagram icon" 
-              style={{ height: '1em', marginLeft: '0.3em' }} 
+              className="tw:ml-[0.3em] tw:h-[1em]"
             />
           </a>
-        </p>
-        <p className={`mb-0 fst-italic ${isDarkMode ? 'text-light-muted' : 'text-muted'}`}>
+        </div>
+        <div>
           Made with 💖 (and 🍺) by <a 
             href="https://naposky.com" 
             target="_blank" 
             rel="noopener noreferrer"
-            className={`${isDarkMode ? 'link-light' : 'link-dark'}`}
+            className={linkClass}
           >NapoSky</a>
-        </p>
+        </div>
       </footer>
 
       {/* Dialogue de création de salle */}
-      <Dialog.Root open={showCreateRoomDialog} onOpenChange={setShowCreateRoomDialog}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="dialog-overlay" />
-          <Dialog.Content className={`dialog-content ${isDarkMode ? 'dark-mode' : ''}`}>
-            <Dialog.Title className="dialog-title">Options de la nouvelle salle</Dialog.Title>
-            <Dialog.Description className="dialog-description visually-hidden">
-              Configurez les options pour la nouvelle salle de blindtest.
-            </Dialog.Description>
-            
-            <div className="form-group mt-3">
-              <label className="form-label">Type de blindtest :</label>
-              <select 
-                name="roomType" 
-                className="form-control" 
-                value={roomOptions.roomType} 
-                onChange={handleOptionChange}
-              >
-                <option value="Standard">Standard</option>
-                <option value="Titre/Artiste">Titre/Artiste</option>
-              </select>
-            </div>
+      <Modal
+        open={showCreateRoomDialog}
+        title="Options de la nouvelle salle"
+        description={<span className="tw:sr-only">Configurez les options pour la nouvelle salle de blindtest.</span>}
+        onClose={() => setShowCreateRoomDialog(false)}
+        className="tw:[&_p]:m-0"
+        footer={(
+          <>
+            <Button variant="secondary" onClick={() => setShowCreateRoomDialog(false)}>Annuler</Button>
+            <Button onClick={handleFinalizeCreateRoom}>Créer la salle</Button>
+          </>
+        )}
+      >
+        <Field label="Type de blindtest :">
+          <select 
+            name="roomType" 
+            className={inputClass}
+            value={roomOptions.roomType} 
+            onChange={handleOptionChange}
+            autoFocus
+          >
+            <option value="Standard">Standard</option>
+            <option value="Titre/Artiste">Titre/Artiste</option>
+          </select>
+        </Field>
 
-            <div className="form-group mt-3">
-              <label className="form-label">Points par bonne réponse :</label>
-              <input 
-                type="number" 
-                name="pointsCorrect" 
-                className="form-control" 
-                value={roomOptions.pointsCorrect} 
-                onChange={handleOptionChange} 
-                min="1"
-              />
-            </div>
+        <Field label="Points par bonne réponse :">
+          <Input 
+            type="number" 
+            name="pointsCorrect" 
+            value={roomOptions.pointsCorrect} 
+            onChange={handleOptionChange} 
+            min="1"
+          />
+        </Field>
 
-            <div className="form-group mt-3">
-              <label className="form-label">Points retirés par mauvaise réponse :</label>
-              <input 
-                type="number" 
-                name="pointsWrong" 
-                className="form-control" 
-                value={roomOptions.pointsWrong} 
-                onChange={handleOptionChange} 
-                min="0"
-              />
-            </div>
+        <Field label="Points retirés par mauvaise réponse :">
+          <Input 
+            type="number" 
+            name="pointsWrong" 
+            value={roomOptions.pointsWrong} 
+            onChange={handleOptionChange} 
+            min="0"
+          />
+        </Field>
 
-            <div className="form-group mt-3">
-              <label className="form-label">Pénalité de buzzer (secondes) :</label>
-              <input 
-                type="number" 
-                name="penaltyDelay" 
-                className="form-control" 
-                value={roomOptions.penaltyDelay} 
-                onChange={handleOptionChange} 
-                min="0"
-              />
-            </div>
+        <Field label="Pénalité de buzzer (secondes) :">
+          <Input 
+            type="number" 
+            name="penaltyDelay" 
+            value={roomOptions.penaltyDelay} 
+            onChange={handleOptionChange} 
+            min="0"
+          />
+        </Field>
 
-            <div className="form-group mt-3">
-              <label className="form-label">Délai après bonne réponse (secondes) :</label>
-              <input 
-                type="number" 
-                name="correctAnswerDelay" 
-                className="form-control" 
-                value={roomOptions.correctAnswerDelay} 
-                onChange={handleOptionChange} 
-                min="0"
-                step="0.1"
-              />
-            </div>
+        <Field label="Délai après bonne réponse (secondes) :">
+          <Input 
+            type="number" 
+            name="correctAnswerDelay" 
+            value={roomOptions.correctAnswerDelay} 
+            onChange={handleOptionChange} 
+            min="0"
+            step="0.1"
+          />
+        </Field>
 
-            <div className="form-check mt-3">
-              <input 
-                type="checkbox" 
-                name="saveRoom" 
-                className="form-check-input" 
-                id="saveRoomCheck"
-                checked={!operator && roomOptions.saveRoom} 
-                onChange={handleOptionChange}
-                disabled={operator}
-              />
-              <label className="form-check-label" htmlFor="saveRoomCheck">
-                Sauvegarder la session après fermeture
-                {operator && (
-                  <span className="text-muted ms-2">(Non disponible pour les opérateurs)</span>
-                )}
-              </label>
-            </div>
-
-            <div className="dialog-footer mt-4">
-              <Dialog.Close asChild>
-                <button className="btn btn-secondary">Annuler</button>
-              </Dialog.Close>
-              <button className="btn btn-primary" onClick={handleFinalizeCreateRoom}>Créer la salle</button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+        <div className="tw:flex tw:items-start tw:gap-2">
+          <input 
+            type="checkbox" 
+            name="saveRoom" 
+            className="tw:peer tw:mt-1 tw:size-4 tw:shrink-0 tw:accent-brand" 
+            id="saveRoomCheck"
+            checked={!operator && roomOptions.saveRoom} 
+            onChange={handleOptionChange}
+            disabled={operator}
+          />
+          <label className="tw:m-0 tw:peer-disabled:opacity-60" htmlFor="saveRoomCheck">
+            Sauvegarder la session après fermeture
+            {operator && (
+              <span className="tw:ml-2 tw:text-ink-soft tw:dark:text-ink-soft-dark">(Non disponible pour les opérateurs)</span>
+            )}
+          </label>
+        </div>
+      </Modal>
 
     </div>
   );

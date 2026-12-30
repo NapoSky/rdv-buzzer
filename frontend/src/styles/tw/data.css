@@ -1,0 +1,23 @@
+/* Classement, panel admin, analytics : ce que les utilitaires ne savent pas exprimer. */
+
+@theme inline {
+  --color-ranking-neon: #40c9ff;
+  --animate-slide-down: slide-down 0.3s ease-out;
+  --animate-shine: shine 3s infinite;
+
+  @keyframes slide-down {
+    from { opacity: 0; transform: translateY(-20px); }
+  }
+
+  @keyframes shine {
+    from { transform: translateX(-100%) rotate(30deg); }
+    to { transform: translateX(100%) rotate(30deg); }
+  }
+}
+
+/* Le bouton de thème appartient au header : on ne l'imprime pas avec le classement */
+@media print {
+  .theme-toggle-wrapper {
+    display: none;
+  }
+}

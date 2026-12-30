@@ -11,11 +11,11 @@ const PlayerListItem = ({ playerId, player, children, additionalInfo = null }) =
   return (
     <li
       key={playerId}
-      className="list-group-item d-flex justify-content-between align-items-center"
+      className="tw:flex tw:min-w-0 tw:items-center tw:justify-between tw:gap-2 tw:rounded-lg tw:border tw:border-solid tw:border-line tw:py-1.5 tw:pr-1.5 tw:pl-3 tw:dark:border-line-dark"
     >
-      <span>
+      <span className="tw:min-w-0 tw:leading-tight tw:wrap-anywhere">
         {player.pseudo}
-        {additionalInfo && <> : {additionalInfo}</>}
+        {additionalInfo && <span className="tw:block tw:text-sm tw:text-ink-soft tw:dark:text-ink-soft-dark">{additionalInfo}</span>}
       </span>
       {children}
     </li>

@@ -1,5 +1,6 @@
 import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SocketContext } from '../../contexts/SocketContext';
+import { cn } from '../../components/ui/cn';
 
 const REFRESH_MS = 2000;
 // La ligne s'allume un peu avant d'être chantée, le temps de la lire
@@ -52,11 +53,22 @@ export function useRoomLyrics(roomCode: string, found: boolean) {
   return found && state?.lyrics?.lines.length ? state : null;
 }
 
-function WaitingNotes() {
-  return <>{['♪', '♫', '♪'].map((note, rank) => <span key={rank} className="note">{note}</span>)}</>;
+const lineClass = 'tw:m-0 tw:[transition:opacity_0.35s,transform_0.35s]';
+const NOTE_DELAYS = ['', 'tw:[animation-delay:-1.3s]!', 'tw:[animation-delay:-1s]!'];
+
+function WaitingNotes({ paused }: { paused: boolean }) {
+  return <>{['♪', '♫', '♪'].map((note, rank) => (
+    <span
+      key={rank}
+      className={cn('tw:mx-[0.3em] tw:inline-block tw:text-(--lyrics-sung) tw:animate-note-float', NOTE_DELAYS[rank], paused && 'tw:[animation-play-state:paused]!')}
+    >
+      {note}
+    </span>
+  ))}</>;
 }
 
-function SpectatorLyrics({ lyrics, playback, receivedAt }: LyricsState) {
+/** `complete` : la jaquette colore le fond, sombre dans les deux thèmes. */
+function SpectatorLyrics({ lyrics, playback, receivedAt, wordByWord, complete }: LyricsState & { wordByWord: boolean; complete: boolean }) {
   const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
@@ -98,24 +110,45 @@ function SpectatorLyrics({ lyrics, playback, receivedAt }: LyricsState) {
     }
   });
 
+  // Toutes les lignes se suivent : la liste glisse pour centrer celle en cours.
+  // La taille change par mise à l'échelle : le texte ne se recoupe jamais en cours de route.
   return (
-    <div className={`stage-lyrics ${synced ? 'synced' : ''} ${playback?.playing ? '' : 'paused'}`}>
-      <div className="lyrics-scroll" ref={scroll}>
-        {lines.map((line, index) => (
-          <p key={index} className={index === current ? 'current' : Math.abs(index - current) === 1 ? 'near' : ''}>
-            {line.words?.length && (index === current || index === current - 1)
-              ? line.words.map((word, rank) => (
-                <span
-                  key={rank}
-                  className="word"
-                  style={{ '--sung': `${sung(word, showAt[index + 1])}%` } as React.CSSProperties}
-                >
-                  {word.text}
-                </span>
-              ))
-              : line.text || (index === current ? <WaitingNotes /> : '\u00a0')}
-          </p>
-        ))}
+    <div
+      className={cn(
+        'tw:relative tw:h-[25vh] tw:w-full tw:shrink-0 tw:overflow-hidden tw:text-center tw:text-[min(5.2vh,calc(7*var(--u)))] tw:font-extrabold tw:leading-[1.2] tw:wrap-anywhere tw:[mask-image:linear-gradient(transparent,#000_10%,#000_90%,transparent)] tw:animate-lyrics-in',
+        complete ? 'tw:text-white tw:[--lyrics-sung:#fbbf24] tw:[text-shadow:0_3px_12px_rgba(0,0,0,0.6)]' : 'tw:[--lyrics-sung:#d97706]',
+      )}
+    >
+      <div className="tw:absolute tw:top-1/2 tw:right-0 tw:left-0 tw:[&.ready]:[transition:transform_0.35s_ease-in-out]" ref={scroll}>
+        {lines.map((line, index) => {
+          const isCurrent = index === current;
+          const near = Math.abs(index - current) === 1;
+          return (
+            <p
+              key={index}
+              className={cn(
+                lineClass,
+                synced && isCurrent ? 'tw:opacity-100 tw:[transform:none]' : 'tw:[transform:scale(0.7)]',
+                !(synced && isCurrent) && (isCurrent || near ? (synced ? 'tw:opacity-55' : 'tw:opacity-90') : 'tw:opacity-0'),
+                complete && isCurrent && 'tw:[filter:drop-shadow(0_3px_6px_rgba(0,0,0,0.6))]',
+              )}
+            >
+              {wordByWord && line.words?.length && (isCurrent || index === current - 1)
+                // Le mot se remplit au fil du chant ; l'ombre passe par un filtre car le texte est détouré
+                ? line.words.map((word, rank) => (
+                  <span
+                    key={rank}
+                    className="tw:bg-[linear-gradient(90deg,var(--lyrics-sung)_var(--sung),currentColor_var(--sung))] tw:bg-clip-text tw:[-webkit-text-fill-color:transparent] tw:[text-shadow:none]"
+                    style={{ '--sung': `${sung(word, showAt[index + 1])}%` } as React.CSSProperties}
+                  >
+                    {word.text}
+                  </span>
+                ))
+                // En attendant le chant, les notes dansent l'une après l'autre
+                : line.text || (isCurrent ? <WaitingNotes paused={!playback?.playing} /> : '\u00a0')}
+            </p>
+          );
+        })}
       </div>
     </div>
   );

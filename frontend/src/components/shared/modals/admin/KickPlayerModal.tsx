@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import BaseModal from '../BaseModal';
+import Button from '../../../ui/Button';
+import Modal from '../../../ui/Modal';
 import FilteredPlayerList from '../../FilteredPlayerList';
 import PlayerListItem from '../../PlayerListItem';
 
@@ -7,10 +8,15 @@ const KickPlayerModal = ({ show, players, onKick, onClose }) => {
   const [pendingId, setPendingId] = useState<string | null>(null);
 
   return (
-    <BaseModal show={show} title="Kicker un joueur" isOverlay={true} onClose={onClose}>
+    <Modal
+      open={show}
+      title="Kicker un joueur"
+      size="xl"
+      dismissible={false}
+      footer={<Button variant="secondary" onClick={onClose}>Fermer</Button>}
+    >
       <FilteredPlayerList
         players={players}
-        className="kick-list" // Vous pouvez ajouter des classes spécifiques si nécessaire
         renderItem={(playerId, player) => (
           <PlayerListItem
             key={playerId}
@@ -19,33 +25,35 @@ const KickPlayerModal = ({ show, players, onKick, onClose }) => {
             // Pas d'info additionnelle nécessaire ici par défaut
           >
             {/* Utiliser flexbox pour aligner le bouton à droite */}
-            <div className="d-flex align-items-center ms-auto">
+            <div className="tw:ml-auto tw:flex tw:shrink-0 tw:items-center tw:gap-2">
               {pendingId === playerId ? (
                 <>
-                  <button
-                    className="btn btn-danger btn-sm me-2"
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    className="tw:min-h-11"
                     onClick={() => {
                       setPendingId(null);
                       onKick(playerId);
                     }}
                   >
                     Confirmer
-                  </button>
+                  </Button>
                   {/* À la place de "Kick" : un double appui annule au lieu d'expulser */}
-                  <button className="btn btn-secondary btn-sm" onClick={() => setPendingId(null)}>
+                  <Button variant="secondary" size="sm" className="tw:min-h-11" onClick={() => setPendingId(null)}>
                     Annuler
-                  </button>
+                  </Button>
                 </>
               ) : (
-                <button className="btn btn-danger btn-sm" onClick={() => setPendingId(playerId)}>
+                <Button variant="danger" size="sm" className="tw:min-h-11 tw:min-w-16" onClick={() => setPendingId(playerId)}>
                   Kick
-                </button>
+                </Button>
               )}
             </div>
           </PlayerListItem>
         )}
       />
-    </BaseModal>
+    </Modal>
   );
 };
 

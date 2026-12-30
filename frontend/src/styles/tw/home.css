@@ -1,0 +1,10 @@
+/* Accueil, en-tête, nouveautés : ce que les utilitaires ne savent pas exprimer. */
+
+/* Ouverture du menu ☰ */
+@theme {
+  --animate-menu-in: menu-in 0.2s ease;
+
+  @keyframes menu-in {
+    from { opacity: 0; transform: translateY(-10px); }
+  }
+}

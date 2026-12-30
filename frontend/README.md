@@ -53,16 +53,39 @@ frontend/
 │   ├── services/              # Services d'API et socket
 │   │   ├── api/               # Appels API REST
 │   │   └── socket/            # Gestion des websockets
-│   ├── styles/                # Feuilles de style
-│   │   ├── global.css         # Styles globaux
-│   │   ├── variables.css      # Variables CSS
-│   │   └── themes/            # Thèmes clair/sombre
+│   ├── styles/                # Feuilles de style (le reste est en classes Tailwind)
+│   │   ├── base.css           # Styles d'éléments et coque des écrans de jeu
+│   │   └── tw/                # Animations et surcharges propres à une zone
 │   ├── utils/                 # Utilitaires
-│   ├── index.jsx              # Point d'entrée JS
-│   └── App.jsx                # Composant racine
+│   ├── index.css              # Point d'entrée Tailwind et jetons de la marque
+│   ├── index.tsx              # Point d'entrée JS
+│   └── App.tsx                # Composant racine
 │── package.json               # Dépendances et scripts
 │── .env.example               # Variables d'environnement exemples
 │── Dockerfile                 # Configuration Docker
+```
+
+---
+
+## 🎨 Styles
+
+Tailwind 4, sans preflight. Les classes sont préfixées `tw:` (`tw:flex tw:dark:bg-surface-dark`).
+
+- **Composants partagés** : `components/ui/` (`Button`, `Card`, `Input`/`Field`, `Modal`).
+- **Variantes** : `dark:`, `short:` (hauteur ≤ 860px), `compact:` (≤ 660px).
+- **Écrans de jeu** : la hauteur vient de la coque (`styles/base.css`). Pas de hauteur d'écran en `vh`.
+- **Vue joueur** : portrait uniquement, doit tenir avec les barres du navigateur et en plein écran.
+- **Navigateurs** : Safari 15.4 au minimum (iPhone de 2016).
+
+### Tests de mise en page
+
+Ils vérifient que les écrans tiennent dans la fenêtre (téléphones, tablette partagée, portable, projecteur).
+Ils démarrent leur propre backend et leur propre front, sur un Redis **jetable**.
+
+```bash
+docker run --rm -d -p 6379:6379 redis
+pnpm exec playwright install chromium   # une seule fois
+pnpm test:layout                        # REDIS_URL pour un autre Redis
 ```
 
 ---

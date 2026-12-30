@@ -83,6 +83,10 @@ test('preserves the REST and Socket.IO contracts for a complete room session', a
   admin.emit('adjust_score', { roomCode, playerId: player.id, adjustment: 5 });
   expect((await scores)[player.id].score).toBe(5);
 
+  const options = event<{ lyricsWordByWord?: boolean }>(spectator, 'room_options_updated');
+  admin.emit('set_lyrics_word_by_word', { roomCode, enabled: false });
+  expect((await options).lyricsWordByWord).toBe(false);
+
   const headers = { Authorization: `Bearer ${secret}` };
   const rooms = await fetch(`${url}/api/rooms/list`, { headers });
   expect(rooms.status).toBe(200);
@@ -473,5 +477,19 @@ test('keeps room codes, player ids and pseudos sent by clients away from Object.
 
   expect(Object.keys(Object.prototype)).toEqual([]);
   await admin.timeout(3_000).emitWithAck('close_room', { roomCode });
+});
+
+test('survives events sent without payload or acknowledgement', async () => {
+  const client = openClient();
+  const events = ['join_room', 'buzz', 'join_as_spectator', 'close_room', 'kick_player',
+    'adjust_score', 'judge_response', 'pause_game', 'mock_spotify_track_change'];
+  for (const name of events) {
+    client.emit(name);
+    client.emit(name, null);
+  }
+  client.emit('join_room', { roomCode: 'NOPE', pseudo: 'Aline' });
+
+  await expect(client.timeout(3_000).emitWithAck('join_room', { roomCode: 'NOPE', pseudo: 'Aline' }))
+    .resolves.toEqual({ closed: true });
 });
 

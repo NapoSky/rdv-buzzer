@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useEffect, useState, useRef, useEffectEvent } from 'react';
+import React, { createContext, useContext, useRef } from 'react';
 import { toast, type Id, type ToastOptions } from 'react-toastify';
 import { ThemeContext } from './ThemeContext';
+import { cn } from '../components/ui/cn';
 
 type NotificationType = 'success' | 'error' | 'info' | 'warning';
 type Notify = (message: string) => Id | null;
@@ -11,28 +12,30 @@ const NotificationContext = createContext<{
   error: Notify;
   info: Notify;
   warning: Notify;
-  isMobile: boolean;
 } | undefined>(undefined);
+
+// `!` : ReactToastify.css est chargé après les utilitaires
+const toastClass = cn(
+  'tw:mx-auto! tw:mt-0! tw:mb-4! tw:w-[90%]! tw:max-w-[90%]! tw:p-3! tw:md:mb-0! tw:md:w-auto! tw:md:max-w-[400px]! tw:md:p-4!',
+  'tw:rounded-xl! tw:border! tw:border-solid! tw:border-[rgba(0,0,0,0.08)]! tw:bg-[rgba(250,250,250,0.85)]! tw:text-[#1c1c1e]! tw:shadow-[0_8px_32px_rgba(0,0,0,0.1)]! tw:backdrop-blur-[10px]!',
+  'tw:font-[Inter,system-ui,sans-serif]! tw:text-[0.9rem]! tw:font-medium! tw:break-words! tw:md:text-[0.95rem]!',
+  'tw:dark:border-[rgba(255,255,255,0.08)]! tw:dark:bg-[rgba(28,28,30,0.85)]! tw:dark:text-white! tw:dark:shadow-[0_8px_32px_rgba(0,0,0,0.4)]!',
+);
+
+const toastIconClass = 'tw:mr-2 tw:flex tw:size-5 tw:items-center tw:justify-center tw:rounded-full tw:text-[0.8rem] tw:font-bold tw:md:mr-3 tw:md:size-6 tw:md:text-[0.9rem]';
+
+const toastIcons: Record<NotificationType, { symbol: string; className: string }> = {
+  success: { symbol: '✓', className: 'tw:bg-[rgba(52,211,153,0.15)] tw:text-[#34D399] tw:dark:bg-[rgba(52,211,153,0.2)]' },
+  error: { symbol: '×', className: 'tw:bg-[rgba(244,63,94,0.15)] tw:text-[#F43F5E] tw:dark:bg-[rgba(244,63,94,0.2)]' },
+  info: { symbol: 'i', className: 'tw:bg-[rgba(59,130,246,0.15)] tw:text-[#3B82F6] tw:dark:bg-[rgba(59,130,246,0.2)]' },
+  warning: { symbol: '!', className: 'tw:bg-[rgba(245,158,11,0.15)] tw:text-[#F59E0B] tw:dark:bg-[rgba(245,158,11,0.2)]' },
+};
 
 export function NotificationProvider({ children }: React.PropsWithChildren) {
   const { isDarkMode } = useContext(ThemeContext);
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   
   // Référence pour suivre les notifications récentes
   const recentNotificationsRef = useRef<Record<string, number>>({});
-  
-  // ✅ Effect Event pour gérer le resize
-  const onResize = useEffectEvent(() => {
-    setIsMobile(window.innerWidth < 768);
-  });
-  
-  // Détecter les changements de taille d'écran
-  useEffect(() => {
-    const handleResize = () => onResize();
-    
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []); // ✅ Pas de dépendances
   
   // Méthodes de notification avec style moderne 2025 et dédoublonnage
   const showNotification = (type: NotificationType, message: string) => {
@@ -64,7 +67,7 @@ export function NotificationProvider({ children }: React.PropsWithChildren) {
     
     // Configuration commune pour toutes les notifications
     const options: ToastOptions = {
-      position: isMobile ? "bottom-center" : "bottom-right", 
+      position: window.innerWidth < 768 ? "bottom-center" : "bottom-right", 
       // Sur l'écran joueur elles s'affichent une par une : un minuteur court limite le retard de la pile
       autoClose: window.location.pathname === '/client' ? 2200 : 4000,
       hideProgressBar: true, 
@@ -72,69 +75,11 @@ export function NotificationProvider({ children }: React.PropsWithChildren) {
       pauseOnHover: true,
       draggable: true,
       theme: isDarkMode ? "dark" : "light",
-      style: {
-        borderRadius: '12px',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-        backgroundColor: isDarkMode 
-          ? 'rgba(28, 28, 30, 0.85)' 
-          : 'rgba(250, 250, 250, 0.85)',
-        boxShadow: isDarkMode 
-          ? '0 8px 32px rgba(0, 0, 0, 0.4)' 
-          : '0 8px 32px rgba(0, 0, 0, 0.1)',
-        border: isDarkMode 
-          ? '1px solid rgba(255, 255, 255, 0.08)' 
-          : '1px solid rgba(0, 0, 0, 0.08)',
-        color: isDarkMode ? '#ffffff' : '#1c1c1e',
-        fontFamily: 'Inter, system-ui, sans-serif',
-        fontSize: isMobile ? '0.9rem' : '0.95rem',
-        fontWeight: '500',
-        maxWidth: isMobile ? '90%' : '400px',
-        width: isMobile ? '90%' : 'auto',
-        padding: isMobile ? '12px' : '16px',
-        margin: '0 auto',
-        // Ajouter une marge en bas pour éviter que le toast soit collé au bas de l'écran sur mobile
-        marginBottom: isMobile ? '16px' : '0',
-        wordBreak: 'break-word',
-        overflowWrap: 'break-word',
-      },
-      className: `tw-border-l-4 ${
-        type === 'success' ? 'tw-border-emerald-500' :
-        type === 'error' ? 'tw-border-rose-500' :
-        type === 'info' ? 'tw-border-blue-500' :
-        'tw-border-amber-500'
-      }`,
-      icon: ({theme, type}) => {
-        const baseStyle = {
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: isMobile ? '20px' : '24px',
-          height: isMobile ? '20px' : '24px',
-          borderRadius: '50%',
-          marginRight: isMobile ? '8px' : '12px',
-          backgroundColor: 
-            type === 'success' ? (isDarkMode ? 'rgba(52, 211, 153, 0.2)' : 'rgba(52, 211, 153, 0.15)') :
-            type === 'error' ? (isDarkMode ? 'rgba(244, 63, 94, 0.2)' : 'rgba(244, 63, 94, 0.15)') :
-            type === 'info' ? (isDarkMode ? 'rgba(59, 130, 246, 0.2)' : 'rgba(59, 130, 246, 0.15)') :
-            (isDarkMode ? 'rgba(245, 158, 11, 0.2)' : 'rgba(245, 158, 11, 0.15)'),
-          color:
-            type === 'success' ? '#34D399' :
-            type === 'error' ? '#F43F5E' :
-            type === 'info' ? '#3B82F6' :
-            '#F59E0B',
-          fontWeight: 'bold',
-          fontSize: isMobile ? '0.8rem' : '0.9rem',
-        };
-        
-        const symbol = 
-          type === 'success' ? '✓' : 
-          type === 'error' ? '×' : 
-          type === 'info' ? 'i' : 
-          '!';
-          
+      className: toastClass,
+      icon: ({ type }) => {
+        const { symbol, className } = toastIcons[type as NotificationType];
         return (
-          <div style={baseStyle}>
+          <div className={cn(toastIconClass, className)}>
             {symbol}
           </div>
         );
@@ -155,7 +100,7 @@ export function NotificationProvider({ children }: React.PropsWithChildren) {
 
   return (
     <NotificationContext.Provider value={{ 
-      showNotification, success, error, info, warning, isMobile
+      showNotification, success, error, info, warning
     }}>
       {children}
     </NotificationContext.Provider>
