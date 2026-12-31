@@ -1135,9 +1135,20 @@ test.describe('Modes de jeu', () => {
       });
     await page.goto('/admin-room?roomCode=ABCDE');
     await expect(page.getByRole('button', { name: 'Lancer', exact: true })).toBeVisible();
-    for (const [round, ...buttons] of [[whoLobby, 'Démarrer', 'Manches : plus', 'Choix : plus', 'Réponse : plus', 'Suite : plus'], [{ ...whoPicking, notice: 'Aucun appareil actif : lance un morceau dans Spotify, puis réessaie.' }, 'Autres thèmes', 'Lancer', 'Choix : plus'], [whoGuessing, 'Révéler', 'Réponse : plus'], [whoRevealed, 'Suivant', 'Suite : plus', 'Manches : plus'], [whoFinished, 'Nouvelle partie']] as const) {
+    const knobs = ['Manches', 'Choix', 'Réponse', 'Suite'];
+    const phases = [
+      [whoLobby, 'Démarrer'],
+      [{ ...whoPicking, notice: 'Aucun appareil actif : lance un morceau dans Spotify, puis réessaie.' }, 'Autres thèmes', 'Lancer'],
+      [whoGuessing, 'Révéler'],
+      [whoRevealed, 'Suivant'],
+      [whoFinished, 'Nouvelle partie'],
+    ] as const;
+    for (const [round, ...buttons] of phases) {
       send('who_round', round);
-      for (const name of [...buttons, 'Fermer la salle']) await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+      const adjustments = knobs.flatMap(name => [`${name} : moins`, `${name} : plus`]);
+      for (const name of [...buttons, ...adjustments, 'Fermer la salle']) {
+        await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+      }
       const family = page.getByRole('combobox', { name: 'Famille de thèmes' });
       if (round.phase === 'guessing') await expect(family).toHaveCount(0);
       else await expect(family).toBeInViewport({ ratio: 1 });
@@ -1145,10 +1156,18 @@ test.describe('Modes de jeu', () => {
     }
 
     send('who_round', whoGuessing);
-    await page.getByRole('button', { name: 'Réponse : plus', exact: true }).click();
-    await expect.poll(() => settings).toEqual([{ roomCode: 'ABCDE', settings: { whoAnswerSeconds: 35 } }]);
-    send('room_options_updated', { ...whoOptions, whoAnswerSeconds: 35 });
-    await expect(page.getByText('Réponse : 35 s', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Révéler', exact: true })).toBeVisible();
+    for (const name of knobs) await page.getByRole('button', { name: `${name} : plus`, exact: true }).click();
+    await expect.poll(() => settings).toEqual([
+      { roomCode: 'ABCDE', settings: { whoRounds: 4 } },
+      { roomCode: 'ABCDE', settings: { whoPickSeconds: 75 } },
+      { roomCode: 'ABCDE', settings: { whoAnswerSeconds: 35 } },
+      { roomCode: 'ABCDE', settings: { whoNextSeconds: 20 } },
+    ]);
+    send('room_options_updated', { ...whoOptions, whoRounds: 4, whoPickSeconds: 75, whoAnswerSeconds: 35, whoNextSeconds: 20 });
+    for (const text of ['Manches : 4', 'Choix : 75 s', 'Réponse : 35 s', 'Suite : 20 s']) {
+      await expect(page.getByText(text, { exact: true })).toBeVisible();
+    }
 
     send('who_round', whoRevealed);
     await expect(page.getByRole('button', { name: 'Suivant', exact: true })).toBeVisible();

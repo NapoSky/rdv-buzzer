@@ -115,7 +115,7 @@ test('lets the admin change the time to pick, even while it runs', async () => {
   expect(await aline('who_settings', { settings: { whoPickSeconds: 90 } })).toHaveProperty('error');
 });
 
-test('updates the live answer countdown without restarting it or changing the reveal delay', async () => {
+test('updates the live countdown without restarting it and keeps the settings for later phases', async () => {
   await admin('who_settings', { settings: { whoAnswerSeconds: 40 } });
   await twoPicks();
   expect(last()).toMatchObject({ phase: 'picking', totalMs: 60_000 });
@@ -125,14 +125,19 @@ test('updates the live answer countdown without restarting it or changing the re
   playback(play.mock.calls[0][1]);
   await jest.advanceTimersByTimeAsync(10_100);
   expect(await aline('who_settings', { settings: { whoAnswerSeconds: 90 } })).toHaveProperty('error');
+  await admin('who_settings', { settings: { whoPickSeconds: 75, whoRounds: 4, whoNextSeconds: 20 } });
+  expect(last()).toMatchObject({ phase: 'guessing', rounds: 4, totalMs: 40_000, remainingMs: 30_000 });
   await admin('who_settings', { settings: { whoAnswerSeconds: 45 } });
   expect(last()).toMatchObject({ totalMs: 45_000, remainingMs: 35_000 });
   expect(events.filter(({ name }) => name === 'room_options_updated').at(-1).payload.whoAnswerSeconds).toBe(45);
 
   await admin('who_settings', { settings: { whoAnswerSeconds: 1 } });
   expect(last()).toMatchObject({ phase: 'guessing', totalMs: 5_000, remainingMs: 3_000 });
-  await jest.advanceTimersByTimeAsync(3_700);
-  expect(last()).toMatchObject({ phase: 'revealed', totalMs: 15_000, remainingMs: 15_000 });
+  await jest.advanceTimersByTimeAsync(3_600);
+  expect(last()).toMatchObject({ phase: 'revealed', totalMs: 20_000, remainingMs: 20_000 });
+  await jest.advanceTimersByTimeAsync(2_000);
+  await admin('who_settings', { settings: { whoNextSeconds: 25 } });
+  expect(last()).toMatchObject({ phase: 'revealed', totalMs: 25_000, remainingMs: 23_000 });
   await admin('who_next', { phase: 'revealed', number: 1 });
   expect(last()).toMatchObject({ phase: 'guessing', totalMs: 5_000, remainingMs: 5_000 });
   await admin('who_settings', { settings: { whoAnswerSeconds: 999 } });
@@ -236,6 +241,9 @@ test('chains tracks and rounds by itself, then announces the ranking', async () 
   await revealNow(2);
   await jest.advanceTimersByTimeAsync(11_000);
   expect(last()).toMatchObject({ phase: 'picking', round: 2, rounds: 2, ready: [], running: true });
+  await admin('who_settings', { settings: { whoRounds: 1 } });
+  expect(Room.get(roomCode).options.whoRounds).toBe(2);
+  expect(last()).toMatchObject({ phase: 'picking', round: 2, rounds: 2 });
 
   Room.get(roomCode).players['Chloé'].score = 5;
   const { themes } = last();
@@ -252,8 +260,9 @@ test('chains tracks and rounds by itself, then announces the ranking', async () 
   expect(last().phase).toBe('finished');
   expect(play).toHaveBeenCalledTimes(4);
 
+  await admin('who_settings', { settings: { whoRounds: 1 } });
   await admin('who_next', { phase: 'finished', number: 2 });
-  expect(last()).toMatchObject({ phase: 'picking', round: 1 });
+  expect(last()).toMatchObject({ phase: 'picking', round: 1, rounds: 1 });
 });
 
 test('starts the music by itself at the end of the minute', async () => {

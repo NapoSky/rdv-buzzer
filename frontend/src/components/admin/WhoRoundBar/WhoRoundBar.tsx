@@ -17,12 +17,13 @@ interface Props {
 
 const MIN_PICKS = 2;
 // Les limites sont vérifiées par le serveur
-const SETTINGS: Record<Setting, { label: string; initial: number; step: number; unit: string; phases: WhoRound['phase'][] }> = {
-  whoRounds: { label: 'Manches', initial: 3, step: 1, unit: '', phases: ['lobby', 'revealed', 'finished'] },
-  whoPickSeconds: { label: 'Choix', initial: 60, step: 15, unit: ' s', phases: ['lobby', 'picking'] },
-  whoAnswerSeconds: { label: 'Réponse', initial: 30, step: 5, unit: ' s', phases: ['lobby', 'guessing'] },
-  whoNextSeconds: { label: 'Suite', initial: 15, step: 5, unit: ' s', phases: ['lobby', 'revealed'] },
+const SETTINGS: Record<Setting, { label: string; initial: number; step: number; unit: string }> = {
+  whoRounds: { label: 'Manches', initial: 3, step: 1, unit: '' },
+  whoPickSeconds: { label: 'Choix', initial: 60, step: 15, unit: ' s' },
+  whoAnswerSeconds: { label: 'Réponse', initial: 30, step: 5, unit: ' s' },
+  whoNextSeconds: { label: 'Suite', initial: 15, step: 5, unit: ' s' },
 };
+const settingButton = 'tw:min-h-9 tw:min-w-7 tw:shrink-0 tw:px-1';
 
 /** Conduite de « Qui a mis ça ? ». L'admin n'en sait pas plus que les autres, pour pouvoir jouer lui aussi. */
 const WhoRoundBar = ({ round, options, onNext, onThemes, onSettings }: Props) => {
@@ -60,18 +61,21 @@ const WhoRoundBar = ({ round, options, onNext, onThemes, onSettings }: Props) =>
         )}
         {notice && <b className="tw:block">⚠️ {notice}</b>}
       </span>
-      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-        {(Object.keys(SETTINGS) as Setting[]).filter(name => SETTINGS[name].phases.includes(phase)).map((name) => {
+      <div className="tw:grid tw:w-full tw:grid-cols-2 tw:gap-1.5 tw:min-[482px]:flex tw:min-[482px]:w-auto tw:min-[482px]:flex-wrap" role="group" aria-label="Réglages de la partie">
+        {(Object.keys(SETTINGS) as Setting[]).map(name => {
           const { label, initial, step, unit } = SETTINGS[name];
           const value = options[name] ?? initial;
+          const reachedCurrentRound = name === 'whoRounds' && phase !== 'finished' && value <= round.round;
           return (
-            <div key={name} className="tw:flex tw:items-center" role="group" aria-label={label}>
-              <Button size="sm" variant="ghost" aria-label={`${label} : moins`} onClick={() => onSettings({ [name]: value - step })}>−</Button>
-              <span className="tw:whitespace-nowrap tw:tabular-nums">{label} : {value}{unit}</span>
-              <Button size="sm" variant="ghost" aria-label={`${label} : plus`} onClick={() => onSettings({ [name]: value + step })}>+</Button>
+            <div key={name} className="tw:flex tw:min-w-0 tw:items-center tw:justify-between tw:gap-0.5 tw:rounded-lg tw:bg-[rgba(255,255,255,0.65)] tw:dark:bg-[rgba(255,255,255,0.06)]" role="group" aria-label={label}>
+              <Button size="sm" variant="ghost" className={settingButton} aria-label={`${label} : moins`} disabled={reachedCurrentRound} onClick={() => onSettings({ [name]: value - step })}>−</Button>
+              <span className="tw:min-w-0 tw:text-center tw:text-xs tw:leading-tight tw:font-semibold tw:tabular-nums">{label} : <span className="tw:whitespace-nowrap">{value}{unit}</span></span>
+              <Button size="sm" variant="ghost" className={settingButton} aria-label={`${label} : plus`} onClick={() => onSettings({ [name]: value + step })}>+</Button>
             </div>
           );
         })}
+      </div>
+      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
         {phase !== 'guessing' && (
           <select
             aria-label="Famille de thèmes"

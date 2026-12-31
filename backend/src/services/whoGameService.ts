@@ -458,6 +458,9 @@ export function attachWhoGameHandlers(socket: Socket, server: Server) {
   listen('who_settings', true, ({ room, game }, { settings }) => {
     const valid = validWhoSettings(settings ?? {});
     if (!Object.keys(valid).length) return { error: 'Réglage invalide' };
+    if (valid.whoRounds !== undefined && game.phase !== 'finished') {
+      valid.whoRounds = Math.max(game.round, valid.whoRounds);
+    }
     const before = roundDuration(room, game.phase);
     Object.assign(room.options, valid);
     const change = roundDuration(room, game.phase) - before;
