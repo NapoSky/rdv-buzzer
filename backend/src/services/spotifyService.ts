@@ -2,7 +2,7 @@ import { roomMusicProviderId } from '../types/music';
 import { publishMusicTrack } from './musicTrack';
 import { followPlayback } from './lyricsGameService';
 import { followYearRound } from './yearGameService';
-import type { PlaylistInfo } from '../types/game';
+import type { FoundTrack, PlaylistInfo } from '../types/game';
 import SpotifyWebApi = require('spotify-web-api-node');
 import spotifyConfig = require('../config/spotify');
 import logger = require('../utils/logger');
@@ -135,6 +135,25 @@ const unmute = async (roomCode) => {
 
 const skipToNext = (roomCode) => sendCommand(roomCode, api => api.skipToNext());
 const skipToPrevious = (roomCode) => sendCommand(roomCode, api => api.skipToPrevious());
+const playTrack = (roomCode, trackId: string, positionMs: number) =>
+  sendCommand(roomCode, api => api.play({ uris: [`spotify:track:${trackId}`], position_ms: positionMs }));
+
+// Le maximum accepté par Spotify pour une application personnelle
+const SEARCH_LIMIT = 10;
+
+/** Recherche dans le catalogue avec le compte de l'admin : les joueurs n'ont besoin d'aucun compte. */
+const searchTracks = async (roomCode: string, query: string): Promise<{ tracks: FoundTrack[] } | { error: string }> => {
+  let tracks: FoundTrack[] = [];
+  const result = await sendCommand(roomCode, async api => {
+    const { body } = await api.searchTracks(query, { limit: SEARCH_LIMIT });
+    tracks = body.tracks.items.filter(track => track.is_playable !== false).map(({ id, name, artists, album, duration_ms }) => ({
+      id, title: name, artist: artists.map(({ name }) => name).join(', '), durationMs: duration_ms,
+      // Les images vont de la plus grande à la plus petite
+      artworkUrl: album.images?.[1]?.url ?? album.images?.[0]?.url,
+    }));
+  });
+  return result.success ? { tracks } : { error: result.error };
+};
 const seekPlayback = (roomCode, positionMs: number) => sendCommand(roomCode, api => api.seek(positionMs));
 
 // Générer l'URL d'authentification
@@ -735,6 +754,8 @@ export = {
   resumePlayback,
   skipToNext,
   seekPlayback,
+  playTrack,
+  searchTracks,
   mute,
   unmute,
   skipToPrevious,

@@ -49,6 +49,7 @@ const checkRoomExists = async (roomCode, error, setRoomCodeFn = null) => {
 
 const LYRICS_GAME = 'lyricsGame';
 const YEAR_GAME = 'yearGame';
+const WHO_GAME = 'whoGame';
 
 function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | null) => void }) {
   const navigate = useNavigate();
@@ -85,6 +86,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     lyricsNextDelay: 15,
     yearGame: false,
     yearAnswerSeconds: 15,
+    whoGame: false,
     pointsCorrect: 10,
     pointsWrong: 9,
     penaltyDelay: 5,
@@ -248,7 +250,8 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
   const handleRoomTypeChange = ({ target: { value } }) => {
     const lyricsGame = value === LYRICS_GAME;
     const yearGame = value === YEAR_GAME;
-    setRoomOptions(prevOptions => ({ ...prevOptions, lyricsGame, yearGame, roomType: lyricsGame || yearGame ? 'Standard' : value }));
+    const whoGame = value === WHO_GAME;
+    setRoomOptions(prevOptions => ({ ...prevOptions, lyricsGame, yearGame, whoGame, roomType: lyricsGame || yearGame || whoGame ? 'Standard' : value }));
   };
 
   // Fonction pour finaliser la création (pour l'instant, ferme juste le dialogue)
@@ -471,7 +474,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
           <select 
             name="roomType" 
             className={inputClass}
-            value={roomOptions.lyricsGame ? LYRICS_GAME : roomOptions.yearGame ? YEAR_GAME : roomOptions.roomType} 
+            value={roomOptions.lyricsGame ? LYRICS_GAME : roomOptions.yearGame ? YEAR_GAME : roomOptions.whoGame ? WHO_GAME : roomOptions.roomType} 
             onChange={handleRoomTypeChange}
             autoFocus
           >
@@ -479,10 +482,16 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
             <option value="Titre/Artiste">Titre/Artiste</option>
             <option value={LYRICS_GAME}>Finis les paroles</option>
             <option value={YEAR_GAME}>Quelle année ?</option>
+            <option value={WHO_GAME}>Qui a mis ça ?</option>
           </select>
           {roomOptions.lyricsGame && (
             <small className="tw:mt-1 tw:block tw:opacity-75">
               La musique se coupe avant une ligne : le premier qui buzze chante la suite. Spotify ou YouTube est nécessaire.
+            </small>
+          )}
+          {roomOptions.whoGame && (
+            <small className="tw:mt-1 tw:block tw:opacity-75">
+              Chacun choisit en secret un thème et un morceau sur son téléphone, puis tout le monde devine : 1 point pour la personne, 1 point pour le thème. Spotify est nécessaire, et c’est mieux à partir de 4 joueurs.
             </small>
           )}
         </Field>
@@ -544,6 +553,8 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
           </>
         )}
 
+        {!roomOptions.whoGame && (
+        <>
         <Field label="Points par bonne réponse :">
           <Input 
             type="number" 
@@ -584,6 +595,8 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
             step="0.1"
           />
         </Field>
+        </>
+        )}
 
         <div className="tw:flex tw:items-start tw:gap-2">
           <input 

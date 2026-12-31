@@ -2,7 +2,7 @@ import { parse as parseYaml } from 'yaml';
 import roomModule = require('../models/Room');
 import logger = require('../utils/logger');
 import { roomMusicProviderId } from '../types/music';
-import type { RoomState } from '../types/game';
+import type { RoomState, Track } from '../types/game';
 
 export interface LyricLine {
   timeMs?: number;
@@ -200,10 +200,11 @@ export async function roomLyrics(roomCode: string) {
 }
 
 /** Lignes horodatées du morceau en cours, vides sans synchro fiable. Elles contiennent la réponse. */
-export async function syncedLines(room: RoomState): Promise<LyricLine[]> {
-  const track = room.currentTrack;
+export const syncedLines = (room: RoomState) => trackLines(room.currentTrack, currentPlayback(room)?.durationMs);
+
+export async function trackLines(track: Track | null, durationMs?: number): Promise<LyricLine[]> {
   if (!track?.artist || !track.title) return [];
-  const lyrics = selectLyrics(await candidates(track.artist, cleanTitle(track.title)), currentPlayback(room)?.durationMs);
+  const lyrics = selectLyrics(await candidates(track.artist, cleanTitle(track.title)), durationMs);
   return lyrics?.synced ? lyrics.lines : [];
 }
 

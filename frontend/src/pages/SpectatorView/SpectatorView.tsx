@@ -14,7 +14,8 @@ import BuzzOverlay, { type BuzzVerdict } from './BuzzOverlay';
 import CountdownOverlay from './CountdownOverlay';
 import FadeOut from './FadeOut';
 import YearRevealOverlay from './YearRevealOverlay';
-import { useLyricsRound, useYearRound } from '../../hooks/useGameRound';
+import { useLyricsRound, useWhoRound, useYearRound } from '../../hooks/useGameRound';
+import WhoStage from './WhoStage';
 
 // Transparences écrites en `rgba` : sans `color-mix` (Safari < 16.2), `bg-black/5` devient opaque.
 // `spectator-view` : crochet de la coque de hauteur (`styles/base.css`)
@@ -60,6 +61,7 @@ function SpectatorView() {
   const socketContext = useContext(SocketContext);
   const lyricsRound = useLyricsRound(socketContext?.socket);
   const yearRound = useYearRound(socketContext?.socket);
+  const whoRound = useWhoRound(socketContext?.socket);
   const [roomData, setRoomData] = useState(null);
   const [players, setPlayers] = useState<Players>({});
   const [buzzedBy, setBuzzedBy] = useState('');
@@ -589,6 +591,7 @@ useEffect(() => {
   const yearShown = roomOptions?.yearGame && yearRound?.phase !== 'unavailable' ? yearRound : null;
   const yearActive = yearShown?.phase === 'playing' || yearShown?.phase === 'revealed';
   const hasTrack = Boolean(roomMusicProviderId(roomOptions) && musicTrackInfo);
+  const whoShown = roomOptions?.whoGame ? whoRound : null;
   const trackKey = musicTrackInfo?.id || `${musicTrackInfo?.artist}-${musicTrackInfo?.title}`;
   // Un masquage est immédiat (jamais de réponse qui fuit), une révélation attend `announced`
   const artistShown = foundArtist && announced.artist;
@@ -658,7 +661,7 @@ useEffect(() => {
       <div className={cn(
         'tw:grid tw:min-h-0 tw:flex-1 tw:grid-cols-[1fr_700px] tw:grid-rows-[minmax(0,1fr)_200px] tw:gap-3 tw:overflow-hidden tw:spec-lg:grid-cols-[1fr_600px] tw:spec-md:grid-cols-1 tw:spec-md:grid-rows-[repeat(3,minmax(max-content,auto))] tw:spec-md:overflow-y-auto tw:spec-sm:gap-2',
         // La zone des lots s'ajuste à son texte pour laisser la place à la scène
-        hasTrack && 'tw:spec-wide:grid-rows-[minmax(0,1fr)_auto]',
+        (hasTrack || whoShown) && 'tw:spec-wide:grid-rows-[minmax(0,1fr)_auto]',
       )}>
         
         {/* ZONE VERTE - Scène musicale ou attente */}
@@ -666,9 +669,11 @@ useEffect(() => {
           panelClass,
           'tw:[grid-column:1] tw:[grid-row:1] tw:flex tw:flex-col tw:items-center tw:justify-center tw:gap-2 tw:p-4 tw:spec-md:min-h-[180px] tw:spec-md:p-3 tw:spec-sm:min-h-[150px] tw:spec-sm:p-2 tw:spec-xs:min-h-[130px] tw:spec-xs:p-[0.4rem]',
           // La taille réelle des jaquettes ne doit pas élargir la colonne ni pousser le classement
-          hasTrack && 'tw:relative tw:isolate tw:@container tw:overflow-hidden tw:spec-wide:min-w-0',
+          (hasTrack || whoShown) && 'tw:relative tw:isolate tw:@container tw:overflow-hidden tw:spec-wide:min-w-0',
         )}>
-          {hasTrack ? (
+          {whoShown ? (
+            <WhoStage round={whoShown} />
+          ) : hasTrack ? (
             <SpectatorMusicStage
               key={trackKey}
               roomCode={roomCode}

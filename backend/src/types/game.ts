@@ -25,6 +25,8 @@ export interface RoomOptions {
   yearGame?: boolean;
   /** Temps pour répondre ; absent : 15 secondes. */
   yearAnswerSeconds?: number;
+  /** « Qui a mis ça ? » : salle Standard où chacun propose un morceau en secret depuis son téléphone. */
+  whoGame?: boolean;
 }
 
 export interface Player {
@@ -57,6 +59,15 @@ export interface Track {
   playlistInfo?: PlaylistInfo | null;
   /** Titre et artiste donnés d'office : dans ce mode de jeu, on cherche autre chose. */
   given?: boolean;
+}
+
+/** Morceau trouvé par la recherche Spotify. */
+export interface FoundTrack {
+  id: string;
+  artist: string;
+  title: string;
+  artworkUrl?: string;
+  durationMs: number;
 }
 
 /** Position du lecteur, relevée à l'instant `at`. */

@@ -19,7 +19,8 @@ import MusicTrackDisplay from '../MusicTrackDisplay/MusicTrackDisplay';
 import LyricsGap from '../../shared/LyricsGap';
 import RoundClock from '../../shared/RoundClock';
 import YearPicker from '../YearPicker/YearPicker';
-import { useLyricsRound, useYearRound } from '../../../hooks/useGameRound';
+import { useLyricsRound, useWhoRound, useYearRound } from '../../../hooks/useGameRound';
+import WhoPlayer from '../WhoPlayer/WhoPlayer';
 import { roomMusicProviderId, subscribeToTrackChanges } from '../../../services/music/roomMusic';
 import { useNotification } from '../../../contexts/NotificationContext';
 import { useServerTimeContext } from '../../../contexts/ServerTimeContext';
@@ -320,6 +321,7 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
   // La pénalité prime sur tout ce qui réactive le buzzer (reprise, jugement d'un autre) ; seul le serveur la lève
   const lyricsRound = useLyricsRound(socket);
   const yearRound = useYearRound(socket);
+  const whoRound = useWhoRound(socket);
   const yearShown = !!roomOptions?.yearGame && !!musicTrackInfo && yearRound?.phase !== 'unavailable';
   const lyricsPending = !!roomOptions?.lyricsGame && !!musicTrackInfo && !foundArtist && !foundTitle;
   const waitingForCut = lyricsPending && lyricsRound?.phase !== 'cut' && lyricsRound?.phase !== 'unavailable';
@@ -1385,7 +1387,13 @@ const handleBuzz = (e) => {
             !isRankingExpanded && (roomMusicProviderId(roomOptions) ? 'tw:basis-44' : 'tw:basis-20'))}
         />
 
-        {yearShown ? (
+        {roomOptions?.whoGame ? (
+          <WhoPlayer
+            round={whoRound}
+            pseudo={pseudo}
+            ask={(event, data) => new Promise(resolve => socket.emit(event, { roomCode, ...data }, resolve))}
+          />
+        ) : yearShown ? (
           <YearPicker
             key={musicTrackInfo?.id}
             round={yearRound}
@@ -1504,7 +1512,7 @@ const handleBuzz = (e) => {
                 <p className="tw:m-0 tw:mt-1 tw:text-[0.8em] tw:font-normal tw:opacity-75">{musicTrackInfo?.artist} · {musicTrackInfo?.title}</p>
               </div>
             </div>
-          ) : roomMusicProviderId(roomOptions) && ( // Afficher seulement si Spotify est activé pour la salle
+          ) : roomMusicProviderId(roomOptions) && !roomOptions?.whoGame && ( // Afficher seulement si Spotify est activé pour la salle
             <MusicTrackDisplay
               isVisible={true} // Ou basé sur une autre logique si nécessaire
               trackInfo={musicTrackInfo} // Passer l'objet trackInfo ou null

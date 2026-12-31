@@ -13,6 +13,18 @@ function Changelog() {
   // Données du changelog - vous pouvez les externaliser dans un fichier JSON plus tard
   const changelogEntries = [
     {
+      version: "3.1.0",
+      date: "2026-12-31",
+      type: "minor",
+      title: "Qui a mis ça ?",
+      changes: [
+        {
+          type: "feature",
+          text: "Nouveau mode « Qui a mis ça ? » : chacun choisit en secret un thème et un morceau sur son téléphone, à vous de deviner qui a mis quoi."
+        }
+      ]
+    },
+    {
       version: "3.0.0",
       date: "2026-12-30",
       type: "major",

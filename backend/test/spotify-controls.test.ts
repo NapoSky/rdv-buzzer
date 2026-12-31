@@ -13,6 +13,11 @@ const api = {
   skipToNext: jest.fn(async () => {}),
   skipToPrevious: jest.fn(async () => {}),
   seek: jest.fn(async () => {}),
+  play: jest.fn(async () => {}),
+  searchTracks: jest.fn(async () => ({ body: { tracks: { items: [
+    { id: 's1', name: 'Titre', artists: [{ name: 'A' }, { name: 'B' }], duration_ms: 1000, album: { images: [{ url: 'grande' }, { url: 'moyenne' }] } },
+    { id: 's2', name: 'Bloqué', artists: [], duration_ms: 1000, is_playable: false, album: { images: [] } },
+  ] } } })),
   getMyCurrentPlaybackState: jest.fn(async () => ({
     body: { is_playing: true, currently_playing_type: 'track', item: { id: 't1', name: 'N', artists: [], album: { images: [] } } },
   })),
@@ -42,6 +47,15 @@ test('skips both ways and reports a missing device', async () => {
 
   api.skipToNext.mockRejectedValueOnce({ statusCode: 404 });
   await expect(spotify.skipToNext(roomCode)).resolves.toMatchObject({ success: false, error: 'NO_ACTIVE_DEVICE' });
+});
+
+test('searches the catalogue and plays one track from a position', async () => {
+  await expect(spotify.searchTracks(roomCode, 'titre')).resolves.toEqual({
+    tracks: [{ id: 's1', title: 'Titre', artist: 'A, B', durationMs: 1000, artworkUrl: 'moyenne' }],
+  });
+  await expect(spotify.searchTracks('AUTRE', 'titre')).resolves.toEqual({ error: 'NOT_AUTHENTICATED' });
+  await expect(spotify.playTrack(roomCode, 's1', 41_000)).resolves.toEqual({ success: true });
+  expect(api.play).toHaveBeenCalledWith({ uris: ['spotify:track:s1'], position_ms: 41_000 });
 });
 
 test('dates the playback position halfway through the Spotify round trip', async () => {

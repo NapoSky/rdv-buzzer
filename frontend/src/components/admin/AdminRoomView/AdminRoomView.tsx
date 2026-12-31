@@ -13,7 +13,8 @@ import YouTubePanel from '../YouTubePanel/YouTubePanel';
 import MusicMenu from '../MusicMenu/MusicMenu';
 import MusicControls from '../MusicControls/MusicControls';
 import LyricsRoundBar from '../LyricsRoundBar/LyricsRoundBar';
-import { useLyricsRound, useYearRound } from '../../../hooks/useGameRound';
+import { useLyricsRound, useWhoRound, useYearRound } from '../../../hooks/useGameRound';
+import WhoRoundBar from '../WhoRoundBar/WhoRoundBar';
 import YearRoundBar from '../YearRoundBar/YearRoundBar';
 import { useSilentTransition } from '../../../hooks/useSilentTransition';
 import { useNotification } from '../../../contexts/NotificationContext';
@@ -139,6 +140,10 @@ function AdminRoomView() {
   const [currentTrackInfo, setCurrentTrackInfo] = useState<Track | null>(null);
   const lyricsRound = useLyricsRound(getSocket());
   const yearRound = useYearRound(getSocket());
+  const whoRound = useWhoRound(getSocket());
+  const askWho = (event: string, data = {}) =>
+    getSocket().emit(event, { roomCode, ...data }, ({ error }: { error?: string }) => error && notifyError(error));
+  const whoNext = () => askWho('who_next', { phase: whoRound?.phase, number: whoRound?.number });
   // Coupée avant la ligne à deviner, la musique ne reprend qu'une fois celle-ci trouvée
   const lyricsCut = !!currentRoomOptions.lyricsGame && lyricsRound?.phase === 'cut' && !foundArtist && !foundTitle;
 
@@ -1127,7 +1132,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
                   disabled={!musicConnected}
                   onPrevious={() => void runMusicCommand(provider.previous)}
                   onToggle={() => void runMusicCommand(musicPlaying ? provider.pause : provider.play, !musicPlaying)}
-                  onNext={() => void nextTrack()}
+                  onNext={() => currentRoomOptions.whoGame ? whoNext() : void nextTrack()}
                 />
               )}
               <MusicMenu
@@ -1155,6 +1160,9 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
               </Button>
             </div>
           </div>
+          {currentRoomOptions.whoGame && whoRound && (
+            <WhoRoundBar round={whoRound} onNext={whoNext} onThemes={() => askWho('who_themes')} />
+          )}
           {currentRoomOptions.yearGame && currentTrackInfo && (
             <YearRoundBar
               round={yearRound}

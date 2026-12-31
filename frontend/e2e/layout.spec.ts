@@ -648,4 +648,111 @@ test.describe('Modes de jeu', () => {
     send('music_track_changed', { track: { ...track, id: 't3', title: undefined } });
     await expect(wiki).toHaveCount(0);
   });
+
+  const whoOptions = { roomType: 'Standard', whoGame: true, musicProvider: 'spotify' };
+  const names = ['Jean-Christophe-le-Magnifique', ...Array.from({ length: 13 }, (_, i) => `Joueur ${i + 2}`)];
+  const found = { id: 's1', artist: 'Les Testeurs', title: 'Une chanson au titre assez long pour déborder' };
+  const whoPicking = {
+    id: 1, phase: 'picking', number: 0, total: 0, answered: 0, ready: names,
+    // Aussi longs que le permet la liste
+    themes: ['Quand tes parents débarquent au mauvais moment', 'Quand tu te réveilles avec un rein en moins', 'Coincé dans l’ascenseur avec ton patron', 'Sur les toilettes'],
+  };
+  const whoGuessing = { ...whoPicking, phase: 'guessing', number: 3, total: 14, track: found, totalMs: 30000, remainingMs: 21000, running: false };
+  const whoRevealed = {
+    ...whoGuessing, phase: 'revealed', answer: { who: names[0], theme: whoPicking.themes[0] },
+    results: [{ pseudo: 'Testeur', points: 2 }, ...names.slice(1).map(pseudo => ({ pseudo, points: 1 }))],
+  };
+
+  for (const [name, width, height] of PHONES) {
+    test(`« Qui a mis ça ? », ${name} : tout reste atteignable`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      let send: (event: string, data: unknown) => void;
+      await simulate(page, whoPicking, 'who_round', whoOptions, emit => { send = emit; });
+      await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
+      await expect(page.getByRole('button', { name: /BUZZ/ })).toHaveCount(0);
+      await page.getByRole('button', { name: whoPicking.themes[0] }).click();
+      await expect(page.getByRole('button', { name: whoPicking.themes[0] })).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByRole('searchbox')).toBeInViewport({ ratio: 1 });
+      await expectNoPageScroll(page);
+
+      send('who_round', whoGuessing);
+      await expect(page.getByRole('timer', { name: '21 secondes' })).toBeVisible();
+      // Le dernier choix ne finit pas caché sous le classement
+      for (const label of [names[13], whoPicking.themes[3]]) await page.getByRole('button', { name: label, exact: true }).click();
+      await expect(page.locator('[aria-pressed=true]')).toHaveCount(2);
+      await page.locator('.client-view > div').last().evaluate(view => view.scrollTo(0, view.scrollHeight));
+      const bar = (await page.locator('.ranking-header').boundingBox())!;
+      const box = (await page.getByRole('button', { name: whoPicking.themes[3] }).boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+      await expectNoPageScroll(page);
+
+      send('who_round', whoRevealed);
+      await expect(page.getByText('+2 points')).toBeInViewport({ ratio: 1 });
+      await expectNoPageScroll(page);
+    });
+  }
+
+  test('« Qui a mis ça ? » : chercher, choisir, puis changer d’avis', async ({ page }) => {
+    await page.routeWebSocket(/socket\.io/, (ws) => {
+      ws.send('0{"sid":"eio","upgrades":[],"pingInterval":100000,"pingTimeout":100000,"maxPayload":1000000}');
+      ws.onMessage((raw) => {
+        const message = String(raw);
+        if (message === '40') return ws.send('40{"sid":"sio"}');
+        const answer = (data: object) => ws.send(`43${/^42(\d+)/.exec(message)?.[1]}` + JSON.stringify([data]));
+        if (message.includes('"join_room"')) {
+          answer({ roomCode: 'ABCDE', options: whoOptions, paused: false, adminPresent: true, currentTrack: null, players: { p1: { pseudo: 'Testeur', score: 0, isAdmin: false } } });
+          ws.send('42' + JSON.stringify(['who_round', { ...whoPicking, ready: [] }]));
+        } else if (message.includes('"who_search"')) answer({ tracks: Array.from({ length: 10 }, (_, i) => ({ ...found, id: `s${i}`, title: `Résultat ${i}` })) });
+        else if (message.includes('"who_pick"')) answer({ success: true });
+      });
+    });
+    await page.setViewportSize({ width: 360, height: 690 });
+    await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
+    await page.getByRole('searchbox').fill('testeurs');
+    await page.getByRole('button', { name: 'Chercher' }).click();
+    await page.getByRole('button', { name: /Résultat 9/ }).click();
+    await expect(page.getByText('Choisis d’abord un thème.')).toBeVisible();
+    await page.getByRole('button', { name: 'Sur les toilettes' }).click();
+    await page.getByRole('button', { name: /Résultat 9/ }).click();
+    await expect(page.getByText('garde le secret')).toBeVisible();
+    await page.getByRole('button', { name: 'Changer' }).click();
+    await expect(page.getByRole('searchbox')).toBeVisible();
+    await expectNoPageScroll(page);
+  });
+
+  for (const [width, height] of [[1024, 768], [1280, 720], [1920, 1080]]) {
+    test(`« Qui a mis ça ? », spectateur ${width}×${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      let send: (event: string, data: unknown) => void;
+      await simulate(page, whoPicking, 'who_round', whoOptions, emit => { send = emit; });
+      await page.goto('/spectator/ABCDE');
+      const title = page.getByRole('heading', { name: 'Qui a mis ça ?' });
+      const whole = async (...texts: string[]) => {
+        await expect(title).toBeInViewport({ ratio: 1 });
+        for (const text of texts) await expect(page.getByText(text)).toBeInViewport({ ratio: 1 });
+        await expectNoPageScroll(page);
+      };
+      await whole(...whoPicking.themes, 'Prêts (14)');
+      send('who_round', whoGuessing);
+      await expect(page.getByRole('timer', { name: '21 secondes' })).toBeInViewport({ ratio: 1 });
+      await whole(...whoPicking.themes, found.title);
+      send('who_round', whoRevealed);
+      await expect(page.getByRole('timer')).toHaveCount(0);
+      await whole(names[0], found.title, 'Testeur +2');
+    });
+  }
+
+  test('« Qui a mis ça ? », admin : les commandes tiennent sur téléphone', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 690 });
+    await remember(page, { adminToken: token });
+    let send: (event: string, data: unknown) => void;
+    await simulate(page, whoPicking, 'who_round', whoOptions, emit => { send = emit; });
+    await page.goto('/admin-room?roomCode=ABCDE');
+    await expect(page.getByRole('button', { name: 'Lancer', exact: true })).toBeVisible();
+    for (const [round, ...buttons] of [[whoPicking, 'Autres thèmes', 'Lancer'], [whoGuessing, 'Révéler'], [whoRevealed, 'Suivant']] as const) {
+      send('who_round', round);
+      for (const name of [...buttons, 'Fermer la salle']) await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+      expect((await overflow(page)).x).toBe(0);
+    }
+  });
 });

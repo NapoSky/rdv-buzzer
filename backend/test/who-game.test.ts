@@ -1,0 +1,193 @@
+import type { Server, Socket } from 'socket.io';
+import roomModule = require('../src/models/Room');
+import logger = require('../src/utils/logger');
+import spotify = require('../src/services/spotifyService');
+import { publishMusicTrack } from '../src/services/musicTrack';
+import { attachWhoGameHandlers, sendWhoRound } from '../src/services/whoGameService';
+import { whoThemes } from '../src/services/whoThemes';
+
+const { Room, defaultRoomOptions } = roomModule;
+const roomCode = 'QUIMI';
+const catalogue = ['a', 'b', 'c'].map(id => ({ id, artist: `Artiste ${id}`, title: `Titre ${id}`, durationMs: 200_000 }));
+
+const events: { target: string; name: string; payload: any }[] = [];
+const server = {
+  to: (target: string) => ({ emit: (name: string, payload?: unknown) => events.push({ target, name, payload }) }),
+} as unknown as Server;
+const last = () => events.filter(({ name }) => name === 'who_round').at(-1)?.payload;
+
+type Ask = (name: string, data?: object) => Promise<any>;
+function as(id: string): Ask {
+  const handlers: Record<string, (...args: any[]) => void> = {};
+  attachWhoGameHandlers({ id, on: (name: string, handler: () => void) => { handlers[name] = handler; } } as unknown as Socket, server);
+  return (name, data = {}) => new Promise(resolve => handlers[name]({ roomCode, ...data }, resolve));
+}
+const playback = (trackId: string, playing = true) => { Room.get(roomCode).playback = { trackId, positionMs: 0, durationMs: 200_000, playing, at: Date.now() }; };
+const score = (pseudo: string) => Room.get(roomCode).players[pseudo].score;
+
+let admin: Ask, aline: Ask, bruno: Ask, chloe: Ask;
+let play: jest.SpyInstance;
+beforeEach(() => {
+  jest.useFakeTimers({ now: Date.UTC(2026, 11, 31) });
+  jest.spyOn(logger, 'warn').mockImplementation(() => {});
+  jest.spyOn(Room, 'persistToRedis').mockResolvedValue(undefined as never);
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json([]));
+  jest.spyOn(spotify, 'searchTracks').mockResolvedValue({ tracks: catalogue });
+  jest.spyOn(spotify, 'pausePlayback').mockResolvedValue({ success: true });
+  play = jest.spyOn(spotify, 'playTrack').mockResolvedValue({ success: true });
+  events.length = 0;
+  Room.create(roomCode, 'admin', { ...defaultRoomOptions, roomType: 'Standard', musicProvider: 'spotify', whoGame: true });
+  const player = { score: 0, isAdmin: false, buzzed: false, disconnected: false };
+  Room.addPlayer(roomCode, 'admin', { ...player, pseudo: 'Admin', isAdmin: true });
+  for (const pseudo of ['Aline', 'Bruno', 'Chloé']) Room.addPlayer(roomCode, pseudo, { ...player, pseudo });
+  [admin, aline, bruno, chloe] = ['admin', 'Aline', 'Bruno', 'Chloé'].map(as);
+});
+afterEach(() => {
+  Room.delete(roomCode);
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});
+
+const themesOf = () => {
+  let themes: string[];
+  sendWhoRound({ id: 'x', emit: (_: string, round: any) => { themes = round.themes; } } as unknown as Socket, roomCode);
+  return themes;
+};
+async function twoPicks() {
+  const themes = themesOf();
+  await aline('who_search', { query: 'titre' });
+  expect(await aline('who_pick', { theme: themes[0], trackId: 'a' })).toEqual({ success: true });
+  expect(await bruno('who_pick', { theme: themes[1], trackId: 'b' })).toEqual({ success: true });
+  return themes;
+}
+
+test('draws a mix of 70 short themes, without repeats until they run out', async () => {
+  const all = Object.values(whoThemes).flat();
+  expect(new Set(all).size).toBe(70);
+  expect(all.filter(theme => theme.length > 45)).toEqual([]);
+
+  const seen: string[] = [];
+  for (let game = 0; game < 17; game++) {
+    const themes = themesOf();
+    expect([whoThemes.wtf, whoThemes.chill, whoThemes.perso].map(family => themes.filter(theme => family.includes(theme)).length)).toEqual([2, 1, 1]);
+    seen.push(...themes);
+    await admin('who_themes');
+  }
+  expect(new Set(seen).size).toBe(seen.length);
+  expect(new Set(themesOf()).size).toBe(4);
+});
+
+test('plays each track, keeps its author secret, then gives a point for each half', async () => {
+  const themes = await twoPicks();
+  expect(last()).toMatchObject({ phase: 'picking', ready: ['Aline', 'Bruno'] });
+  // Personne n'apprend le contenu des choix, pas même l'admin
+  expect(JSON.stringify(events)).not.toContain('Titre');
+
+  await admin('who_next', { phase: 'picking', number: 0 });
+  const playing = play.mock.calls[0][1] as string;
+  const [author, theme] = playing === 'a' ? ['Aline', themes[0]] : ['Bruno', themes[1]];
+  const [writer, other] = playing === 'a' ? [aline, bruno] : [bruno, aline];
+  const otherName = playing === 'a' ? 'Bruno' : 'Aline';
+  expect(last()).toMatchObject({ phase: 'guessing', number: 1, total: 2, running: false, track: { id: playing } });
+  expect(last().answer).toBeUndefined();
+
+  playback(playing);
+  await jest.advanceTimersByTimeAsync(1_000);
+  await writer('who_guess', { who: author, theme });
+  await other('who_guess', { who: author });
+  await chloe('who_guess', { who: otherName });
+  await chloe('who_guess', { who: author, theme });
+  expect(last()).toMatchObject({ answered: 3 });
+  expect(last().results ?? last().answer).toBeUndefined();
+
+  await jest.advanceTimersByTimeAsync(30_000);
+  expect(last()).toMatchObject({ phase: 'revealed', answer: { who: author, theme } });
+  // L'auteur répond pour donner le change, sans marquer
+  expect([score(author), score(otherName), score('Chloé')]).toEqual([0, 1, 2]);
+  expect(await chloe('who_guess', { who: author })).toHaveProperty('error');
+
+  await admin('who_next', { phase: 'revealed', number: 1 });
+  expect(play).toHaveBeenCalledTimes(2);
+  expect(last()).toMatchObject({ phase: 'guessing', number: 2, answered: 0 });
+  // Un double appui sur « Suivant » ne révèle pas le nouveau morceau
+  await admin('who_next', { phase: 'revealed', number: 1 });
+  expect(last().phase).toBe('guessing');
+  await admin('who_next', { phase: 'guessing', number: 2 });
+  await admin('who_next', { phase: 'revealed', number: 2 });
+  expect(last()).toMatchObject({ phase: 'picking', ready: [], number: 0 });
+  expect(last().themes.some((name: string) => themes.includes(name))).toBe(false);
+  expect(spotify.pausePlayback).toHaveBeenCalled();
+});
+
+test('freezes the countdown while the game or the music is paused', async () => {
+  await twoPicks();
+  await admin('who_next', { phase: 'picking', number: 0 });
+  playback(play.mock.calls[0][1]);
+  await jest.advanceTimersByTimeAsync(5_000);
+  Room.get(roomCode).paused = true;
+  await jest.advanceTimersByTimeAsync(60_000);
+  expect(last()).toMatchObject({ phase: 'guessing', running: false });
+  Room.get(roomCode).paused = false;
+  playback(play.mock.calls[0][1], false);
+  await jest.advanceTimersByTimeAsync(60_000);
+  expect(last()).toMatchObject({ phase: 'guessing', running: false });
+});
+
+test('refuses what players should not do', async () => {
+  const [theme] = themesOf();
+  expect(await aline('who_pick', { theme, trackId: 'a' })).toHaveProperty('error');
+  await aline('who_search', { query: 'titre' });
+  expect(await aline('who_search', { query: 'titre' })).toHaveProperty('error');
+  expect(await aline('who_pick', { theme: 'Un thème inventé', trackId: 'a' })).toHaveProperty('error');
+  await aline('who_pick', { theme, trackId: 'a' });
+  expect(await bruno('who_pick', { theme, trackId: 'a' })).toHaveProperty('error');
+  expect(await admin('who_pick', { theme, trackId: 'b' })).toHaveProperty('error');
+  expect(await as('inconnu')('who_search', { query: 'titre' })).toHaveProperty('error');
+  expect(await admin('who_next', { phase: 'picking', number: 0 })).toHaveProperty('error');
+  expect(await aline('who_themes')).toHaveProperty('error');
+  expect(play).not.toHaveBeenCalled();
+});
+
+test('keeps the picks when Spotify cannot play, so the admin can retry', async () => {
+  await twoPicks();
+  play.mockResolvedValueOnce({ success: false, error: 'NO_ACTIVE_DEVICE' });
+  expect((await admin('who_next', { phase: 'picking', number: 0 })).error).toContain('Aucun appareil actif');
+  expect(last()).toMatchObject({ phase: 'picking', ready: ['Aline', 'Bruno'] });
+  expect(await admin('who_next', { phase: 'picking', number: 0 })).toEqual({ success: true });
+  expect(last().phase).toBe('guessing');
+});
+
+test('starts at the chorus but leaves enough music to answer', async () => {
+  const line = (s: number, text: string) => `[${String(Math.floor(s / 60)).padStart(2, '0')}:${s % 60}.00] ${text}`;
+  const song = (at: number) => [line(10, 'Un premier couplet tranquille'), line(14, 'Qui raconte une petite histoire'),
+    line(at, 'Voici le refrain du morceau'), line(at + 4, 'Que tout le monde chante ensemble'),
+    line(at + 40, 'Voici le refrain du morceau'), line(at + 44, 'Que tout le monde chante ensemble'), line(at + 90, 'Et la fin arrive')].join('\n');
+  // D'autres titres que les tests précédents : leurs paroles introuvables sont encore en cache
+  jest.mocked(spotify.searchTracks).mockResolvedValue({ tracks: catalogue.map(track => ({ ...track, title: `Chanson ${track.id}` })) });
+  jest.mocked(globalThis.fetch).mockImplementation(async url => Response.json([{
+    trackName: 'Chanson a', artistName: 'Artiste a', duration: 200, instrumental: false, plainLyrics: 'x', syncedLyrics: String(url).includes('Chanson+a') ? song(42) : null,
+  }]));
+  await twoPicks();
+  await jest.advanceTimersByTimeAsync(0);
+  await admin('who_next', { phase: 'picking', number: 0 });
+  await admin('who_next', { phase: 'guessing', number: 1 });
+  await admin('who_next', { phase: 'revealed', number: 1 });
+  expect(Object.fromEntries(play.mock.calls.map(([, id, ms]) => [id, ms]))).toEqual({ a: 41_000, b: 0 });
+});
+
+test('gives a returning player their own choices back, and never anyone else’s', async () => {
+  const themes = await twoPicks();
+  const seen = (id: string) => {
+    let round: any;
+    sendWhoRound({ id, emit: (_: string, payload: any) => { round = payload; } } as unknown as Socket, roomCode);
+    return round;
+  };
+  expect(seen('Aline').mine.pick).toEqual({ theme: themes[0], track: catalogue[0] });
+  expect(JSON.stringify([seen('Chloé'), seen('admin')])).not.toContain('Titre');
+});
+
+test('hides the player’s current track from players and spectators', () => {
+  publishMusicTrack(server, roomCode, { id: 'z', artist: 'Quelqu’un', title: 'Morceau' });
+  expect(events.map(({ target }) => target)).toEqual(['admin']);
+  expect(Room.getClientState(roomCode)).toMatchObject({ currentTrack: null, trackChangeDelayRemaining: 0 });
+});

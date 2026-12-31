@@ -22,6 +22,8 @@ export interface RoomOptions {
   yearGame?: boolean;
   /** Temps pour répondre ; absent : 15 secondes. */
   yearAnswerSeconds?: number;
+  /** « Qui a mis ça ? » : chacun propose un morceau en secret depuis son téléphone. */
+  whoGame?: boolean;
   pointsCorrect?: number;
   pointsWrong?: number;
   penaltyDelay?: number;
@@ -66,6 +68,37 @@ export interface YearRound {
   results?: { pseudo: string; year: number; points: number }[];
   /** Réponse déjà donnée, rappelée à un joueur qui revient. */
   mine?: number;
+}
+
+export interface FoundTrack {
+  id: string;
+  artist: string;
+  title: string;
+  artworkUrl?: string;
+}
+
+/** Le même pour tous, admin compris : `answer` et `results` n'arrivent qu'à la révélation. */
+export interface WhoRound {
+  /** Change à chaque tirage de thèmes. */
+  id: number;
+  phase: 'picking' | 'guessing' | 'revealed';
+  themes: string[];
+  /** Pseudos dont le morceau est choisi. */
+  ready: string[];
+  number: number;
+  total: number;
+  track?: FoundTrack;
+  answered: number;
+  totalMs?: number;
+  remainingMs?: number;
+  running?: boolean;
+  /** Heure locale de réception. */
+  receivedAt?: number;
+  answer?: { who: string; theme: string };
+  /** Du meilleur au moins bon, sans l'auteur du morceau. */
+  results?: { pseudo: string; who?: string; theme?: string; points: number }[];
+  /** Ses propres choix, rappelés à un joueur qui revient. */
+  mine?: { pick?: { theme: string; track: FoundTrack }; guess?: { who?: string; theme?: string } };
 }
 
 export interface Player {

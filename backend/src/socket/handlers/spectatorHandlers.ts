@@ -3,6 +3,7 @@ const { Room } = modelsRoomModule;
 import logger = require('../../utils/logger');
 import { currentPlayback, roomLyrics } from '../../services/lyricsService';
 import { maskedLines, sendRound } from '../../services/lyricsGameService';
+import { sendWhoRound } from '../../services/whoGameService';
 import { sendYearRound, yearLines } from '../../services/yearGameService';
 
 /**
@@ -104,6 +105,7 @@ function attachEvents(socket, io) {
     handleJoinAsSpectator(socket, io, data);
     sendRound(socket, data?.roomCode);
     sendYearRound(socket, data?.roomCode);
+    sendWhoRound(socket, data?.roomCode);
   });
   socket.on('spectator_lyrics', async (data, callback) => {
     if (typeof callback !== 'function') return;
