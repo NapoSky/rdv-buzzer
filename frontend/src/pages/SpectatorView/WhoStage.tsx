@@ -43,7 +43,7 @@ function TrackStage({ track, round, paused }: { track: FoundTrack; round: WhoRou
   const [artworkFailed, setArtworkFailed] = useState(false);
   const cover = artworkFailed ? undefined : track.artworkUrl;
   const guessing = round.phase === 'guessing';
-  const spinning = guessing && !paused && round.running === true;
+  const spinning = !paused && round.running === true;
   const seconds = useRoundSeconds(guessing ? null : round);
   const next = round.number < round.total ? 'Prochain morceau' : round.round < round.rounds ? 'Prochaine manche' : 'Classement final';
   return (

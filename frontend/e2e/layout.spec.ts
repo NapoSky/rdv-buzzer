@@ -1081,7 +1081,7 @@ test.describe('Modes de jeu', () => {
       await page.clock.fastForward(2_000);
       await expect(timer).toHaveAccessibleName('19 secondes restantes');
 
-      send('who_round', whoRevealed);
+      send('who_round', { ...whoRevealed, running: true });
       const overlay = page.getByRole('region', { name: 'Révélation du morceau' });
       await expect(overlay.getByText(names[0], { exact: true })).toBeInViewport({ ratio: 1 });
       await expect(overlay.getByText(`« ${whoPicking.themes[0]} »`, { exact: true })).toBeInViewport({ ratio: 1 });
@@ -1090,9 +1090,16 @@ test.describe('Modes de jeu', () => {
       await expect(stage.getByRole('timer')).toHaveCount(0);
       await page.clock.fastForward(3_500);
       await expect(overlay).toHaveCount(0);
+      if (width === 360) await expect(disk).toHaveCSS('animation-name', 'none');
+      else await expect(disk).toHaveCSS('animation-play-state', 'running');
+      send('game_paused', { paused: true });
+      await expect(disk).toHaveCSS('animation-play-state', 'paused');
       send('who_round', { ...whoRevealed, remainingMs: 10_000 });
       await whole(names[0], found.title, 'Testeur +2', 'Manche 2 sur 3', '10 s');
       await expect(overlay).toHaveCount(0);
+      send('game_paused', { paused: false });
+      send('who_round', { ...whoRevealed, remainingMs: 10_000, running: true });
+      if (width !== 360) await expect(disk).toHaveCSS('animation-play-state', 'running');
 
       send('who_round', { ...whoGuessing, number: 4 });
       await expect(stage.getByRole('timer')).toBeVisible();
