@@ -1085,6 +1085,8 @@ test.describe('Modes de jeu', () => {
       const overlay = page.getByRole('region', { name: 'Révélation du morceau' });
       await expect(overlay.getByText(names[0], { exact: true })).toBeInViewport({ ratio: 1 });
       await expect(overlay.getByText(`« ${whoPicking.themes[0]} »`, { exact: true })).toBeInViewport({ ratio: 1 });
+      const song = overlay.getByRole('group', { name: 'Morceau joué' });
+      for (const text of [found.title, found.artist]) await expect(song.getByText(text, { exact: true })).toBeInViewport({ ratio: 1 });
       await expect(stage.getByRole('timer')).toHaveCount(0);
       await page.clock.fastForward(3_500);
       await expect(overlay).toHaveCount(0);

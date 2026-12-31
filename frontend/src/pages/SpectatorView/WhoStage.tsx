@@ -176,6 +176,12 @@ export function WhoRevealOverlay({ round }: { round: WhoRound }) {
             <h2>Le morceau était signé…</h2>
             <p className="who-reveal-name tw:motion-safe:animate-slam-pseudo">{round.answer.who}</p>
             <p className="who-reveal-theme tw:motion-safe:animate-slam-title">« {round.answer.theme} »</p>
+            {round.track && (
+              <div className="who-reveal-track tw:motion-safe:animate-lyrics-in" role="group" aria-label="Morceau joué">
+                <p className="who-reveal-track-title">{round.track.title}</p>
+                <p className="who-reveal-artist">{round.track.artist}</p>
+              </div>
+            )}
           </div>
         </section>
       ) : null}
