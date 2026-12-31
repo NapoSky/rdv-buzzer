@@ -672,7 +672,13 @@ test.describe('Modes de jeu', () => {
       await expect(page.getByRole('button', { name: /BUZZ/ })).toHaveCount(0);
       await page.getByRole('button', { name: whoPicking.themes[0] }).click();
       await expect(page.getByRole('button', { name: whoPicking.themes[0] })).toHaveAttribute('aria-pressed', 'true');
-      await expect(page.getByRole('searchbox')).toBeInViewport({ ratio: 1 });
+      await page.getByRole('button', { name: 'Chercher un morceau' }).click();
+      // Le clavier du téléphone couvre plus de la moitié basse de l'écran
+      const search = page.getByRole('searchbox');
+      await expect(search).toBeFocused();
+      const field = (await search.boundingBox())!;
+      expect(field.y).toBeGreaterThanOrEqual(0);
+      expect(field.y + field.height).toBeLessThan(height * 0.3);
       await expectNoPageScroll(page);
 
       send('who_round', whoGuessing);
@@ -708,15 +714,19 @@ test.describe('Modes de jeu', () => {
     });
     await page.setViewportSize({ width: 360, height: 690 });
     await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
-    await page.getByRole('searchbox').fill('testeurs');
-    await page.getByRole('button', { name: 'Chercher' }).click();
-    await page.getByRole('button', { name: /Résultat 9/ }).click();
-    await expect(page.getByText('Choisis d’abord un thème.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Choisis d’abord un thème' })).toBeDisabled();
     await page.getByRole('button', { name: 'Sur les toilettes' }).click();
+    await page.getByRole('button', { name: 'Chercher un morceau' }).click();
+    await page.getByRole('searchbox').fill('testeurs');
+    await page.getByRole('button', { name: 'Chercher', exact: true }).click();
+    await expect(page.getByRole('searchbox')).not.toBeFocused();
     await page.getByRole('button', { name: /Résultat 9/ }).click();
     await expect(page.getByText('garde le secret')).toBeVisible();
+    await expect(page.getByRole('searchbox')).toHaveCount(0);
     await page.getByRole('button', { name: 'Changer' }).click();
-    await expect(page.getByRole('searchbox')).toBeVisible();
+    await page.getByRole('button', { name: whoPicking.themes[2] }).click();
+    await page.getByRole('button', { name: 'Garder « Résultat 9 »' }).click();
+    await expect(page.getByText(`Thème : ${whoPicking.themes[2]}`)).toBeVisible();
     await expectNoPageScroll(page);
   });
 

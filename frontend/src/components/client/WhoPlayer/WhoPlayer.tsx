@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Button from '../../ui/Button';
 import { cn } from '../../ui/cn';
 import { Input } from '../../ui/Field';
+import Modal from '../../ui/Modal';
 import RoundClock from '../../shared/RoundClock';
 import type { FoundTrack, WhoRound } from '../../../types/game';
 
@@ -51,6 +52,7 @@ function Picker({ round, ask }: Props) {
   const [saved, setSaved] = useState(round.mine?.pick);
   const [theme, setTheme] = useState(saved?.theme);
   const [editing, setEditing] = useState(!saved);
+  const [searching, setSearching] = useState(false);
   const [tracks, setTracks] = useState<FoundTrack[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -65,9 +67,9 @@ function Picker({ round, ask }: Props) {
   };
 
   const choose = async (track: FoundTrack) => {
-    if (!theme) return setError('Choisis d’abord un thème.');
     if ((await run('who_pick', { theme, trackId: track.id })).error) return;
-    setSaved({ theme, track });
+    setSaved({ theme: theme!, track });
+    setSearching(false);
     setEditing(false);
   };
 
@@ -86,10 +88,22 @@ function Picker({ round, ask }: Props) {
   return (
     <>
       <p className={titleClass}>1. Choisis un thème en secret</p>
-      <Choices label="Thèmes" values={round.themes} chosen={theme} columns onChoose={(value) => { setTheme(value); setError(''); }} />
+      <Choices label="Thèmes" values={round.themes} chosen={theme} columns onChoose={setTheme} />
       <p className={titleClass}>2. Trouve un morceau qui colle</p>
+      <Button disabled={!theme} onClick={() => { setError(''); setSearching(true); }}>{theme ? '🔍 Chercher un morceau' : 'Choisis d’abord un thème'}</Button>
+      {/* Le thème a pu changer entre-temps : le morceau gardé le suit */}
+      {saved && <Button variant="ghost" disabled={busy} onClick={() => void choose(saved.track)}>Garder « {saved.track.title} »</Button>}
+      {error && !searching && <p className="tw:m-0 tw:font-semibold tw:text-danger" role="alert">{error}</p>}
+      {/* Plein écran, champ tout en haut : le clavier du téléphone couvre la moitié basse */}
+      <Modal
+        open={searching}
+        title={<span className="tw:line-clamp-1">{theme}</span>}
+        onClose={() => setSearching(false)}
+        className="tw:inset-0! tw:h-dvh! tw:max-h-none! tw:w-full! tw:max-w-none! tw:translate-0! tw:rounded-none!"
+        bodyClassName="tw:mx-auto tw:box-border tw:flex tw:w-full tw:max-w-[560px] tw:flex-1 tw:flex-col tw:gap-3 tw:px-3! tw:py-3! tw:text-center"
+      >
       <form
-        className="tw:flex tw:gap-2"
+        className="tw:flex tw:shrink-0 tw:gap-2"
         onSubmit={async (event) => {
           event.preventDefault();
           const query = new FormData(event.currentTarget).get('query');
@@ -99,13 +113,13 @@ function Picker({ round, ask }: Props) {
           if (answer.tracks) setTracks(answer.tracks);
         }}
       >
-        <Input type="search" name="query" aria-label="Titre ou artiste" placeholder="Titre ou artiste" enterKeyHint="search" autoComplete="off" minLength={2} maxLength={100} required />
+        <Input type="search" name="query" aria-label="Titre ou artiste" placeholder="Titre ou artiste" enterKeyHint="search" autoComplete="off" autoFocus minLength={2} maxLength={100} required />
         <Button type="submit" className="tw:shrink-0" disabled={busy} aria-label="Chercher">🔍</Button>
       </form>
       {error && <p className="tw:m-0 tw:font-semibold tw:text-danger" role="alert">{error}</p>}
       {tracks?.length === 0 && <p className={hintClass}>Rien trouvé, essaie autrement.</p>}
       {!!tracks?.length && (
-        <ul className="tw:m-0 tw:flex tw:max-h-[40dvh] tw:list-none tw:flex-col tw:gap-1 tw:overflow-y-auto tw:p-0">
+        <ul className="tw:m-0 tw:flex tw:min-h-0 tw:flex-1 tw:list-none tw:flex-col tw:gap-1 tw:overflow-y-auto tw:p-0">
           {tracks.map(track => (
             <li key={track.id}>
               <button
@@ -120,7 +134,7 @@ function Picker({ round, ask }: Props) {
           ))}
         </ul>
       )}
-      {saved && <Button variant="ghost" onClick={() => setEditing(false)}>Garder « {saved.track.title} »</Button>}
+      </Modal>
     </>
   );
 }
