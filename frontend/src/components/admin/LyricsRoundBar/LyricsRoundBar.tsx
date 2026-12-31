@@ -9,6 +9,7 @@ const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms 
 
 interface Props {
   round: LyricsRound | null;
+  paused: boolean;
   disabled: boolean;
   autoNext: boolean;
   onAutoNextChange: (enabled: boolean) => void;
@@ -20,7 +21,7 @@ interface Props {
 }
 
 /** Suivi de la manche « Finis les paroles », avec la réponse que seul l'admin voit. */
-const LyricsRoundBar = ({ round, disabled, autoNext, onAutoNextChange, onReveal, onPassage, onNext, onStay, onLeadChange }: Props) => {
+const LyricsRoundBar = ({ round, paused, disabled, autoNext, onAutoNextChange, onReveal, onPassage, onNext, onStay, onLeadChange }: Props) => {
   const phase = round?.phase ?? 'loading';
   const leadMs = round?.leadMs ?? 0;
   const ready = phase === 'choose' || phase === 'playing' || phase === 'cut';
@@ -44,11 +45,14 @@ const LyricsRoundBar = ({ round, disabled, autoNext, onAutoNextChange, onReveal,
       )}
       {phase === 'skip' && (
         <>
-          <span>🎤 Pas de refrain trouvé : morceau suivant…</span>
+          <span>🎤 Aucun passage trouvé automatiquement. Morceau suivant…</span>
           <Button size="sm" onClick={onNext}>Suivant</Button>
         </>
       )}
-      {!ready && phase !== 'revealed' && phase !== 'skip' && (
+      {phase === 'listening' && (
+        <span>{paused ? '🎤 Jeu en pause. La musique continue.' : '🎤 En attente du prochain passage…'}</span>
+      )}
+      {!ready && phase !== 'revealed' && phase !== 'skip' && phase !== 'listening' && (
         <span>{phase === 'loading'
           ? '🎤 Recherche des paroles…'
           : '🎤 Pas de paroles synchronisées : morceau joué en manche Standard'}
@@ -58,7 +62,7 @@ const LyricsRoundBar = ({ round, disabled, autoNext, onAutoNextChange, onReveal,
         <>
           <span className="tw:min-w-0 tw:flex-[1_1_14rem] tw:wrap-anywhere">
             {phase === 'choose'
-              ? '🎤 Pas de refrain trouvé : choisissez un passage'
+              ? '🎤 Aucun passage trouvé automatiquement. Choisissez un passage'
               : <>{phase === 'cut' ? `🎤 ${left} · Réponse` : `🎤 Coupure à ${clock(round!.cutAtMs ?? 0)}`} : <b>« {round!.answer} »</b></>}
           </span>
           <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">

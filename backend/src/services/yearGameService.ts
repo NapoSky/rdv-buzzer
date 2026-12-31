@@ -3,8 +3,8 @@ import type { Server, Socket } from 'socket.io';
 import roomModule = require('../models/Room');
 import logger = require('../utils/logger');
 import { chorus, muteBeforeEnd } from './lyricsGameService';
-import { currentPlayback, syncedLines, type LyricLine } from './lyricsService';
-import { announceTrack, emitWithTrack } from './musicTrack';
+import { syncedLines, type LyricLine } from './lyricsService';
+import { announceTrack, currentPlayback, emitWithTrack } from './musicTrack';
 import { releaseYear } from './releaseYearService';
 import type { RoomState, Track } from '../types/game';
 
@@ -26,6 +26,7 @@ interface Round {
   remainingMs?: number;
   running?: boolean;
   timer?: ReturnType<typeof setInterval>;
+  nextRequestedAt?: number;
 }
 
 export const DEFAULT_ANSWER_S = 15;
@@ -41,6 +42,9 @@ const SEEK_TOLERANCE_MS = 5_000;
 // Une réponse de dernière seconde est encore en route
 const LATE_ANSWER_MS = 600;
 const TICK_MS = 100;
+// Temps laissé après la révélation avant de passer au morceau suivant.
+const NEXT_AFTER_REVEAL_MS = 15_000;
+const NEXT_COMMAND_COOLDOWN_MS = 3_000;
 
 const rounds = new WeakMap<RoomState, Round>();
 
@@ -60,7 +64,7 @@ function describe(room: RoomState, round: Round, forAdmin: boolean) {
     id: round.id,
     phase: round.phase,
     startYear: round.startYear,
-    totalMs: answerMs(room),
+    totalMs: revealed ? NEXT_AFTER_REVEAL_MS : answerMs(room),
     remainingMs: round.remainingMs === undefined ? undefined : Math.max(0, Math.round(round.remainingMs)),
     running: round.running,
     playing: forAdmin ? currentPlayback(room)?.playing : undefined,
@@ -88,21 +92,60 @@ function score(server: Server, room: RoomState, round: Round) {
     if (player) player.score = Math.max(0, (player.score || 0) + points - (before.get(pseudo) ?? 0));
   }
   server.to(room.code).emit('update_players', room.players);
-  roomModule.Room.persistToRedis(room.code).catch(error => {
-    logger.error('YEAR_GAME', 'Erreur de persistence Redis', error);
-  });
+  persist(room);
+}
+
+function persist(room: RoomState) {
+  roomModule.Room.persistToRedis(room.code).catch(error => logger.error('YEAR_GAME', 'Erreur de persistence Redis', error));
+}
+
+function stopCountdown(round: Round) {
+  clearInterval(round.timer);
+  round.timer = undefined;
+  round.remainingMs = round.running = undefined;
+}
+
+function nextTrack(server: Server, room: RoomState, round: Round) {
+  const now = Date.now();
+  if (round.nextRequestedAt !== undefined && now - round.nextRequestedAt < NEXT_COMMAND_COOLDOWN_MS) return;
+  round.nextRequestedAt = now;
+  stopCountdown(round);
+  publish(server, room, round);
+  server.to(room.adminId).emit('year_next', { roundId: round.id });
+}
+
+function startNextCountdown(server: Server, room: RoomState, round: Round) {
+  const canAdvance = () => {
+    const playback = currentPlayback(room);
+    return !!room.adminId && !room.paused && !!playback?.playing && playback.positionMs < playback.durationMs;
+  };
+  round.remainingMs = NEXT_AFTER_REVEAL_MS;
+  round.running = canAdvance();
+  let last = Date.now();
+  round.timer = setInterval(() => {
+    if (!isCurrent(room, round)) return stopCountdown(round);
+    const now = Date.now();
+    if (round.running) round.remainingMs = Math.max(0, round.remainingMs - (now - last));
+    last = now;
+    const running = canAdvance();
+    if (running && round.remainingMs === 0) return nextTrack(server, room, round);
+    if (round.running !== running) {
+      round.running = running;
+      publish(server, room, round);
+    }
+  }, TICK_MS);
 }
 
 function reveal(server: Server, room: RoomState, round: Round) {
-  clearInterval(round.timer);
+  stopCountdown(round);
   round.phase = 'revealed';
-  round.remainingMs = round.running = undefined;
   for (const { pseudo, isAdmin, disconnected } of Object.values(room.players)) {
     if (!isAdmin && !disconnected && !round.answers.has(pseudo)) {
       round.answers.set(pseudo, round.startYear);
     }
   }
   score(server, room, round);
+  if (room.options.yearAutoNext !== false) startNextCountdown(server, room, round);
   publish(server, room, round);
   // L'artiste et le titre se dévoilent avec l'année
   roomModule.Room.updateTrackFoundStatus(room.code, true, true);
@@ -236,5 +279,29 @@ export function attachYearGameHandlers(socket: Socket, server: Server) {
   socket.on('year_reveal', (data) => {
     const { room, round } = find(data?.roomCode);
     if (round?.phase === 'playing' && room.adminId === socket.id) reveal(server, room, round);
+  });
+
+  socket.on('set_year_auto_next', (data) => {
+    const { room, round } = find(data?.roomCode);
+    if (!room?.options.yearGame || room.adminId !== socket.id || typeof data.enabled !== 'boolean') return;
+    room.options.yearAutoNext = data.enabled;
+    server.to(room.code).emit('room_options_updated', room.options);
+    persist(room);
+    if (!data.enabled && round?.phase === 'revealed' && round.remainingMs !== undefined) {
+      stopCountdown(round);
+      publish(server, room, round);
+    }
+  });
+
+  socket.on('year_stay', (data) => {
+    const { room, round } = find(data?.roomCode);
+    if (round?.phase !== 'revealed' || round.id !== data.roundId || room.adminId !== socket.id) return;
+    stopCountdown(round);
+    publish(server, room, round);
+  });
+
+  socket.on('year_next', (data) => {
+    const { room, round } = find(data?.roomCode);
+    if (round?.phase === 'revealed' && round.id === data.roundId && room.adminId === socket.id) nextTrack(server, room, round);
   });
 }

@@ -8,21 +8,27 @@ import type { Track, YearRound } from '../../../types/game';
 interface Props {
   round: YearRound | null;
   track: Track;
+  autoNext: boolean;
+  onAutoNextChange: (enabled: boolean) => void;
   onYear: (year: number) => void;
   onReveal: () => void;
   onNext: () => void;
+  onStay: () => void;
 }
 
 /** Suivi de la manche « Quelle année ? », avec l'année que seul l'admin voit et peut corriger. */
-const YearRoundBar = ({ round, track, onYear, onReveal, onNext }: Props) => {
+const YearRoundBar = ({ round, track, autoNext, onAutoNextChange, onYear, onReveal, onNext, onStay }: Props) => {
   const phase = round?.phase ?? 'loading';
-  const seconds = Math.ceil(useRoundSeconds(round) ?? 0);
+  const seconds = useRoundSeconds(round);
+  const countingNext = autoNext && seconds !== null;
   const wiki = wikipediaLookup(track);
   const status = {
     loading: '📅 Recherche de l’année…',
     unavailable: '📅 Année introuvable : manche Standard, ou saisissez-la',
-    playing: `📅 ${seconds} s`,
-    revealed: '📅 Année dévoilée',
+    playing: `📅 ${Math.ceil(seconds ?? 0)} s`,
+    revealed: countingNext
+      ? `📅 Suivant dans ${Math.ceil(seconds)} s${round?.running ? '' : ' · en pause'}`
+      : '📅 Année dévoilée',
   }[phase];
 
   const openWikipedia = async (event: React.MouseEvent<HTMLAnchorElement>) => {
@@ -65,7 +71,16 @@ const YearRoundBar = ({ round, track, onYear, onReveal, onNext }: Props) => {
         </form>
         {wiki && <a className={buttonClass('ghost', 'sm')} href={wiki.searchUrl} onClick={openWikipedia} target="_blank" rel="noopener noreferrer">Wikipédia</a>}
         {phase === 'playing' && <Button size="sm" onClick={onReveal}>Révéler</Button>}
-        {phase === 'revealed' && <Button size="sm" onClick={onNext}>Suivant</Button>}
+        {phase === 'revealed' && (
+          <>
+            <label className="tw:flex tw:items-center tw:gap-1.5">
+              <input type="checkbox" className="tw:size-4 tw:accent-brand" checked={autoNext} onChange={event => onAutoNextChange(event.target.checked)} />
+              Enchaîner automatiquement
+            </label>
+            {countingNext && <Button size="sm" variant="secondary" onClick={onStay}>Rester</Button>}
+            <Button size="sm" onClick={onNext}>Suivant</Button>
+          </>
+        )}
       </div>
     </div>
   );

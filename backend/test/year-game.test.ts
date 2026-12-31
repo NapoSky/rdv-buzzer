@@ -127,6 +127,83 @@ test('freezes while the music is paused, and lets the admin reveal early', async
   expect(last(roomCode).phase).toBe('revealed');
 });
 
+test('advances once after fifteen seconds and freezes while the room or player is paused', async () => {
+  const room = start('1984', { lyrics: null });
+  await report(10_000);
+  room.paused = true;
+  as('admin')('year_reveal');
+  const { id } = last(roomCode);
+  expect(last('admin')).toMatchObject({ remainingMs: 15_000, running: false, phase: 'revealed' });
+  jest.advanceTimersByTime(20_000);
+  expect(named('year_next')).toHaveLength(0);
+
+  await report(12_000, false);
+  room.paused = false;
+  jest.advanceTimersByTime(20_000);
+  expect(named('year_next')).toHaveLength(0);
+
+  await report(12_000);
+  jest.advanceTimersByTime(100);
+  expect(last('admin')).toMatchObject({ remainingMs: 15_000, running: true });
+  jest.advanceTimersByTime(14_900);
+  expect(named('year_next')).toHaveLength(0);
+  jest.advanceTimersByTime(100);
+  as('admin')('year_next');
+  jest.advanceTimersByTime(20_000);
+  expect(named('year_next')).toEqual([{ target: 'admin', name: 'year_next', payload: { roundId: id } }]);
+});
+
+test('lets only the admin stay on this track or advance without skipping twice', async () => {
+  start('1984', { lyrics: null });
+  await report(10_000);
+  as('admin')('year_reveal');
+  as('Aline')('year_stay');
+  as('Aline')('year_next');
+  as('admin')('year_stay', { roundId: 'old-round' });
+  expect(last('admin').remainingMs).toBe(15_000);
+  expect(named('year_next')).toHaveLength(0);
+
+  as('admin')('year_stay');
+  expect(last('admin').remainingMs).toBeUndefined();
+  jest.advanceTimersByTime(20_000);
+  expect(named('year_next')).toHaveLength(0);
+  as('admin')('year_next');
+  as('admin')('year_next');
+  jest.advanceTimersByTime(20_000);
+  expect(named('year_next')).toHaveLength(1);
+});
+
+test('honors the room setting and stops the pending advance when the admin disables it', async () => {
+  const room = start('1984', { lyrics: null, options: { yearAutoNext: false } });
+  await report(10_000);
+  as('admin')('year_reveal');
+  jest.advanceTimersByTime(20_000);
+  expect(named('year_next')).toHaveLength(0);
+  expect(last('admin').remainingMs).toBeUndefined();
+
+  as('Aline')('set_year_auto_next', { enabled: true });
+  expect(room.options.yearAutoNext).toBe(false);
+  as('admin')('set_year_auto_next', { enabled: true });
+  expect(room.options.yearAutoNext).toBe(true);
+  Room.resetMusicTrack(roomCode, { ...room.currentTrack });
+  await report(10_000);
+  as('admin')('year_reveal');
+  expect(last('admin').remainingMs).toBe(15_000);
+  as('admin')('set_year_auto_next', { enabled: false });
+  jest.advanceTimersByTime(20_000);
+  expect(named('year_next')).toHaveLength(0);
+  expect(last('admin').remainingMs).toBeUndefined();
+});
+
+test('does not send an advance for a track the music player has already replaced', async () => {
+  const room = start('1984', { lyrics: null });
+  await report(10_000);
+  as('admin')('year_reveal');
+  Room.resetMusicTrack(roomCode, { ...room.currentTrack, id: 'next' });
+  jest.advanceTimersByTime(20_000);
+  expect(named('year_next')).toHaveLength(0);
+});
+
 test('lets only the admin correct the year, and recounts the points', async () => {
   jest.spyOn(Math, 'random').mockReturnValue(0.99);
   const room = start('1984', { lyrics: null });

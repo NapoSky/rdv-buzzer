@@ -57,7 +57,7 @@ function RevealCard({ kind, value = '', revealed, split, compact }: RevealCardPr
 type SpectatorMusicStageProps = {
   roomCode: string;
   track: Track;
-  /** Tout est trouvé et les paroles sont autorisées, même si les cartes ne sont pas encore retournées. */
+  /** Les paroles sont autorisées, même si les cartes ne sont pas encore retournées. */
   lyricsWanted: boolean;
   wordByWord: boolean;
   artistRevealed: boolean;
@@ -69,7 +69,7 @@ type SpectatorMusicStageProps = {
   /** Musique coupée, en mode « Finis les paroles » : la ligne à deviner, puis la réponse. */
   gap: LyricsRound | null;
   /** Manche avec karaoké. En « Finis les paroles », la ligne à deviner est masquée. */
-  singing: LyricsRound | 'year' | null;
+  singing: LyricsRound | 'listening' | 'year' | null;
   /** « Quelle année ? » : le compte à rebours sur les paroles, puis l'année. */
   year: YearRound | null;
 };
@@ -81,8 +81,8 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artist
   const [artworkFailed, setArtworkFailed] = useState(false);
   const { playlistInfo } = track;
   const showArtwork = artistRevealed && titleRevealed && track.artworkUrl && !artworkFailed;
-  // Demandées dès que tout est trouvé, affichées une fois les cartes retournées
-  const lyrics = useRoomLyrics(roomCode, lyricsWanted, singing);
+  // Hors des modes de jeu, les paroles s'affichent une fois les cartes retournées.
+  const lyrics = useRoomLyrics(roomCode, track.id, lyricsWanted, singing);
   const [answerRead, setAnswerRead] = useState(false);
   const revealed = gap?.phase === 'revealed';
   useEffect(() => {

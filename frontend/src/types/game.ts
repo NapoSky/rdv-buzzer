@@ -20,6 +20,8 @@ export interface RoomOptions {
   lyricsNextDelay?: number;
   /** « Quelle année ? » : salle Standard où chacun choisit une année sur son téléphone. */
   yearGame?: boolean;
+  /** Absent : le morceau suivant démarre après la révélation. */
+  yearAutoNext?: boolean;
   /** Temps pour répondre ; absent : 15 secondes. */
   yearAnswerSeconds?: number;
   pointsCorrect?: number;
@@ -31,7 +33,7 @@ export interface RoomOptions {
 
 /** `before` et `words` arrivent à la coupure, `answer` à la révélation ; l'admin a tout dès le début. */
 export interface LyricsRound {
-  phase: 'loading' | 'skip' | 'choose' | 'playing' | 'cut' | 'revealed' | 'unavailable';
+  phase: 'loading' | 'skip' | 'choose' | 'listening' | 'playing' | 'cut' | 'revealed' | 'unavailable';
   before?: string;
   words?: number;
   answer?: string;

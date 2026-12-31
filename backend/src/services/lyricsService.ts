@@ -3,6 +3,7 @@ import roomModule = require('../models/Room');
 import logger = require('../utils/logger');
 import { roomMusicProviderId } from '../types/music';
 import type { RoomState } from '../types/game';
+import { currentPlayback } from './musicTrack';
 
 export interface LyricLine {
   timeMs?: number;
@@ -174,12 +175,6 @@ export function selectLyrics(records: LrclibRecord[], durationMs?: number): Lyri
     ? fallback.plainLyrics.split('\n').map(text => ({ text: text.trim() }))
     : parseLrc(fallback.syncedLyrics).map(({ text }) => ({ text }));
   return { synced: false, lines: lines.filter(line => line.text) };
-}
-
-export function currentPlayback({ playback, currentTrack }: RoomState) {
-  if (!playback || playback.trackId !== currentTrack?.id) return null;
-  const { positionMs, durationMs, playing, at } = playback;
-  return { positionMs: positionMs + (playing ? Date.now() - at : 0), durationMs, playing };
 }
 
 const nothing = { lyrics: null, playback: null };

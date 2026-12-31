@@ -25,6 +25,18 @@ function Changelog() {
         {
           type: "improvement",
           text: "Spectateur : après la révélation de l’année, le grand écran affiche le nombre de réponses exactes ou l’écart de la meilleure estimation."
+        },
+        {
+          type: "improvement",
+          text: "« Quelle année ? » enchaîne 15 secondes après la révélation. L’animateur peut rester sur le morceau ou désactiver l’enchaînement automatique."
+        },
+        {
+          type: "improvement",
+          text: "« Finis les paroles » peut choisir un passage dans le couplet. En pause, la musique continue et les coupures sont suspendues. À la reprise, le jeu attend le prochain passage à deviner."
+        },
+        {
+          type: "fix",
+          text: "Dans tous les modes, les paroles restent à l’écran et se figent quand le lecteur est en pause. Elles reprennent avec la musique."
         }
       ]
     },

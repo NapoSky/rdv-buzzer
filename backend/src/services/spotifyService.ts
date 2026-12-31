@@ -1,8 +1,8 @@
 import { roomMusicProviderId } from '../types/music';
-import { publishMusicTrack } from './musicTrack';
+import { currentPlayback, publishMusicTrack, updateMusicPlayback } from './musicTrack';
 import { followPlayback } from './lyricsGameService';
 import { followYearRound } from './yearGameService';
-import type { PlaylistInfo } from '../types/game';
+import type { PlaylistInfo, Track } from '../types/game';
 import SpotifyWebApi = require('spotify-web-api-node');
 import spotifyConfig = require('../config/spotify');
 import logger = require('../utils/logger');
@@ -39,6 +39,22 @@ const initSpotifyApiForRoom = async (roomCode) => {
   return spotifyApi;
 };
 
+function syncPlaybackCommand(roomCode: string, track: Track | null, playing: boolean) {
+  const room = Room.get(roomCode);
+  if (!room || room.currentTrack !== track) return;
+  const playback = currentPlayback(room);
+  if (!playback || playback.playing === playing) return;
+
+  const io = (require('../socket/index') as typeof import('../socket/index')).getIO();
+  updateMusicPlayback(io, room, {
+    ...playback,
+    trackId: room.playback.trackId,
+    positionMs: Math.min(playback.positionMs, playback.durationMs),
+    playing,
+    at: Date.now(),
+  });
+}
+
 // Pause de la lecture
 const pausePlayback = async (roomCode) => {
   const spotifyApi = await initSpotifyApiForRoom(roomCode);
@@ -47,7 +63,9 @@ const pausePlayback = async (roomCode) => {
   }
   
   try {
+    const track = Room.get(roomCode)?.currentTrack;
     await spotifyApi.pause();
+    syncPlaybackCommand(roomCode, track, false);
     return { success: true };
   } catch (error) {
     logger.error('SPOTIFY', 'Erreur lors de la mise en pause Spotify', error);
@@ -73,7 +91,9 @@ const resumePlayback = async (roomCode) => {
     // Petit délai pour éviter les problèmes de timing
     await new Promise(resolve => setTimeout(resolve, 300));
     
+    const track = Room.get(roomCode)?.currentTrack;
     await spotifyApi.play();
+    syncPlaybackCommand(roomCode, track, true);
     return { success: true };
   } catch (error) {
     logger.error('SPOTIFY', 'Erreur lors de la reprise de lecture Spotify', error);
@@ -599,6 +619,8 @@ async function checkAndNotifyTrackChange(roomCode) {
 
         // --- Logique principale ---
         const currentPlayback = await getCurrentPlayback(roomCode); // Maintenant enrichi !
+        // Une réponse en vol peut précéder une pause ou reprise déjà confirmée.
+        if (room.playback && currentPlayback?.item?.id === room.playback.trackId && currentPlayback.measuredAt < room.playback.at) return;
         // Synchronise le bouton lecture/pause de la console admin
         if (room.adminId) {
             io.to(room.adminId).emit('spotify_status', { action: currentPlayback?.is_playing ? 'playing' : 'paused' });
@@ -614,13 +636,13 @@ async function checkAndNotifyTrackChange(roomCode) {
         } : null;
 
         if (newTrack) {
-            room.playback = {
+            updateMusicPlayback(io, room, {
                 trackId: newTrack.id,
                 positionMs: currentPlayback.progress_ms ?? 0,
                 durationMs: currentPlayback.item.duration_ms,
                 playing: currentPlayback.is_playing,
                 at: currentPlayback.measuredAt
-            };
+            });
         }
 
         const trackIdChanged = newTrack?.id !== room.currentTrack?.id;

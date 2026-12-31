@@ -13,8 +13,13 @@ const api = {
   skipToNext: jest.fn(async () => {}),
   skipToPrevious: jest.fn(async () => {}),
   seek: jest.fn(async () => {}),
+  pause: jest.fn(async () => {}),
+  play: jest.fn(async () => {}),
   getMyCurrentPlaybackState: jest.fn(async () => ({
-    body: { is_playing: true, currently_playing_type: 'track', item: { id: 't1', name: 'N', artists: [], album: { images: [] } } },
+    body: {
+      is_playing: true, progress_ms: 10_000, currently_playing_type: 'track',
+      item: { id: 't1', name: 'N', artists: [], album: { images: [] }, duration_ms: 180_000 },
+    },
   })),
 };
 
@@ -67,4 +72,27 @@ test('sends the playback state to the admin only', async () => {
   await spotify.checkAndNotifyTrackChange(roomCode);
 
   expect(sent.filter(([, event]) => event === 'spotify_status')).toEqual([['admin', 'spotify_status', { action: 'playing' }]]);
+});
+
+test('shares successful playback controls immediately with the karaoke', async () => {
+  const emit = jest.fn();
+  jest.spyOn(sockets, 'getIO').mockReturnValue({ to: () => ({ emit, except: () => ({ emit }) }) } as never);
+  const now = jest.spyOn(Date, 'now').mockReturnValue(10_000);
+  await spotify.checkAndNotifyTrackChange(roomCode);
+  Room.get(roomCode).trackIsFullyFound = true;
+  const trackId = Room.getPublicTrack(roomCode).id;
+
+  now.mockReturnValue(12_000);
+  api.pause.mockRejectedValueOnce({ statusCode: 404 });
+  await expect(spotify.pausePlayback(roomCode)).resolves.toMatchObject({ success: false });
+  expect(Room.get(roomCode).playback.playing).toBe(true);
+
+  await expect(spotify.pausePlayback(roomCode)).resolves.toEqual({ success: true });
+  now.mockReturnValue(18_000);
+  await expect(spotify.resumePlayback(roomCode)).resolves.toEqual({ success: true });
+
+  expect(emit.mock.calls.filter(([event]) => event === 'music_playback')).toEqual([
+    ['music_playback', { trackId, durationMs: 180_000, positionMs: 12_000, playing: false }],
+    ['music_playback', { trackId, durationMs: 180_000, positionMs: 12_000, playing: true }],
+  ]);
 });

@@ -124,13 +124,6 @@ function AdminRoomView() {
     }
   };
   const { silence, restore } = useSilentTransition(provider, roomCode, runMusicCommand);
-  // « Finis les paroles » et « Quelle année ? » replacent le lecteur à chaque nouveau morceau
-  const placesTracks = !!(currentRoomOptions.lyricsGame || currentRoomOptions.yearGame);
-  const nextTrack = async () => {
-    if (!musicConnected) return;
-    if (placesTracks) await silence();
-    await runMusicCommand(provider.next);
-  };
   const initializationAttempted = useRef(false);
   const joinedSocketId = useRef<string | undefined>(undefined);
   const joiningRoom = useRef(false);
@@ -139,6 +132,21 @@ function AdminRoomView() {
   const [currentTrackInfo, setCurrentTrackInfo] = useState<Track | null>(null);
   const lyricsRound = useLyricsRound(getSocket());
   const yearRound = useYearRound(getSocket());
+  const placesTracks = !!(currentRoomOptions.yearGame
+    || (currentRoomOptions.lyricsGame && !paused && lyricsRound?.phase !== 'listening'));
+  const nextTrack = async () => {
+    if (!musicConnected) return;
+    if (placesTracks) await silence();
+    await runMusicCommand(provider.next);
+  };
+  const lyricsCutCommand = useRef<Promise<void>>(undefined);
+  const requestNextTrack = () => {
+    if (currentRoomOptions.yearGame && yearRound?.phase === 'revealed') {
+      getSocket().emit('year_next', { roomCode, roundId: yearRound.id });
+    } else {
+      void nextTrack();
+    }
+  };
   // Coupée avant la ligne à deviner, la musique ne reprend qu'une fois celle-ci trouvée
   const lyricsCut = !!currentRoomOptions.lyricsGame && lyricsRound?.phase === 'cut' && !foundArtist && !foundTitle;
 
@@ -366,7 +374,7 @@ function AdminRoomView() {
     
     try {
       const currentlyConnected = await refreshStatus();
-      if (currentlyConnected) {
+      if (currentlyConnected && !lyricsCut) {
         await provider?.pause(roomCode);
       }
     } catch (error) {
@@ -510,7 +518,23 @@ function AdminRoomView() {
   });
 
   const onLyricsCut = useEffectEvent(() => {
-    if (musicConnected) void runMusicCommand(provider.pause, false);
+    if (musicConnected) {
+      lyricsCutCommand.current = runMusicCommand(provider.pause, false).catch(error => {
+        console.error('Erreur lors de la coupure des paroles :', error);
+      });
+    }
+  });
+
+  const onLyricsContinue = useEffectEvent(async ({ resume }: { resume: boolean }) => {
+    if (resume) {
+      forceModalRef.current = null;
+      isModalForcedRef.current = false;
+      setBuzzedPlayer(null);
+      await lyricsCutCommand.current;
+    }
+    if (!musicConnected) return;
+    await restore();
+    if (resume) await runMusicCommand(provider.play, true);
   });
 
   const onRoundStart = useEffectEvent(({ phase, playing }: { phase: string; playing?: boolean }) => {
@@ -533,6 +557,10 @@ function AdminRoomView() {
     void nextTrack();
   });
 
+  const onYearNext = useEffectEvent(({ roundId }: { roundId: string }) => {
+    if (currentRoomOptions.yearGame && yearRound?.id === roundId) void nextTrack();
+  });
+
   const onSpotifyStatus = useEffectEvent((data: { action: string }) => {
     if (!youtubeActive) setMusicPlaying(data.action === 'playing');
   });
@@ -552,12 +580,14 @@ function AdminRoomView() {
     on('room_options_updated', onRoomOptionsUpdated);
     on('spotify_status', onSpotifyStatus);
     on('lyrics_cut', onLyricsCut);
+    on('lyrics_continue', onLyricsContinue);
     on('lyrics_round', onRoundStart);
     on('year_round', onRoundStart);
     on('lyrics_mute', onLyricsMute);
     on('lyrics_seek', onLyricsSeek);
     on('lyrics_reveal', onLyricsReveal);
     on('lyrics_next', onLyricsNext);
+    on('year_next', onYearNext);
     const stopTrackChanges = subscribeToTrackChanges(getSocket(), onMusicTrackChanged);
     on('judge_answer', onJudgeAnswerUpdate);
     on('next_question', onNextQuestion);
@@ -574,12 +604,14 @@ function AdminRoomView() {
       off('room_options_updated', onRoomOptionsUpdated); 
       off('spotify_status', onSpotifyStatus);
       off('lyrics_cut', onLyricsCut);
+      off('lyrics_continue', onLyricsContinue);
       off('lyrics_round', onRoundStart);
       off('year_round', onRoundStart);
       off('lyrics_mute', onLyricsMute);
       off('lyrics_seek', onLyricsSeek);
       off('lyrics_reveal', onLyricsReveal);
       off('lyrics_next', onLyricsNext);
+      off('year_next', onYearNext);
       stopTrackChanges();
       off('judge_answer', onJudgeAnswerUpdate);
       off('next_question', onNextQuestion);
@@ -1127,7 +1159,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
                   disabled={!musicConnected}
                   onPrevious={() => void runMusicCommand(provider.previous)}
                   onToggle={() => void runMusicCommand(musicPlaying ? provider.pause : provider.play, !musicPlaying)}
-                  onNext={() => void nextTrack()}
+                  onNext={requestNextTrack}
                 />
               )}
               <MusicMenu
@@ -1161,12 +1193,16 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
               track={currentTrackInfo}
               onYear={year => getSocket().emit('year_set', { roomCode, year }, ({ error }: { error?: string }) => error && notifyError(error))}
               onReveal={() => getSocket().emit('year_reveal', { roomCode })}
-              onNext={() => void nextTrack()}
+              autoNext={currentRoomOptions.yearAutoNext !== false}
+              onAutoNextChange={enabled => getSocket().emit('set_year_auto_next', { roomCode, enabled })}
+              onNext={requestNextTrack}
+              onStay={() => getSocket().emit('year_stay', { roomCode, roundId: yearRound?.id })}
             />
           )}
-          {currentRoomOptions.lyricsGame && currentTrackInfo && (lyricsRound?.phase === 'revealed' || (!foundArtist && !foundTitle)) && (
+          {currentRoomOptions.lyricsGame && currentTrackInfo && (lyricsRound?.phase === 'revealed' || lyricsRound?.phase === 'listening' || (!foundArtist && !foundTitle)) && (
             <LyricsRoundBar
               round={lyricsRound}
+              paused={paused}
               disabled={!!buzzedPlayer}
               autoNext={currentRoomOptions.lyricsAutoNext !== false}
               onAutoNextChange={enabled => getSocket().emit('set_lyrics_auto_next', { roomCode, enabled })}
@@ -1367,7 +1403,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
           onOpen={() => setYoutubeOpen(true)}
           onClose={() => setYoutubeOpen(false)}
           onPlayingChange={setMusicPlaying}
-          onNext={() => void nextTrack()}
+          onNext={requestNextTrack}
           onNewVideo={() => {
             if (placesTracks) void silence();
           }}
