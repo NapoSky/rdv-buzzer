@@ -51,8 +51,11 @@ test('skips both ways and reports a missing device', async () => {
 
 test('searches the catalogue and plays one track from a position', async () => {
   await expect(spotify.searchTracks(roomCode, 'titre')).resolves.toEqual({
-    tracks: [{ id: 's1', title: 'Titre', artist: 'A, B', durationMs: 1000, artworkUrl: 'moyenne' }],
+    tracks: [{ id: 's1', title: 'Titre', artist: 'A, B', durationMs: 1000, artworkUrl: 'moyenne' }], more: false,
   });
+  api.searchTracks.mockRejectedValueOnce(Object.assign(new Error('Too many requests'), { statusCode: 429 }));
+  await expect(spotify.searchTracks(roomCode, 'titre', 10)).resolves.toEqual({ error: 'RATE_LIMITED' });
+  expect(api.searchTracks).toHaveBeenLastCalledWith('titre', { limit: 10, offset: 10 });
   await expect(spotify.searchTracks('AUTRE', 'titre')).resolves.toEqual({ error: 'NOT_AUTHENTICATED' });
   await expect(spotify.playTrack(roomCode, 's1', 41_000)).resolves.toEqual({ success: true });
   expect(api.play).toHaveBeenCalledWith({ uris: ['spotify:track:s1'], position_ms: 41_000 });

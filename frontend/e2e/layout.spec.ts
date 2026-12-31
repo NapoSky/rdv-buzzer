@@ -682,6 +682,7 @@ test.describe('Modes de jeu', () => {
       const field = (await search.boundingBox())!;
       expect(field.y).toBeGreaterThanOrEqual(0);
       expect(field.y + field.height).toBeLessThan(height * 0.3);
+      await expect(page.getByRole('button', { name: 'D’autres idées' })).toBeInViewport({ ratio: 1 });
       await expectNoPageScroll(page);
 
       send('who_round', whoGuessing);
@@ -707,6 +708,7 @@ test.describe('Modes de jeu', () => {
   }
 
   test('« Qui a mis ça ? » : chercher, choisir, puis changer d’avis', async ({ page }) => {
+    const searches: string[] = [];
     await page.routeWebSocket(/socket\.io/, (ws) => {
       ws.send('0{"sid":"eio","upgrades":[],"pingInterval":100000,"pingTimeout":100000,"maxPayload":1000000}');
       ws.onMessage((raw) => {
@@ -716,7 +718,16 @@ test.describe('Modes de jeu', () => {
         if (message.includes('"join_room"')) {
           answer({ roomCode: 'ABCDE', options: whoOptions, paused: false, adminPresent: true, currentTrack: null, players: { p1: { pseudo: 'Testeur', score: 0, isAdmin: false } } });
           ws.send('42' + JSON.stringify(['who_round', { ...whoPicking, ready: [] }]));
-        } else if (message.includes('"who_search"')) answer({ tracks: Array.from({ length: 10 }, (_, i) => ({ ...found, id: `s${i}`, title: `Résultat ${i}` })) });
+        } else if (message.includes('"who_search"')) {
+          const { query, offset } = JSON.parse(message.replace(/^42\d+/, ''))[1];
+          searches.push(`${query} ${offset}`);
+          const tracks = Array.from({ length: 10 }, (_, i) => ({ ...found, id: `${query}${offset + i}`, title: `Résultat ${offset + i}` }));
+          // Le même titre sur un autre album
+          if (!offset) tracks[1] = { ...tracks[1], title: 'Résultat 0 - Remastered 2011' };
+          const reply = () => answer(query === 'rien' ? { tracks: [], more: false } : { tracks: tracks.map(track => ({ ...track, artist: query })), more: offset === 0 });
+          // Une réponse en retard, dépassée par la recherche suivante
+          if (query === 'lente') setTimeout(reply, 1200); else reply();
+        }
         else if (message.includes('"who_pick"')) answer({ success: true });
       });
     });
@@ -725,13 +736,50 @@ test.describe('Modes de jeu', () => {
     await expect(page.getByRole('button', { name: 'Choisis d’abord un thème' })).toBeDisabled();
     await page.getByRole('button', { name: 'Sur les toilettes' }).click();
     await page.getByRole('button', { name: 'Chercher un morceau' }).click();
-    await page.getByRole('searchbox').fill('testeurs');
-    await page.getByRole('button', { name: 'Chercher', exact: true }).click();
-    await expect(page.getByRole('searchbox')).not.toBeFocused();
+    const box = page.getByRole('searchbox');
+    const results = page.getByRole('list', { name: 'Résultats' }).getByRole('button');
+    // En direct : une seule recherche par pause dans la frappe
+    await box.pressSequentially('testeurs', { delay: 40 });
+    await expect(results.first()).toContainText('testeurs');
+    expect(searches).toEqual(['testeurs 0']);
+    await expect(page.getByText('Remastered')).toHaveCount(0);
+    await box.press('Enter');
+    await expect(box).not.toBeFocused();
+    expect(searches).toHaveLength(1);
+    await page.getByRole('button', { name: 'Voir plus' }).click();
+    await expect(page.getByText('Résultat 19')).toBeAttached();
+    await expect(page.getByText('Résultat 9', { exact: true })).toBeAttached();
+    await expect(page.getByRole('button', { name: 'Voir plus' })).toHaveCount(0);
+
+    await box.fill('lente');
+    await expect.poll(() => searches.at(-1)).toBe('lente 0');
+    await box.fill('rapide');
+    await expect(results.first()).toContainText('rapide');
+    await page.waitForTimeout(1300);
+    await expect(results.first()).toContainText('rapide');
+
+    await box.fill('rien');
+    await expect(page.getByText('Rien trouvé pour « rien »')).toBeVisible();
+    await page.getByRole('button', { name: 'Effacer' }).click();
+    await expect(box).toBeFocused();
+    const idea = page.getByText('Pioche un artiste').locator('..').getByRole('button').first();
+    const artist = await idea.innerText();
+    await idea.click();
+    await expect(box).toHaveValue(artist);
+    await expect(results.first()).toContainText(artist);
+
+    // Fermer ne perd rien
+    await page.getByRole('button', { name: 'Fermer', exact: true }).click();
+    await page.getByRole('button', { name: 'Chercher un morceau' }).click();
+    await expect(box).toHaveValue(artist);
+    await expect(box).not.toBeFocused();
     await page.getByRole('button', { name: /Résultat 9/ }).click();
     await expect(page.getByText('garde le secret')).toBeVisible();
-    await expect(page.getByRole('searchbox')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Changer' }).click();
+    await expect(box).toHaveCount(0);
+    await page.getByRole('button', { name: 'Autre morceau' }).click();
+    await expect(box).toHaveValue(artist);
+    await page.getByRole('button', { name: 'Fermer', exact: true }).click();
+    await page.getByRole('button', { name: 'Autre thème' }).click();
     await page.getByRole('button', { name: whoPicking.themes[2] }).click();
     await page.getByRole('button', { name: 'Garder « Résultat 9 »' }).click();
     await expect(page.getByText(`Thème : ${whoPicking.themes[2]}`)).toBeVisible();

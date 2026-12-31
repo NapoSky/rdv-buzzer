@@ -32,7 +32,7 @@ beforeEach(() => {
   jest.spyOn(logger, 'warn').mockImplementation(() => {});
   jest.spyOn(Room, 'persistToRedis').mockResolvedValue(undefined as never);
   jest.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json([]));
-  jest.spyOn(spotify, 'searchTracks').mockResolvedValue({ tracks: catalogue });
+  jest.spyOn(spotify, 'searchTracks').mockResolvedValue({ tracks: catalogue, more: true });
   jest.spyOn(spotify, 'isRoomConnected').mockReturnValue(true);
   jest.spyOn(spotify, 'pausePlayback').mockResolvedValue({ success: true });
   play = jest.spyOn(spotify, 'playTrack').mockResolvedValue({ success: true });
@@ -140,6 +140,27 @@ test('draws four different families with « tout »', async () => {
     await admin('who_themes');
   }
   expect(seen.size).toBe(6);
+});
+
+test('shares searches between players, pages them, and slows down a flood', async () => {
+  await start();
+  const search = jest.mocked(spotify.searchTracks);
+  expect(await aline('who_search', { query: 'Titre' })).toEqual({ tracks: catalogue, more: true });
+  expect(await bruno('who_search', { query: ' titre ' })).toEqual({ tracks: catalogue, more: true });
+  expect(search).toHaveBeenCalledTimes(1);
+  await aline('who_search', { query: 'titre', offset: 10 });
+  expect(search).toHaveBeenLastCalledWith(roomCode, 'titre', 10);
+  expect(await aline('who_search', { query: 'titre', offset: 5_000 })).toMatchObject({ more: false });
+  expect(search).toHaveBeenLastCalledWith(roomCode, 'titre', 90);
+
+  for (let i = 0; i < 12; i++) expect(await aline('who_search', { query: `essai ${i}` })).toHaveProperty('tracks');
+  expect((await aline('who_search', { query: 'encore' })).error).toContain('Doucement');
+  expect(await aline('who_search', { query: 'titre' })).toHaveProperty('tracks');
+  expect(await bruno('who_search', { query: 'encore' })).toHaveProperty('tracks');
+  await jest.advanceTimersByTimeAsync(10_000);
+  search.mockResolvedValueOnce({ error: 'RATE_LIMITED' });
+  expect((await aline('who_search', { query: 'plus tard' })).error).toContain('débordé');
+  expect(await aline('who_search', { query: 'plus tard' })).toHaveProperty('tracks');
 });
 
 test('chains tracks and rounds by itself, then announces the ranking', async () => {
@@ -262,7 +283,6 @@ test('refuses what players should not do', async () => {
   const [theme] = themesOf();
   expect(await aline('who_pick', { theme, trackId: 'a' })).toHaveProperty('error');
   await aline('who_search', { query: 'titre' });
-  expect(await aline('who_search', { query: 'titre' })).toHaveProperty('error');
   expect(await aline('who_pick', { theme: 'Un thème inventé', trackId: 'a' })).toHaveProperty('error');
   await aline('who_pick', { theme, trackId: 'a' });
   expect(await bruno('who_pick', { theme, trackId: 'a' })).toHaveProperty('error');
@@ -288,7 +308,7 @@ test('starts at the chorus but leaves enough music to answer', async () => {
     line(at, 'Voici le refrain du morceau'), line(at + 4, 'Que tout le monde chante ensemble'),
     line(at + 40, 'Voici le refrain du morceau'), line(at + 44, 'Que tout le monde chante ensemble'), line(at + 90, 'Et la fin arrive')].join('\n');
   // D'autres titres que les tests précédents : leurs paroles introuvables sont encore en cache
-  jest.mocked(spotify.searchTracks).mockResolvedValue({ tracks: catalogue.map(track => ({ ...track, title: `Chanson ${track.id}` })) });
+  jest.mocked(spotify.searchTracks).mockResolvedValue({ tracks: catalogue.map(track => ({ ...track, title: `Chanson ${track.id}` })), more: false });
   jest.mocked(globalThis.fetch).mockImplementation(async url => Response.json([{
     trackName: 'Chanson a', artistName: 'Artiste a', duration: 200, instrumental: false, plainLyrics: 'x', syncedLyrics: String(url).includes('Chanson+a') ? song(42) : null,
   }]));

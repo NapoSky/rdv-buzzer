@@ -1391,7 +1391,7 @@ const handleBuzz = (e) => {
           <WhoPlayer
             round={whoRound}
             pseudo={pseudo}
-            ask={(event, data) => new Promise(resolve => socket.emit(event, { roomCode, ...data }, resolve))}
+            ask={(event, data) => new Promise(resolve => socket.timeout(8000).emit(event, { roomCode, ...data }, (lost, answer) => resolve(lost ? { error: 'Connexion trop lente, réessaie.' } : answer)))}
           />
         ) : yearShown ? (
           <YearPicker

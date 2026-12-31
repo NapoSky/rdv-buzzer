@@ -103,6 +103,8 @@ const sendCommand = async (roomCode, command: (api: SpotifyWebApi) => Promise<un
 
     if (error.statusCode === 403) {
       return { success: false, error: 'FORBIDDEN', message: 'Spotify refuse cette commande.' };
+    } else if (error.statusCode === 429) {
+      return { success: false, error: 'RATE_LIMITED', message: 'Spotify est débordé, réessaie dans quelques secondes.' };
     } else if (error.statusCode === 404) {
       return { success: false, error: 'NO_ACTIVE_DEVICE', message: 'Aucun appareil actif trouvé.' };
     }
@@ -142,17 +144,19 @@ const playTrack = (roomCode, trackId: string, positionMs: number) =>
 const SEARCH_LIMIT = 10;
 
 /** Recherche dans le catalogue avec le compte de l'admin : les joueurs n'ont besoin d'aucun compte. */
-const searchTracks = async (roomCode: string, query: string): Promise<{ tracks: FoundTrack[] } | { error: string }> => {
+const searchTracks = async (roomCode: string, query: string, offset = 0): Promise<{ tracks: FoundTrack[]; more: boolean } | { error: string }> => {
   let tracks: FoundTrack[] = [];
+  let more = false;
   const result = await sendCommand(roomCode, async api => {
-    const { body } = await api.searchTracks(query, { limit: SEARCH_LIMIT });
+    const { body } = await api.searchTracks(query, { limit: SEARCH_LIMIT, offset });
+    more = body.tracks.items.length === SEARCH_LIMIT;
     tracks = body.tracks.items.filter(track => track.is_playable !== false).map(({ id, name, artists, album, duration_ms }) => ({
       id, title: name, artist: artists.map(({ name }) => name).join(', '), durationMs: duration_ms,
       // Les images vont de la plus grande à la plus petite
       artworkUrl: album.images?.[1]?.url ?? album.images?.[0]?.url,
     }));
   });
-  return result.success ? { tracks } : { error: result.error };
+  return result.success ? { tracks, more } : { error: result.error };
 };
 const seekPlayback = (roomCode, positionMs: number) => sendCommand(roomCode, api => api.seek(positionMs));
 
