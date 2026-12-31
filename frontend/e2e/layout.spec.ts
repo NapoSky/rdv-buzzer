@@ -1184,7 +1184,9 @@ test.describe('Modes de jeu', () => {
       const song = overlay.getByRole('group', { name: 'Morceau joué' });
       for (const text of [found.title, found.artist]) await expect(song.getByText(text, { exact: true })).toBeInViewport({ ratio: 1 });
       await expect(stage.getByRole('timer')).toHaveCount(0);
-      await page.clock.fastForward(3_500);
+      await page.clock.fastForward(4_000);
+      await expect(overlay).toBeVisible();
+      await page.clock.fastForward(2_500);
       await expect(overlay).toHaveCount(0);
       if (width === 360) await expect(disk).toHaveCSS('animation-name', 'none');
       else await expect(disk).toHaveCSS('animation-play-state', 'running');

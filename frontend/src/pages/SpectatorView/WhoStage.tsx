@@ -8,7 +8,8 @@ import { Mascot, overlayContentClass, overlayFrameClass, purpleOverlayBackground
 import Vinyl from './Vinyl';
 
 const MAX_SCORED_PLAYERS = 6;
-const REVEAL_MS = 2_800;
+// Le fondu de sortie de 450 ms complète les six secondes de révélation.
+const REVEAL_MS = 5_550;
 const STEPS = ['Choisis un thème en secret', 'Trouve le morceau qui colle', 'Devine qui a mis quoi'];
 const ANSWER_LABELS = ['Qui l’a choisi ?', 'Pour quel thème ?'];
 
