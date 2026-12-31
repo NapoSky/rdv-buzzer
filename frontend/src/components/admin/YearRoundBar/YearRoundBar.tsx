@@ -2,6 +2,7 @@ import React from 'react';
 import Button, { buttonClass } from '../../ui/Button';
 import { Input } from '../../ui/Field';
 import { useRoundSeconds } from '../../shared/RoundClock';
+import { resolveWikipedia, wikipediaLookup } from '../../../services/music/wikipedia';
 import type { Track, YearRound } from '../../../types/game';
 
 interface Props {
@@ -12,22 +13,36 @@ interface Props {
   onNext: () => void;
 }
 
-// Sans « - Remastered 2011 » ni « (feat. …) », qui égarent la recherche
-const wikipediaUrl = ({ title = '', artist = '' }: Track) => {
-  const search = `${title.replace(/\s+-\s.*$|\s*[([].*$/g, '') || title} ${artist.split(',')[0]}`;
-  return `https://fr.wikipedia.org/w/index.php?${new URLSearchParams({ search })}`;
-};
-
 /** Suivi de la manche « Quelle année ? », avec l'année que seul l'admin voit et peut corriger. */
 const YearRoundBar = ({ round, track, onYear, onReveal, onNext }: Props) => {
   const phase = round?.phase ?? 'loading';
   const seconds = Math.ceil(useRoundSeconds(round) ?? 0);
+  const wiki = wikipediaLookup(track);
   const status = {
     loading: '📅 Recherche de l’année…',
     unavailable: '📅 Année introuvable : manche Standard, ou saisissez-la',
     playing: `📅 ${seconds} s`,
     revealed: '📅 Année dévoilée',
   }[phase];
+
+  const openWikipedia = async (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!wiki?.artist || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+    // Ouvrir pendant le clic pour garder le nouvel onglet même si la recherche prend du temps.
+    const tab = window.open('about:blank', '_blank');
+    if (!tab) return;
+    event.preventDefault();
+    tab.opener = null;
+    const referrer = tab.document.createElement('meta');
+    referrer.name = 'referrer';
+    referrer.content = 'no-referrer';
+    tab.document.head.append(referrer);
+    tab.document.title = 'Wikipédia';
+    tab.document.body.textContent = 'Recherche sur Wikipédia…';
+
+    const url = await resolveWikipedia(wiki);
+    if (!tab.closed) tab.location.replace(url);
+  };
 
   return (
     <div className="tw:mb-2 tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:rounded-xl tw:bg-brand/10 tw:px-3 tw:py-2 tw:text-[0.9rem]" role="status">
@@ -48,7 +63,7 @@ const YearRoundBar = ({ round, track, onYear, onReveal, onNext }: Props) => {
           <Input type="number" name="year" aria-label="Année du morceau" className="tw:w-22! tw:py-1!" defaultValue={round?.year} required />
           <Button type="submit" size="sm" variant="secondary">{round?.year ? 'Corriger' : 'Valider'}</Button>
         </form>
-        <a className={buttonClass('ghost', 'sm')} href={wikipediaUrl(track)} target="_blank" rel="noreferrer">Wikipédia</a>
+        {wiki && <a className={buttonClass('ghost', 'sm')} href={wiki.searchUrl} onClick={openWikipedia} target="_blank" rel="noopener noreferrer">Wikipédia</a>}
         {phase === 'playing' && <Button size="sm" onClick={onReveal}>Révéler</Button>}
         {phase === 'revealed' && <Button size="sm" onClick={onNext}>Suivant</Button>}
       </div>

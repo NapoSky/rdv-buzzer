@@ -605,8 +605,47 @@ test.describe('Modes de jeu', () => {
     await page.goto('/admin-room?roomCode=ABCDE');
     await expect(page.getByLabel('Année du morceau')).toHaveValue('1984');
     await expect(page.getByText('à vérifier')).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole('link', { name: 'Wikipédia' })).toHaveAttribute('href', /fr\.wikipedia\.org.*search=/);
+    await expect(page.getByRole('link', { name: 'Wikipédia' })).toHaveAttribute('href', 'https://en.wikipedia.org/w/index.php?search=Une+chanson+au+titre+assez+long+Les+Testeurs&fulltext=1');
     for (const name of ['Corriger', 'Révéler', 'Fermer la salle']) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
     expect((await overflow(page)).x).toBe(0);
+  });
+
+  test('« Quelle année ? », admin : Wikipédia ouvre le bon morceau ou les résultats de recherche', async ({ page, context }) => {
+    let send: (event: string, data: unknown) => void;
+    await remember(page, { adminToken: token });
+    await simulate(page, yearPlaying, 'year_round', yearOptions, emit => { send = emit; });
+    await context.route('https://en.wikipedia.org/**', route => route.fulfill({ body: 'Wikipédia' }));
+    const article = {
+      ns: 0, pageid: 42, title: 'Nuit - Lumière (Suite) (song)',
+      extract: 'Nuit - Lumière (Suite) is a song recorded by the French group Les Testeurs.',
+    };
+    let pages: Array<typeof article & { pageprops?: { disambiguation: string } }> = [article];
+    await context.route('https://en.wikipedia.org/w/api.php?**', route => {
+      const requestUrl = new URL(route.request().url());
+      expect(requestUrl.searchParams.get('gsrsearch')).toBe('intitle:"Nuit - Lumière (Suite)" "Les Testeurs"');
+      return route.fulfill({ json: { query: { pages } }, headers: { 'Access-Control-Allow-Origin': '*' } });
+    });
+    await page.goto('/admin-room?roomCode=ABCDE');
+    const wiki = page.getByRole('link', { name: 'Wikipédia' });
+    await expect(wiki).toBeVisible();
+
+    send('music_track_changed', { track: { ...track, id: 't2', title: 'Les Testeurs – Nuit - Lumière (Suite) - Remastered 2011' } });
+    const searchUrl = 'https://en.wikipedia.org/w/index.php?search=Nuit+-+Lumi%C3%A8re+%28Suite%29+Les+Testeurs&fulltext=1';
+    await expect(wiki).toHaveAttribute('href', searchUrl);
+    const [articleTab] = await Promise.all([page.waitForEvent('popup'), wiki.click()]);
+    await articleTab.waitForURL('https://en.wikipedia.org/w/index.php?curid=42');
+    expect(await articleTab.evaluate(() => window.opener)).toBeNull();
+    await articleTab.close();
+
+    pages = [
+      { ...article, extract: 'Nuit - Lumière (Suite) is a song by a different artist. Les Testeurs covered it.' },
+      { ...article, pageid: 43, pageprops: { disambiguation: '' } },
+    ];
+    const [searchTab] = await Promise.all([page.waitForEvent('popup'), wiki.click()]);
+    await searchTab.waitForURL(searchUrl);
+    await searchTab.close();
+
+    send('music_track_changed', { track: { ...track, id: 't3', title: undefined } });
+    await expect(wiki).toHaveCount(0);
   });
 });
