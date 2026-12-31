@@ -487,7 +487,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
             <option value="Titre/Artiste">Titre/Artiste</option>
             <option value={LYRICS_GAME}>Finis les paroles</option>
             <option value={YEAR_GAME}>Quelle année ?</option>
-            <option value={WHO_GAME}>Qui a mis ça ?</option>
+            <option value={WHO_GAME}>Qui a mis ça ? (Spotify uniquement)</option>
           </select>
           {roomOptions.lyricsGame && (
             <small className="tw:mt-1 tw:block tw:opacity-75">
