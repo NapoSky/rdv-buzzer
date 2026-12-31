@@ -194,7 +194,7 @@ const WhoPlayer = ({ round, pseudo, ask }: { round: WhoRound | null; pseudo: str
       : round.phase === 'lobby' ? (
         <>
           <p className={titleClass}>✓ Tu es dans la partie !</p>
-          <p className="tw:m-0">Quand l’admin démarre, tu as une minute pour choisir en secret un thème et un morceau.</p>
+          <p className="tw:m-0">Quand l’admin démarre, tu as {(round.totalMs ?? 60_000) / 1000} secondes pour choisir en secret un thème et un morceau.</p>
           <p className={hintClass}>Ensuite, à toi de deviner qui a mis quoi.</p>
         </>
       ) : round.phase === 'picking' ? <Picker key={round.id} round={round} ask={ask} />

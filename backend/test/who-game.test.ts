@@ -99,6 +99,22 @@ test('waits for the admin, then gives a minute, even out of a pause', async () =
   expect(last()).toMatchObject({ phase: 'picking', notice: expect.stringContaining('au moins 2') });
 });
 
+test('lets the admin change the time to pick, even while it runs', async () => {
+  await admin('who_pick_seconds', { seconds: 90 });
+  await twoPicks();
+  expect(last()).toMatchObject({ totalMs: 90_000 });
+  await jest.advanceTimersByTimeAsync(10_000);
+  await admin('who_pick_seconds', { seconds: 105 });
+  expect(last()).toMatchObject({ totalMs: 105_000, remainingMs: 95_000 });
+  expect(events.filter(({ name }) => name === 'room_options_updated').at(-1).payload.whoPickSeconds).toBe(105);
+  await admin('who_pick_seconds', { seconds: 1 });
+  expect(last()).toMatchObject({ phase: 'picking', totalMs: 15_000, remainingMs: 5_000 });
+  await admin('who_pick_seconds', { seconds: 9_999 });
+  expect(last().totalMs).toBe(300_000);
+  expect(await admin('who_pick_seconds', { seconds: 'dix' })).toHaveProperty('error');
+  expect(await aline('who_pick_seconds', { seconds: 90 })).toHaveProperty('error');
+});
+
 test('starts the music by itself at the end of the minute', async () => {
   await twoPicks();
   await jest.advanceTimersByTimeAsync(58_000);

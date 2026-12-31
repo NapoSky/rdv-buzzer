@@ -766,7 +766,7 @@ test.describe('Modes de jeu', () => {
     await simulate(page, whoPicking, 'who_round', whoOptions, emit => { send = emit; });
     await page.goto('/admin-room?roomCode=ABCDE');
     await expect(page.getByRole('button', { name: 'Lancer', exact: true })).toBeVisible();
-    for (const [round, ...buttons] of [[whoLobby, 'Démarrer'], [{ ...whoPicking, notice: 'Aucun appareil actif : lance un morceau dans Spotify, puis réessaie.' }, 'Autres thèmes', 'Lancer'], [whoGuessing, 'Révéler'], [whoRevealed, 'Suivant']] as const) {
+    for (const [round, ...buttons] of [[whoLobby, 'Démarrer', 'Plus de temps pour choisir'], [{ ...whoPicking, notice: 'Aucun appareil actif : lance un morceau dans Spotify, puis réessaie.' }, 'Autres thèmes', 'Lancer', 'Plus de temps pour choisir'], [whoGuessing, 'Révéler'], [whoRevealed, 'Suivant']] as const) {
       send('who_round', round);
       for (const name of [...buttons, 'Fermer la salle']) await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
       expect((await overflow(page)).x).toBe(0);

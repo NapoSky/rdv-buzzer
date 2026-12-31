@@ -87,6 +87,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     yearGame: false,
     yearAnswerSeconds: 15,
     whoGame: false,
+    whoPickSeconds: 60,
     pointsCorrect: 10,
     pointsWrong: 9,
     penaltyDelay: 5,
@@ -491,10 +492,28 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
           )}
           {roomOptions.whoGame && (
             <small className="tw:mt-1 tw:block tw:opacity-75">
-              Chacun a une minute pour choisir en secret un thème et un morceau sur son téléphone, puis tout le monde devine : 1 point pour la personne, 1 point pour le thème. Spotify est nécessaire, et c’est mieux à partir de 4 joueurs.
+              Chacun choisit en secret un thème et un morceau sur son téléphone, puis tout le monde devine : 1 point pour la personne, 1 point pour le thème. Spotify est nécessaire, et c’est mieux à partir de 4 joueurs.
             </small>
           )}
         </Field>
+
+        {roomOptions.whoGame && (
+          <Field
+            label="Temps pour choisir un morceau (secondes) :"
+            htmlFor="whoPickSeconds"
+            hint="La musique part avant la fin si tout le monde a choisi. Réglable aussi pendant la partie."
+          >
+            <Input
+              type="number"
+              id="whoPickSeconds"
+              name="whoPickSeconds"
+              value={roomOptions.whoPickSeconds}
+              onChange={handleOptionChange}
+              min="15"
+              max="300"
+            />
+          </Field>
+        )}
 
         {roomOptions.yearGame && (
           <Field

@@ -1161,7 +1161,13 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
             </div>
           </div>
           {currentRoomOptions.whoGame && whoRound && (
-            <WhoRoundBar round={whoRound} onNext={whoNext} onThemes={() => askWho('who_themes')} />
+            <WhoRoundBar
+              round={whoRound}
+              onNext={whoNext}
+              onThemes={() => askWho('who_themes')}
+              pickSeconds={currentRoomOptions.whoPickSeconds ?? 60}
+              onPickSeconds={seconds => askWho('who_pick_seconds', { seconds })}
+            />
           )}
           {currentRoomOptions.yearGame && currentTrackInfo && (
             <YearRoundBar

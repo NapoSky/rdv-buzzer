@@ -48,7 +48,9 @@ interface Game {
 // Quatre thèmes du même ton se confondraient ; les personnels aident à démasquer les joueurs
 const DRAW = { wtf: 2, chill: 1, perso: 1 };
 const MIN_PICKS = 2;
-const PICK_MS = 60_000;
+const DEFAULT_PICK_S = 60;
+const MIN_PICK_S = 15;
+const MAX_PICK_S = 300;
 // Tout le monde est prêt : le temps de lever les yeux vers l'écran
 const ALL_READY_MS = 3_000;
 const GUESS_MS = 30_000;
@@ -105,8 +107,11 @@ function gameOf(roomCode?: string) {
 
 const isCurrent = (room: RoomState, game: Game) => roomModule.Room.get(room.code) === room && games.get(room) === game;
 
+const pickMs = ({ options }: RoomState) => (options.whoPickSeconds ?? DEFAULT_PICK_S) * 1000;
+export const validPickSeconds = (seconds: number) => Math.min(MAX_PICK_S, Math.max(MIN_PICK_S, Math.round(seconds)));
+
 /** Identique pour tous, admin compris : il peut jouer depuis son téléphone. Rien n'y trahit l'auteur avant la révélation. */
-function describe(game: Game) {
+function describe(room: RoomState, game: Game) {
   const { id, phase, themes, picks, order, index, guesses, results, running } = game;
   const current = order[index];
   return {
@@ -120,7 +125,7 @@ function describe(game: Game) {
     answered: guesses.size,
     expected: game.expected,
     notice: game.notice,
-    totalMs: phase === 'picking' ? PICK_MS : GUESS_MS,
+    totalMs: phase === 'lobby' || phase === 'picking' ? pickMs(room) : GUESS_MS,
     remainingMs: game.remainingMs === undefined ? undefined : Math.max(0, Math.round(game.remainingMs)),
     running,
     answer: phase === 'revealed' ? { who: current.pseudo, theme: current.theme } : undefined,
@@ -128,7 +133,7 @@ function describe(game: Game) {
   };
 }
 
-const publish = (server: Server, room: RoomState, game: Game) => server.to(room.code).emit('who_round', describe(game));
+const publish = (server: Server, room: RoomState, game: Game) => server.to(room.code).emit('who_round', describe(room, game));
 
 /** Compte à rebours, figé tant que `held`. */
 function countDown(server: Server, room: RoomState, game: Game, { ms, held, onTick, onEnd }: {
@@ -157,7 +162,7 @@ function countDown(server: Server, room: RoomState, game: Game, { ms, held, onTi
   }, TICK_MS);
 }
 
-/** Nouveau tirage : chacun a une minute pour choisir, et la musique part dès que tout le monde est prêt. */
+/** Nouveau tirage : chacun choisit dans le temps imparti, et la musique part dès que tout le monde est prêt. */
 function startPicking(server: Server, room: RoomState, previous: Game) {
   if (previous.phase === 'revealed') void spotify.pausePlayback(room.code);
   // Se connecter à Spotify fait quitter la page à l'admin, ce qui met la partie en pause : démarrer la lève
@@ -170,11 +175,11 @@ function startPicking(server: Server, room: RoomState, previous: Game) {
   game.expected = waiting().length;
   const onEnd = () => {
     if (game.picks.size >= MIN_PICKS) return void launch(server, room, game);
-    game.notice = `Il faut au moins ${MIN_PICKS} morceaux : une minute de plus.`;
-    countDown(server, room, game, pickingTime);
+    game.notice = `Il faut au moins ${MIN_PICKS} morceaux : le compteur repart.`;
+    pick();
   };
-  const pickingTime = {
-    ms: PICK_MS,
+  const pick = () => countDown(server, room, game, {
+    ms: pickMs(room),
     held: () => room.paused,
     onEnd,
     onTick: () => {
@@ -186,8 +191,8 @@ function startPicking(server: Server, room: RoomState, previous: Game) {
       game.expected = players.length;
       publish(server, room, game);
     },
-  };
-  countDown(server, room, game, pickingTime);
+  });
+  pick();
 }
 
 /** Lance le morceau suivant. Un échec laisse les choix intacts : l'admin peut réessayer. */
@@ -274,7 +279,7 @@ export function sendWhoRound(socket: Socket, roomCode: string) {
   const pseudo = room.players[socket.id]?.pseudo;
   const pick = game.picks.get(pseudo);
   socket.emit('who_round', {
-    ...describe(game),
+    ...describe(room, game),
     mine: { pick: pick && { theme: pick.theme, track: pick.track }, guess: game.guesses.get(pseudo) },
   });
 }
@@ -349,6 +354,21 @@ export function attachWhoGameHandlers(socket: Socket, server: Server) {
     if (game.phase === 'picking' && game.picks.size < MIN_PICKS) return { error: `Il faut au moins ${MIN_PICKS} morceaux.` };
     if (game.phase === 'revealed' && game.index + 1 >= game.order.length) return startPicking(server, room, game);
     await launch(server, room, game);
+  });
+
+  // En plein choix, le compteur en cours suit le réglage
+  listen('who_pick_seconds', true, ({ room, game }, { seconds }) => {
+    if (!Number.isFinite(seconds)) return { error: 'Durée invalide' };
+    const before = pickMs(room);
+    room.options.whoPickSeconds = validPickSeconds(seconds);
+    if (game.phase === 'picking' && game.remainingMs !== undefined) {
+      game.remainingMs = Math.max(ALL_READY_MS, game.remainingMs + pickMs(room) - before);
+    }
+    server.to(room.code).emit('room_options_updated', room.options);
+    publish(server, room, game);
+    roomModule.Room.persistToRedis(room.code).catch(error => {
+      logger.error('WHO_GAME', 'Erreur de persistence Redis', error);
+    });
   });
 
   listen('who_themes', true, ({ room, game }) => {

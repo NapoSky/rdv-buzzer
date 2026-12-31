@@ -27,6 +27,8 @@ export interface RoomOptions {
   yearAnswerSeconds?: number;
   /** « Qui a mis ça ? » : salle Standard où chacun propose un morceau en secret depuis son téléphone. */
   whoGame?: boolean;
+  /** « Qui a mis ça ? » : temps pour choisir son morceau ; absent : 60 secondes. */
+  whoPickSeconds?: number;
 }
 
 export interface Player {

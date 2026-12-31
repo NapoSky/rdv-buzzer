@@ -12,7 +12,7 @@ import analyticsService = require('../../services/analyticsService');
 import { lyricsDetail } from '../../services/lyricsService';
 import { verifyToken } from '../../services/authService';
 import { attachLyricsGameHandlers, sendRound } from '../../services/lyricsGameService';
-import { attachWhoGameHandlers, sendWhoRound } from '../../services/whoGameService';
+import { attachWhoGameHandlers, sendWhoRound, validPickSeconds } from '../../services/whoGameService';
 import { attachYearGameHandlers, sendYearRound } from '../../services/yearGameService';
 
 const unauthorized = { error: 'Session administrateur expirée, reconnectez-vous', unauthorized: true };
@@ -114,6 +114,7 @@ function handleCreateRoom(socket, { token, ...options }, callback) {
 
     if (options?.whoGame === true && !validatedOptions.lyricsGame && !validatedOptions.yearGame) {
       validatedOptions.whoGame = true;
+      if (Number.isFinite(options.whoPickSeconds)) validatedOptions.whoPickSeconds = validPickSeconds(options.whoPickSeconds);
       validatedOptions.roomType = 'Standard';
     }
 
