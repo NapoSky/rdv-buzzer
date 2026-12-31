@@ -1,15 +1,17 @@
+import { randomUUID } from 'node:crypto';
+import type { RoomState } from '../../types/game';
 import { roomMusicProviderId } from '../../types/music';
 // src/socket/handlers/playerHandlers.js
 import modelsRoomModule = require('../../models/Room');
 const { Room, defaultRoomOptions } = modelsRoomModule;
 import logger = require('../../utils/logger');
 import BuzzhandlersModule = require('./buzzHandlers');
-const { handleDisableBuzzer, handleResetBuzzer } = BuzzhandlersModule; // Garder ces imports
+const { handleDisableBuzzer, handleResetBuzzer, hasPendingBuzz } = BuzzhandlersModule; // Garder ces imports
 import SpectatorhandlersModule = require('./spectatorHandlers');
 const { syncSpectatorsAfterScoreUpdate } = SpectatorhandlersModule; // NOUVEAU: Import pour sync spectateurs
 import analyticsService = require('../../services/analyticsService'); // NOUVEAU: Import pour analytics
 import { emitWithTrack } from '../../services/musicTrack';
-import { markSolved } from '../../services/lyricsGameService';
+import { lyricsCutRemaining, markSolved, restoreLyricsCut } from '../../services/lyricsGameService';
 
 /**
  * Gère l'ajustement manuel du score par l'admin
@@ -93,6 +95,15 @@ function handleJudgeAnswer(socket, io, data) {
     const previousScore = player.score || 0;
     const newScore = Math.max(0, previousScore + scoreChange);
     player.score = newScore;
+    const previousJudgment: RoomState['lastJudgment'] = room.firstBuzz === playerId ? {
+      id: randomUUID(),
+      playerId,
+      points: newScore - previousScore,
+      artistFound: room.artistFound,
+      titleFound: room.titleFound,
+      trackChangedAt: room.trackChangedAt,
+      lyricsRemainingMs: lyricsCutRemaining(room),
+    } : undefined;
     // --- FIN MODIFICATION SCORE ---
 
     // --- 2. Mise à jour État Spotify ---
@@ -126,6 +137,7 @@ function handleJudgeAnswer(socket, io, data) {
     }
     
     Room.updateTrackFoundStatus(roomCode, newArtistFound, newTitleFound);
+    room.lastJudgment = previousJudgment;
     if (isCorrectJudgment) markSolved(room);
 
     // --- 3. Émissions Socket ---
@@ -147,8 +159,9 @@ function handleJudgeAnswer(socket, io, data) {
     });
 
     // Émettre l'événement spécifique au jugement avec l'état Spotify
-    emitWithTrack(io, roomCode, 'judge_answer', trackInfo => ({
+    emitWithTrack(io, roomCode, 'judge_answer', (trackInfo, forAdmin) => ({
         trackInfo,
+        ...(forAdmin && { undoJudgmentId: previousJudgment?.id }),
         artistFound: room.artistFound,
         titleFound: room.titleFound,
         // Absent des révélations forcées : seul un vrai jugement anime la vue spectateur
@@ -231,7 +244,8 @@ function handleJudgeAnswer(socket, io, data) {
       Room.setJudgmentInProgress(roomCode, false);
       logger.info('PLAYERS', 'Fin du jugement (incorrect/pénalité) - buzzs débloqués', { roomCode, playerId });
     }
-    // Si la réponse est incorrecte MAIS que la piste est trouvée (cas rare ?), on a déjà fait le reset général plus haut.
+    // Seule la pénalité créée par ce verdict doit être levée à l'annulation.
+    if (previousJudgment) previousJudgment.penalty = player.penalty;
 
   } catch (error) {
     logger.error('PLAYERS', 'Erreur lors du jugement de la réponse', error);
@@ -264,12 +278,7 @@ function handleForceShowTitle(socket, io, data) {
     // Si le titre n'est pas déjà trouvé
     if (!room.titleFound) {
       logger.info('PLAYERS', `Admin force l'affichage du titre pour la salle ${roomCode}`);
-      room.titleFound = true; // Mettre à jour l'état
-
-      // Recalculer si la piste est entièrement trouvée
-      const roomType = room.options?.roomType || 'Standard';
-      room.trackIsFullyFound = (roomType === 'Standard' && (room.artistFound || room.titleFound)) ||
-                               (roomType === 'Titre/Artiste' && room.artistFound && room.titleFound);
+      Room.updateTrackFoundStatus(roomCode, room.artistFound, true);
 
       // Émettre l'événement 'judge_answer' pour notifier tous les clients du nouvel état
       emitWithTrack(io, roomCode, 'judge_answer', trackInfo => ({
@@ -308,12 +317,7 @@ function handleForceShowArtist(socket, io, data) {
     // Si l'artiste n'est pas déjà trouvé
     if (!room.artistFound) {
       logger.info('PLAYERS', `Admin force l'affichage de l'artiste pour la salle ${roomCode}`);
-      room.artistFound = true; // Mettre à jour l'état
-
-      // Recalculer si la piste est entièrement trouvée
-      const roomType = room.options?.roomType || 'Standard';
-      room.trackIsFullyFound = (roomType === 'Standard' && (room.artistFound || room.titleFound)) ||
-                               (roomType === 'Titre/Artiste' && room.artistFound && room.titleFound);
+      Room.updateTrackFoundStatus(roomCode, true, room.titleFound);
 
       // Émettre l'événement 'judge_answer' pour notifier tous les clients du nouvel état
       emitWithTrack(io, roomCode, 'judge_answer', trackInfo => ({
@@ -349,12 +353,7 @@ function handleForceHideTitle(socket, io, data) {
     if (room.titleFound) {
       logger.info('PLAYERS', `Admin force le masquage du titre pour la salle ${roomCode}`);
       const wasFullyFound = room.trackIsFullyFound; // Sauvegarder l'état avant modif
-      room.titleFound = false; // Mettre à jour l'état
-
-      // Recalculer si la piste est entièrement trouvée
-      const roomType = room.options?.roomType || 'Standard';
-      room.trackIsFullyFound = (roomType === 'Standard' && (room.artistFound || room.titleFound)) ||
-                               (roomType === 'Titre/Artiste' && room.artistFound && room.titleFound);
+      Room.updateTrackFoundStatus(roomCode, room.artistFound, false);
 
       // Émettre l'événement 'judge_answer' pour notifier tous les clients du nouvel état
       emitWithTrack(io, roomCode, 'judge_answer', trackInfo => ({
@@ -390,12 +389,7 @@ function handleForceHideArtist(socket, io, data) {
     if (room.artistFound) {
       logger.info('PLAYERS', `Admin force le masquage de l'artiste pour la salle ${roomCode}`);
        const wasFullyFound = room.trackIsFullyFound; // Sauvegarder l'état avant modif
-      room.artistFound = false; // Mettre à jour l'état
-
-      // Recalculer si la piste est entièrement trouvée
-      const roomType = room.options?.roomType || 'Standard';
-      room.trackIsFullyFound = (roomType === 'Standard' && (room.artistFound || room.titleFound)) ||
-                               (roomType === 'Titre/Artiste' && room.artistFound && room.titleFound);
+      Room.updateTrackFoundStatus(roomCode, false, room.titleFound);
 
       // Émettre l'événement 'judge_answer' pour notifier tous les clients du nouvel état
       emitWithTrack(io, roomCode, 'judge_answer', trackInfo => ({
@@ -453,6 +447,44 @@ function handleNextQuestion(socket, io, data) {
   }
 }
 
+function undoJudgment(socket, io, data, callback) {
+  const reply = typeof callback === 'function' ? callback : () => {};
+  const room = Room.get(data?.roomCode);
+  if (!room || room.adminId !== socket.id) return reply({ error: 'Non autorisé' });
+
+  const previous = room.lastJudgment;
+  const player = previous && room.players[previous.playerId];
+  if (!previous || previous.id !== data.judgmentId || previous.trackChangedAt !== room.trackChangedAt
+      || !player || player.disconnected || room.firstBuzz || room.judgmentInProgress || hasPendingBuzz(room.code)) {
+    return reply({ error: 'Ce verdict ne peut plus être annulé.' });
+  }
+
+  player.score = Math.max(0, player.score - previous.points);
+  if (player.penalty === previous.penalty) delete player.penalty;
+  player.buzzed = true;
+  const buzz = { roomCode: room.code, playerId: previous.playerId, buzzedBy: player.pseudo, restored: true };
+  Room.updateTrackFoundStatus(room.code, previous.artistFound, previous.titleFound);
+  Room.setFirstBuzz(room.code, previous.playerId);
+  Room.setLastBuzz(room.code, buzz);
+  analyticsService.updateBuzzVerdict(room.code, previous.playerId, 'pending');
+
+  // Le buzz est restauré avant de republier le passage, pour que son compteur reste figé.
+  if (previous.lyricsRemainingMs !== undefined) restoreLyricsCut(io, room, previous.lyricsRemainingMs);
+
+  io.to(room.code).emit('update_players', room.players);
+  emitWithTrack(io, room.code, 'judge_answer', trackInfo => ({
+    trackInfo,
+    artistFound: room.artistFound,
+    titleFound: room.titleFound,
+    undone: true,
+  }));
+  io.to(room.code).emit('buzzed', buzz);
+  Room.persistToRedis(room.code).catch(error => {
+    logger.error('ROOM_PERSIST', 'Erreur après annulation du verdict', error);
+  });
+  reply({ success: true });
+}
+
 /**
  * Attache les événements de joueur au socket
  * @param {Socket} socket - Socket client
@@ -461,6 +493,7 @@ function handleNextQuestion(socket, io, data) {
 function attachEvents(socket, io) {
   // Événement pour le jugement d'un buzz (affecte score ET buzzer)
   socket.on('judge_response', (data) => handleJudgeAnswer(socket, io, data));
+  socket.on('undo_judgment', (data, callback) => undoJudgment(socket, io, data, callback));
 
   // Événement pour l'ajustement manuel (affecte score SEULEMENT)
   socket.on('adjust_score', (data) => handleAdjustScore(socket, io, data));

@@ -278,13 +278,13 @@ function updateBuzzVerdict(roomCode, winnerSocketId, verdict) {
   });
   
   // Trouver le buzz le plus récent de ce joueur
-  const buzzEvent = analytics.buzzHistory.find(event => 
-    event.winnerSocketId === winnerSocketId && event.verdict === 'pending'
+  const buzzEvent = analytics.buzzHistory.find(event =>
+    event.winnerSocketId === winnerSocketId && (event.verdict === 'pending') !== (verdict === 'pending')
   );
   
   if (buzzEvent) {
     buzzEvent.verdict = verdict;
-    buzzEvent.judgedAt = Date.now();
+    buzzEvent.judgedAt = verdict === 'pending' ? null : Date.now();
     logger.info('ANALYTICS', 'Verdict mis à jour avec succès', {
       roomCode,
       winnerSocketId,

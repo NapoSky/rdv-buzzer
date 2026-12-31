@@ -37,6 +37,10 @@ function Changelog() {
         {
           type: "fix",
           text: "Dans tous les modes, les paroles restent à l’écran et se figent quand le lecteur est en pause. Elles reprennent avec la musique."
+        },
+        {
+          type: "improvement",
+          text: "L’animateur peut relancer un changement de piste bloqué ou annuler le dernier verdict pour rouvrir le jugement."
         }
       ]
     },

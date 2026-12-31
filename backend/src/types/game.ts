@@ -77,6 +77,16 @@ export interface RoomState {
   paused: boolean;
   firstBuzz: string | null;
   lastBuzz: object | null;
+  lastJudgment?: {
+    id: string;
+    playerId: string;
+    points: number;
+    penalty?: Player['penalty'];
+    artistFound: boolean;
+    titleFound: boolean;
+    trackChangedAt?: number;
+    lyricsRemainingMs?: number;
+  };
   judgmentInProgress: boolean;
   options: RoomOptions;
   currentTrack: Track | null;

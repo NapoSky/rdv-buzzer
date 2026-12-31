@@ -23,10 +23,10 @@ export function updateMusicPlayback(server: Server, room: RoomState, playback: P
 }
 
 /** Envoie la piste complète à l'admin, et aux autres seulement ce qui a été trouvé. */
-export function emitWithTrack(server: Server, roomCode: string, event: string, payload: (track: Track | null) => object) {
+export function emitWithTrack(server: Server, roomCode: string, event: string, payload: (track: Track | null, forAdmin: boolean) => object) {
   const { adminId, currentTrack } = roomModule.Room.get(roomCode);
-  if (adminId) server.to(adminId).emit(event, payload(currentTrack));
-  server.to(roomCode).except(adminId ?? []).emit(event, payload(roomModule.Room.getPublicTrack(roomCode)));
+  if (adminId) server.to(adminId).emit(event, payload(currentTrack, true));
+  server.to(roomCode).except(adminId ?? []).emit(event, payload(roomModule.Room.getPublicTrack(roomCode), false));
 }
 
 export function publishMusicTrack(server: Server, roomCode: string, track: Track | null, event = 'music_track_changed') {

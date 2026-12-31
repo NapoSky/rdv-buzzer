@@ -369,6 +369,26 @@ test('admin : un jeton refusé par le serveur ramène à l’accueil', async ({ 
   await expect(page).toHaveURL(/5199\/$/);
 });
 
+test('admin : annuler le verdict rouvre le jugement du même joueur', async ({ page }) => {
+  const owner = await connect();
+  const { roomCode } = await emit(owner, 'create_room', { token, roomType: 'Standard', saveRoom: false });
+  const player = await connect();
+  await emit(player, 'join_room', { roomCode, pseudo: 'Aline' });
+  await remember(page, { adminToken: token });
+  await page.goto(`/admin-room?roomCode=${roomCode}`);
+  const row = page.getByRole('row', { name: /Aline/ });
+  await expect(row).toBeVisible();
+
+  await emit(player, 'buzz', { roomCode, clientTimestamp: Date.now() });
+  const dialog = page.getByRole('dialog', { name: 'Buzz reçu' });
+  await expect(dialog.getByText('Aline', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Mauvaise réponse' }).click();
+  await page.getByRole('button', { name: 'Annuler le verdict' }).click();
+  await expect(dialog.getByText('Aline', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Bonne réponse' }).click();
+  await expect(row.getByRole('cell', { name: '10', exact: true })).toBeVisible();
+});
+
 test.describe('Modes de jeu', () => {
   // Serveur simulé : une vraie manche demanderait un lecteur de musique et les paroles en ligne
   const options = { roomType: 'Standard', lyricsGame: true, musicProvider: 'youtube' };
@@ -822,5 +842,39 @@ test.describe('Modes de jeu', () => {
     const advance = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/spotify/next/ABCDE'));
     send('year_next', { roundId: yearPlaying.id });
     await advance;
+  });
+
+  test('« Quelle année ? », admin : peut relancer un changement de piste bloqué', async ({ page }) => {
+    let send: (event: string, data: unknown) => void;
+    let attempts = 0;
+    await page.clock.install();
+    await remember(page, { adminToken: token });
+    await page.route(/\/api\/spotify\/(status|mute|unmute|next)\/ABCDE$/, route => {
+      const next = new URL(route.request().url()).pathname.includes('/next/');
+      const refused = next && ++attempts === 1;
+      return route.fulfill({
+        headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,content-type' },
+        json: refused ? { success: false, message: 'Aucun appareil actif.' } : { success: true, connected: true },
+      });
+    });
+    await simulate(page, yearRevealed, 'year_round', { ...yearOptions, musicProvider: 'spotify' }, emit => { send = emit; });
+    await page.goto('/admin-room?roomCode=ABCDE');
+    await expect(page.getByRole('button', { name: 'Piste suivante' })).toBeEnabled();
+
+    send('year_next', { roundId: yearRevealed.id });
+    await expect(page.getByText('Aucun appareil actif.')).toBeVisible();
+    const retry = page.getByRole('button', { name: 'Réessayer' });
+    await retry.click();
+    await expect.poll(() => attempts).toBe(2);
+    await page.clock.runFor(100);
+    await page.clock.fastForward(9_000);
+    await expect(page.getByText('La piste suivante n’a pas démarré.')).toBeVisible();
+    await retry.click();
+    await expect.poll(() => attempts).toBe(3);
+
+    send('spotify_track_changed', { track: { ...track, id: 'suivante' } });
+    await expect(page.getByText('Changement de piste…')).toHaveCount(0);
+    await page.clock.fastForward(9_000);
+    await expect(retry).toHaveCount(0);
   });
 });

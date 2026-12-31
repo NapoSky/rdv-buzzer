@@ -497,6 +497,30 @@ test('lets the admin stay on the track after the reveal', async () => {
   expect(named('lyrics_next')).toHaveLength(0);
 });
 
+test('undoing a correct verdict restores the same cut and cancels the next track', async () => {
+  const room = start(lrc);
+  room.players.p = { pseudo: 'Testeur', score: 0, isAdmin: false, disconnected: false, buzzed: true };
+  await report(17_000);
+  jest.advanceTimersByTime(15_000);
+  Room.setFirstBuzz(roomCode, 'p');
+  const handlers: Record<string, (data: object, callback?: (response: object) => void) => void> = {};
+  playerHandlers.attachEvents({ id: 'admin', on: (name: string, handler: typeof handlers[string]) => { handlers[name] = handler; } }, server);
+  handlers.judge_response({ roomCode, playerId: 'p', judgment: 'correct' });
+  const judgmentId = room.lastJudgment?.id;
+  jest.advanceTimersByTime(1_000);
+  expect(last(roomCode)).toMatchObject({ phase: 'revealed' });
+
+  const reply = jest.fn();
+  handlers.undo_judgment({ roomCode, judgmentId }, reply);
+  expect(reply).toHaveBeenCalledWith({ success: true });
+  expect(last(roomCode)).toMatchObject({ phase: 'cut', words: 6, running: false });
+  expect(last(roomCode).answer).toBeUndefined();
+  expect(room.firstBuzz).toBe('p');
+  expect(room.players.p.score).toBe(0);
+  jest.advanceTimersByTime(20_000);
+  expect(named('lyrics_next')).toHaveLength(0);
+});
+
 test('waits for the admin when tracks do not follow on automatically', async () => {
   const room = start(lrc, { lyricsAutoNext: false });
   await report(17_000);

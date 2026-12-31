@@ -40,6 +40,7 @@ const DEFAULT_ROOM_OPTIONS: RoomOptions = {
   saveRoom: true,
 };
 
+const NEXT_TRACK_TIMEOUT_MS = 8_000;
 const sortButton = 'tw:max-md:px-3 tw:short:py-2.5';
 
 const cell = 'tw:border-0 tw:border-b tw:border-solid tw:border-[#dee2e6] tw:px-4 tw:py-[0.65rem] tw:align-middle tw:max-[993px]:px-3 tw:max-[993px]:py-[0.55rem] tw:max-md:px-2 tw:max-md:py-[0.45rem] tw:max-[481px]:px-[0.3rem] tw:max-[481px]:py-[0.35rem] tw:short:py-[0.35rem] tw:dark:border-white/20';
@@ -84,6 +85,9 @@ function AdminRoomView() {
   const [paused, setPaused] = useState(false);
   const [scoreUpdates, setScoreUpdates] = useState({});
   const [buzzedPlayer, setBuzzedPlayer] = useState(null);
+  const [undoJudgmentId, setUndoJudgmentId] = useState<string>();
+  const [undoPending, setUndoPending] = useState(false);
+  const judgmentPlayback = useRef<Promise<unknown>>(undefined);
   // ✅ AJOUT : Référence pour forcer l'affichage de la modal
   const forceModalRef = useRef(null);
   const isModalForcedRef = useRef(false);
@@ -134,13 +138,56 @@ function AdminRoomView() {
   const yearRound = useYearRound(getSocket());
   const placesTracks = !!(currentRoomOptions.yearGame
     || (currentRoomOptions.lyricsGame && !paused && lyricsRound?.phase !== 'listening'));
+  const [nextStatus, setNextStatus] = useState<{ pending: boolean; message?: string }>();
+  const nextAttempt = useRef<{ track: Track | null; pending: boolean; timer?: ReturnType<typeof setTimeout> }>(null);
+
+  useEffect(() => {
+    setNextStatus(undefined);
+    return () => {
+      clearTimeout(nextAttempt.current?.timer);
+      nextAttempt.current = null;
+    };
+  }, [roomCode, provider]);
+
+  const confirmNextTrack = (track: Track | null) => {
+    const attempt = nextAttempt.current;
+    if (!attempt || !track) return;
+    if (track.id === attempt.track?.id && track.playlistInfo?.id === attempt.track?.playlistInfo?.id
+        && track.playlistInfo?.position === attempt.track?.playlistInfo?.position) return;
+    clearTimeout(attempt.timer);
+    nextAttempt.current = null;
+    setNextStatus(undefined);
+  };
+
   const nextTrack = async () => {
-    if (!musicConnected) return;
-    if (placesTracks) await silence();
-    await runMusicCommand(provider.next);
+    if (!provider || nextAttempt.current?.pending) return;
+    const attempt: NonNullable<typeof nextAttempt.current> = { track: currentTrackInfo, pending: true };
+    nextAttempt.current = attempt;
+    setNextStatus({ pending: true });
+    const fail = (message: string) => {
+      if (nextAttempt.current !== attempt) return;
+      attempt.pending = false;
+      setNextStatus({ pending: false, message });
+      if (placesTracks) void restore();
+    };
+
+    try {
+      if (!musicConnected && !await refreshStatus()) return fail('Le lecteur est déconnecté.');
+      if (nextAttempt.current !== attempt) return;
+      if (placesTracks) await silence();
+      if (nextAttempt.current !== attempt) return;
+      const result = await provider.next(roomCode) as { success?: boolean; message?: string } | undefined;
+      if (nextAttempt.current !== attempt) return;
+      if (result?.success === false) return fail(result.message || 'Le lecteur a refusé le changement de piste.');
+      attempt.timer = setTimeout(() => fail('La piste suivante n’a pas démarré.'), NEXT_TRACK_TIMEOUT_MS);
+    } catch (error) {
+      console.error('Erreur lors du changement de piste', error);
+      fail('Le changement de piste a échoué.');
+    }
   };
   const lyricsCutCommand = useRef<Promise<void>>(undefined);
   const requestNextTrack = () => {
+    if (nextAttempt.current?.pending) return;
     if (currentRoomOptions.yearGame && yearRound?.phase === 'revealed') {
       getSocket().emit('year_next', { roomCode, roundId: yearRound.id });
     } else {
@@ -209,6 +256,8 @@ function AdminRoomView() {
         setPaused(joinResponse.paused);
         if (joinResponse.players) setPlayers(joinResponse.players);
         setCurrentTrackInfo(joinResponse.currentTrack || null);
+        confirmNextTrack(joinResponse.currentTrack);
+        setUndoJudgmentId(joinResponse.undoJudgmentId);
         if (reconnecting) {
           clearTimeout(clearBuzzTimeoutRef.current);
           forceModalRef.current = null;
@@ -312,10 +361,17 @@ function AdminRoomView() {
       return;
     }
     
+    setUndoJudgmentId(undefined);
+    const restored = data.restored === true;
+    if (restored) {
+      lastProcessedBuzzRef.current = null;
+      setIsProcessingJudgment(false);
+    }
+
     // ✅ PROTECTION 1 : Bloquer pendant jugement pour éviter remplacement de modal
     // L'admin doit finir son jugement avant qu'un nouveau buzz puisse s'afficher
     // Le backend émettra 'reset_buzzer' après jugement, ce qui débloquera
-    if (isProcessingJudgment) {
+    if (!restored && isProcessingJudgment) {
       console.log("[AdminRoomView] 🚫 Buzz mis en attente - jugement en cours:", {
         buzzEnCours: buzzedPlayer?.pseudo,
         nouveauBuzz: data.buzzedBy,
@@ -329,7 +385,7 @@ function AdminRoomView() {
     // ✅ PROTECTION 2 : Si modal déjà affichée sans jugement en cours
     // L'admin n'a pas encore cliqué → STOCKER pour afficher après son action
     // (Évite de remplacer la modal pendant que l'admin la regarde)
-    if (buzzedPlayer && !isProcessingJudgment) {
+    if (!restored && buzzedPlayer && !isProcessingJudgment) {
       console.log("[AdminRoomView] 🚫 Buzz mis en attente - modal déjà affichée:", {
         lockedPlayer: buzzedPlayer.pseudo,
         newPlayer: data.buzzedBy,
@@ -353,7 +409,7 @@ function AdminRoomView() {
       return;
     }
     
-    lastProcessedBuzzRef.current = { key: buzzKey, timestamp: now };
+    if (!restored) lastProcessedBuzzRef.current = { key: buzzKey, timestamp: now };
     
     if (clearBuzzTimeoutRef.current) {
       console.log("[AdminRoomView] 🛑 Annulation timeout précédent");
@@ -372,14 +428,21 @@ function AdminRoomView() {
       console.log("[AdminRoomView] ✅ Buzz player défini:", newBuzzedPlayer);
     }, 1);
     
-    try {
-      const currentlyConnected = await refreshStatus();
-      if (currentlyConnected && !lyricsCut) {
-        await provider?.pause(roomCode);
+    const previousPlayback = judgmentPlayback.current;
+    const pauseForBuzz = async () => {
+      try {
+        if (restored) await previousPlayback?.catch(() => {});
+        const currentlyConnected = await refreshStatus();
+        if (currentlyConnected && (!lyricsCut || restored) && forceModalRef.current === newBuzzedPlayer) {
+          await provider?.pause(roomCode);
+        }
+      } catch (error) {
+        console.error('Erreur de mise en pause de la lecture:', error);
       }
-    } catch (error) {
-      console.error('Erreur de mise en pause de la lecture:', error);
-    }
+    };
+    const pause = pauseForBuzz();
+    if (restored) judgmentPlayback.current = pause;
+    await pause;
     
     try {
       if (navigator.vibrate) navigator.vibrate(300);
@@ -417,6 +480,8 @@ function AdminRoomView() {
 
   const onMusicTrackChanged = useEffectEvent((data) => {
     const newTrack = data.track || data.newTrack || null;
+    confirmNextTrack(newTrack);
+    setUndoJudgmentId(undefined);
     setCurrentTrackInfo(newTrack);
     
     if (isProcessingJudgment) {
@@ -443,6 +508,7 @@ function AdminRoomView() {
 
   const onJudgeAnswerUpdate = useEffectEvent((data) => {
     if (data && data.artistFound !== undefined && data.titleFound !== undefined) {
+      setUndoJudgmentId(data.undoJudgmentId);
       console.log(`[AdminRoomView] Mise à jour locale via judge_answer: artist=${data.artistFound}, title=${data.titleFound}`);
       setFoundArtist(data.artistFound);
       setFoundTitle(data.titleFound);
@@ -451,6 +517,7 @@ function AdminRoomView() {
 
   const onNextQuestion = useEffectEvent(() => {
     console.log("[AdminRoomView] Question suivante - réinitialisation des états");
+    setUndoJudgmentId(undefined);
     
     if (isProcessingJudgment) {
       console.log('[AdminRoomView] Question suivante ignorée - jugement en cours');
@@ -539,6 +606,7 @@ function AdminRoomView() {
 
   const onRoundStart = useEffectEvent(({ phase, playing }: { phase: string; playing?: boolean }) => {
     if (phase === 'loading' && musicConnected) void silence(playing);
+    if (['loading', 'playing', 'listening', 'choose'].includes(phase)) setUndoJudgmentId(undefined);
   });
 
   const onLyricsMute = useEffectEvent(() => {
@@ -910,6 +978,31 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
   }
 };
 
+  const undoLastJudgment = async () => {
+    if (!undoJudgmentId || undoPending) return;
+    setUndoPending(true);
+    try {
+      const result = await getSocket().timeout(5_000).emitWithAck('undo_judgment', { roomCode, judgmentId: undoJudgmentId });
+      if (result.error) {
+        setUndoJudgmentId(current => current === undoJudgmentId ? undefined : current);
+        notifyError(result.error);
+      }
+    } catch {
+      notifyError('Le serveur n’a pas confirmé l’annulation du verdict.');
+    } finally {
+      setUndoPending(false);
+    }
+  };
+
+  const resumeAfterJudgment = () => {
+    const previous = judgmentPlayback.current;
+    judgmentPlayback.current = (async () => {
+      await previous?.catch(() => {});
+      await provider?.play(roomCode);
+    })();
+    return judgmentPlayback.current;
+  };
+
   const handleJudgeResponse = async (judgementType) => {
     if (buzzedPlayer && roomCode) {
       // ✅ PROTECTION 3 : Verrouiller immédiatement le joueur jugé
@@ -954,7 +1047,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
       // Gérer la reprise Spotify côté client si nécessaire
       if (musicConnected && !(lyricsCut && judgementType === 'incorrect')) {
         try {
-          await provider?.play(roomCode);
+          await resumeAfterJudgment();
         } catch (error) {
           console.error('Erreur de reprise de la lecture:', error);
         }
@@ -994,7 +1087,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
 
       if (musicConnected && !lyricsCut) {
         try {
-          await provider?.play(roomCode);
+          await resumeAfterJudgment();
         } catch (error) {
           console.error('Erreur de reprise de la lecture:', error);
         }
@@ -1187,6 +1280,19 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
               </Button>
             </div>
           </div>
+          {nextStatus && (
+            <div className="tw:mb-2 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:rounded-xl tw:bg-brand/10 tw:px-3 tw:py-2 tw:text-sm">
+              <span role="status">{nextStatus.pending ? 'Changement de piste…' : nextStatus.message}</span>
+              {!nextStatus.pending && <Button size="sm" onClick={() => void nextTrack()}>Réessayer</Button>}
+            </div>
+          )}
+          {undoJudgmentId && !buzzedPlayer && (
+            <div className="tw:mb-2 tw:flex tw:justify-end">
+              <Button size="sm" variant="secondary" disabled={undoPending || nextStatus?.pending} onClick={() => void undoLastJudgment()}>
+                Annuler le verdict
+              </Button>
+            </div>
+          )}
           {currentRoomOptions.yearGame && currentTrackInfo && (
             <YearRoundBar
               round={yearRound}

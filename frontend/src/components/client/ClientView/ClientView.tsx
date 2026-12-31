@@ -515,7 +515,7 @@ const handleBuzz = (e) => {
       setIsDisabled(true);
       setIsBuzzing(false); // ✅ Libérer isBuzzing : un gagnant a été désigné
       
-      if (data.buzzedBy !== pseudo) {
+      if (!data.restored && data.buzzedBy !== pseudo) {
         onWarning(`${data.buzzedBy} a buzzé en premier`);
       }
     };
@@ -663,6 +663,7 @@ const handleBuzz = (e) => {
       // Mettre à jour l'état trouvé EXACTEMENT comme reçu du serveur
       setFoundArtist(serverArtistFound);
       setFoundTitle(serverTitleFound);
+      if (data.undone) return;
        
       // Calculer si piste/question trouvée selon le serveur
       const trackFullyFoundServer = 

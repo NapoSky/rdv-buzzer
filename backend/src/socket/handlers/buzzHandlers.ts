@@ -836,5 +836,6 @@ export = {
   attachEvents,
   handleResetBuzzer, // Exporter si utilisé par playerHandlers
   handleDisableBuzzer, // Exporter si utilisé par playerHandlers
+  hasPendingBuzz: (roomCode: string) => Boolean(buzzerGracePeriods[roomCode]),
   playerLatencies // Exporter pour les analytics
 };

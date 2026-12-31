@@ -163,6 +163,7 @@ function publish(server: Server, room: RoomState, round: Round) {
 
 function setPhase(server: Server, room: RoomState, round: Round, phase: Round['phase']) {
   clearTimeout(round.timer);
+  if (phase !== 'revealed') delete room.lastJudgment;
   round.phase = phase;
   round.remainingMs = round.running = undefined;
   publish(server, room, round);
@@ -186,14 +187,14 @@ const askAdmin = (server: Server, room: RoomState, event: string, data?: object)
 };
 
 /** Compte à rebours, figé tant qu'un joueur a la main ou que la partie est en pause. */
-function countDown(server: Server, room: RoomState, round: Round, phase: 'cut' | 'revealed') {
+function countDown(server: Server, room: RoomState, round: Round, phase: 'cut' | 'revealed', remainingMs?: number) {
   clearTimeout(round.timer);
   const held = () => room.paused || !!room.firstBuzz || room.judgmentInProgress;
   // Sans enchaînement automatique, l'admin lance lui-même le morceau suivant
   const manual = () => phase === 'revealed' && room.options.lyricsAutoNext === false;
   if (manual()) return setPhase(server, room, round, phase);
   round.phase = phase;
-  round.remainingMs = phase === 'cut' ? answerMs(room) : nextMs(room);
+  round.remainingMs = remainingMs ?? (phase === 'cut' ? answerMs(room) : nextMs(room));
   round.running = !held();
   publish(server, room, round);
 
@@ -389,6 +390,19 @@ function place(server: Server, room: RoomState, round: Round) {
 export function markSolved(room: RoomState) {
   const round = currentRound(room);
   if (round) round.solved = true;
+}
+
+export function lyricsCutRemaining(room: RoomState) {
+  const round = currentRound(room);
+  return round?.phase === 'cut' ? Math.max(0, round.remainingMs ?? 0) : undefined;
+}
+
+export function restoreLyricsCut(server: Server, room: RoomState, remainingMs: number) {
+  const round = currentRound(room);
+  if (!round) return;
+  round.solved = false;
+  round.next = undefined;
+  countDown(server, room, round, 'cut', remainingMs);
 }
 
 /** Le buzzer n'est ouvert que pendant le compte à rebours qui suit la coupure. */
