@@ -1216,8 +1216,11 @@ test.describe('Modes de jeu', () => {
       send('who_round', whoLobby);
       await whole('Choisis un thème en secret', 'Devine qui a mis quoi', 'Rejoignez la partie sur votre téléphone.');
 
+      // Les vérifications de mise en page ne doivent pas consommer le chrono de jeu.
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5_000));
       send('who_round', { ...whoGuessing, running: true });
       const timer = stage.getByRole('timer');
+      await expect(timer).toHaveAccessibleName('21 secondes restantes');
       await expect(timer).toBeInViewport({ ratio: 1 });
       await whole(...whoPicking.themes, found.title);
       const logo = stage.getByRole('img', { name: /^Logo / });
