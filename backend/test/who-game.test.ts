@@ -327,6 +327,47 @@ test('plays each track, keeps its author secret, then gives a point for each hal
   expect(spotify.pausePlayback).toHaveBeenCalled();
 });
 
+test('publishes the same six eligible authors to all 30 players, including the actual author', async () => {
+  const extraPlayers = ['Éloïse-des-Très-Longs-Pseudos2', 'W'.repeat(30), ...Array.from({ length: 25 }, (_, index) => `Joueur ${index + 4}`)];
+  const names = ['Aline', 'Bruno', 'Chloé', ...extraPlayers];
+  const drafts = names.map((name, index) => ({ id: `m${index}`, title: `Morceau ${index}`, artist: 'Les Testeurs', durationMs: 200_000 }));
+  for (const pseudo of extraPlayers) {
+    Room.addPlayer(roomCode, pseudo, { pseudo, score: 0, isAdmin: false, buzzed: false, disconnected: false });
+  }
+  const players = [aline, bruno, chloe, ...extraPlayers.map(as)];
+  jest.mocked(spotify.searchTracks).mockResolvedValueOnce({ tracks: drafts, more: false });
+  await start();
+  const [theme] = themesOf();
+  await aline('who_search', { query: 'morceau' });
+  for (const [index, player] of players.entries()) {
+    expect(await player('who_pick', { theme, trackId: drafts[index].id })).toEqual({ success: true });
+  }
+  expect(last()).toMatchObject({ ready: expect.arrayContaining(names), expected: 30 });
+  expect(last().candidates).toBeUndefined();
+
+  await admin('who_next', { phase: 'picking', number: 0 });
+  const author = names[drafts.findIndex(track => track.id === play.mock.calls[0][1])];
+  const candidates: string[] = last().candidates;
+  expect(candidates).toHaveLength(6);
+  expect(new Set(candidates).size).toBe(6);
+  expect(candidates).toContain(author);
+  expect(candidates).toEqual([...candidates].sort((a, b) => a.localeCompare(b)));
+  expect(last().answer).toBeUndefined();
+
+  const absent = names.find(name => !candidates.includes(name));
+  expect(await aline('who_guess', { who: absent })).toHaveProperty('error');
+  expect(last().answered).toBe(0);
+  for (const player of players) expect(await player('who_guess', { who: author, theme })).toEqual({ success: true });
+  expect(last()).toMatchObject({ answered: 30, candidates, total: 30 });
+  sendWhoRound({ id: extraPlayers[0], emit: (_: string, round: any) => {
+    expect(round.candidates).toEqual(candidates);
+    expect(round.answer).toBeUndefined();
+  } } as unknown as Socket, roomCode);
+  await admin('who_next', { phase: 'guessing', number: 1 });
+  expect(last()).toMatchObject({ phase: 'revealed', answer: { who: author, theme } });
+  expect(last().results).toHaveLength(29);
+});
+
 test('freezes the countdown while the game or the music is paused', async () => {
   await twoPicks();
   await admin('who_next', { phase: 'picking', number: 0 });

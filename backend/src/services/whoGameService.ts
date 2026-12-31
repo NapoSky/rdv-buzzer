@@ -34,6 +34,8 @@ interface Game {
   index: number;
   /** Par pseudo, comme `picks` : une reconnexion change l'identifiant du joueur. */
   guesses: Map<string, Guess>;
+  /** Pseudos éligibles pour le morceau en cours, communs à tous les joueurs. */
+  candidates: string[];
   results: (Guess & { pseudo: string; points: number })[];
   /** Résultats de recherche : un joueur ne peut choisir que ce que Spotify a renvoyé. */
   found: Map<string, FoundTrack>;
@@ -51,6 +53,7 @@ interface Game {
 const STANDARD_DRAW = { wtf: 2, chill: 1, perso: 1 };
 const THEME_COUNT = 4;
 const MIN_PICKS = 2;
+const MAX_CANDIDATES = 6;
 /** Réglages de la salle : valeur par défaut, minimum, maximum. */
 const SETTINGS = {
   whoPickSeconds: [60, 15, 300],
@@ -120,7 +123,7 @@ function drawThemes(room: RoomState) {
 function newGame(room: RoomState, phase: 'lobby' | 'picking' = 'lobby', round = 1) {
   clearInterval(games.get(room)?.timer);
   const game: Game = {
-    id: ++lastId, phase, round, themes: phase === 'lobby' ? [] : drawThemes(room), picks: new Map(), order: [], index: -1, guesses: new Map(), results: [], found: new Map(),
+    id: ++lastId, phase, round, themes: phase === 'lobby' ? [] : drawThemes(room), picks: new Map(), order: [], index: -1, guesses: new Map(), candidates: [], results: [], found: new Map(),
   };
   games.set(room, game);
   return game;
@@ -169,6 +172,7 @@ function describe(room: RoomState, game: Game) {
     total: order.length,
     track: current?.track,
     answered: guesses.size,
+    candidates: phase === 'guessing' ? game.candidates : undefined,
     expected: game.expected,
     notice: game.notice,
     totalMs: roundDuration(room, phase),
@@ -294,7 +298,7 @@ function reveal(server: Server, room: RoomState, game: Game) {
 /** Lance le morceau suivant, puis le compte à rebours, figé tant que la musique ne joue pas. */
 async function playNext(server: Server, room: RoomState, game: Game): Promise<{ success: true } | { error: string }> {
   const order = game.phase === 'picking' ? shuffle(Array.from(game.picks.values())) : game.order;
-  const { track, chorusStartMs } = order[game.index + 1];
+  const { track, chorusStartMs, pseudo } = order[game.index + 1];
   const startMs = Math.max(0, Math.min(chorusStartMs, track.durationMs - answerMs(room) - PLAYBACK_MARGIN_MS));
   const played = await spotify.playTrack(room.code, track.id, startMs);
   if (!isCurrent(room, game)) return { success: true };
@@ -307,6 +311,9 @@ async function playNext(server: Server, room: RoomState, game: Game): Promise<{ 
   game.order = order;
   game.index++;
   game.phase = 'guessing';
+  // Le tirage appartient au morceau. L'ordre alphabétique ne donne pas d'indice sur l'auteur.
+  const others = Array.from(game.picks.keys()).filter(name => name !== pseudo);
+  game.candidates = [pseudo, ...shuffle(others).slice(0, MAX_CANDIDATES - 1)].sort((a, b) => a.localeCompare(b));
   game.guesses = new Map();
   game.results = [];
   game.notice = undefined;
@@ -432,8 +439,9 @@ export function attachWhoGameHandlers(socket: Socket, server: Server) {
 
   listen('who_guess', false, ({ room, game, pseudo }, { who, theme }) => {
     if (game.phase !== 'guessing') return { error: 'Trop tard !' };
+    if (who !== undefined && !game.candidates.includes(who)) return { error: 'Ce joueur ne fait pas partie des choix.' };
     const guess = { ...game.guesses.get(pseudo) };
-    if (game.picks.has(who)) guess.who = who;
+    if (who !== undefined) guess.who = who;
     if (game.themes.includes(theme)) guess.theme = theme;
     const first = !game.guesses.has(pseudo);
     game.guesses.set(pseudo, guess);

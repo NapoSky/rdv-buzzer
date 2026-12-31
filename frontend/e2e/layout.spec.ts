@@ -429,7 +429,7 @@ test.describe('Modes de jeu', () => {
           lyrics: { synced: true, lines: snapshot.lines },
           playback: { positionMs: snapshot.positionMs, durationMs: 200000, playing: snapshot.playing ?? false },
         }]));
-      } else if (message.includes('"year_answer"')) {
+      } else if (message.includes('"year_answer"') || message.includes('"who_guess"')) {
         return ws.send(`43${ack}` + JSON.stringify([{ success: true }]));
       } else if (message.includes('"join_room"')) ws.send(`43${ack}` + JSON.stringify([room]));
       else return;
@@ -918,13 +918,17 @@ test.describe('Modes de jeu', () => {
 
       send('who_round', whoGuessing);
       await expect(page.getByRole('timer', { name: '21 secondes' })).toBeVisible();
-      // Le dernier choix ne finit pas caché sous le classement
-      for (const label of [names[13], whoPicking.themes[3]]) await page.getByRole('button', { name: label, exact: true }).click();
-      await expect(page.locator('[aria-pressed=true]')).toHaveCount(2);
-      await page.locator('.client-view > div').last().evaluate(view => view.scrollTo(0, view.scrollHeight));
-      const bar = (await page.locator('.ranking-header').boundingBox())!;
-      const box = (await page.getByRole('button', { name: whoPicking.themes[3] }).boundingBox())!;
-      expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+      const players = page.getByRole('group', { name: 'Qui a mis ça ?' });
+      const filter = players.getByRole('searchbox', { name: 'Filtrer les joueurs' });
+      const theme = page.getByRole('button', { name: whoPicking.themes[3], exact: true });
+      await expect(filter).toBeInViewport({ ratio: 1 });
+      await expect(theme).toBeInViewport({ ratio: 1 });
+      await filter.fill(names[13]);
+      const player = players.getByRole('button', { name: names[13], exact: true });
+      await player.click();
+      await expect(player).toHaveAttribute('aria-pressed', 'true');
+      await theme.click();
+      await expect(theme).toHaveAttribute('aria-pressed', 'true');
       await expectNoPageScroll(page);
 
       send('who_round', whoRevealed);
@@ -937,6 +941,70 @@ test.describe('Modes de jeu', () => {
       await expectNoPageScroll(page);
     });
   }
+
+  test('« Qui a mis ça ? », client : six candidats pour 30 joueurs sur un petit écran', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 548 });
+    const author = 'Éloïse-des-Très-Longs-Pseudos2';
+    const similarName = 'Éloïse-des-Très-Longs-Pseudos3';
+    const longName = 'W'.repeat(30);
+    expect([author, similarName, longName].map(name => name.length)).toEqual([30, 30, 30]);
+    const roster = ['Testeur', ...Array.from({ length: 26 }, (_, index) => `Joueur ${index + 2}`), longName, similarName, author];
+    const shortlist = [author, similarName, roster[1], roster[2], roster[3], longName];
+    const playerData = Object.fromEntries(roster.map((pseudo, index) => [`p${index + 1}`, {
+      pseudo, score: 30 - index, isAdmin: false, buzzed: false, disconnected: false,
+    }]));
+    const picking = { ...whoPicking, ready: roster, expected: roster.length };
+    const guessing = { ...whoGuessing, ready: roster, candidates: shortlist, total: roster.length, answered: roster.length };
+    const theme = whoPicking.themes[3];
+    const answers: unknown[] = [];
+    let send: (event: string, data: unknown) => void;
+    await simulate(page, picking, 'who_round', whoOptions, emit => { send = emit; },
+      (event, data) => { if (event === 'who_guess') answers.push(data); });
+    await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
+    const ranking = page.locator('.ranking-header');
+    await expect(ranking).toBeVisible();
+    send('update_players', playerData);
+    await expect(ranking).toContainText('Rang: 1 / 30');
+    await ranking.click();
+    await expect(page.getByRole('row', { name: /Joueur 2 29/ })).toBeInViewport();
+
+    send('who_round', guessing);
+    const candidates = page.getByRole('group', { name: 'Qui a mis ça ?' });
+    const themes = page.getByRole('group', { name: 'Pour quel thème ?' });
+    const themeChoice = themes.getByRole('button', { name: theme, exact: true });
+    await expect(page.getByRole('timer', { name: '21 secondes' })).toBeInViewport({ ratio: 1 });
+    await expect(candidates.getByRole('button')).toHaveCount(6);
+    for (const name of shortlist) await expect(candidates.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+    for (const name of whoPicking.themes) await expect(themes.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+    await expect.poll(async () => {
+      const bounds = (await themes.boundingBox())!;
+      return bounds.y + bounds.height - (await ranking.boundingBox())!.y;
+    }).toBeLessThanOrEqual(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(candidates.getByRole('button', { name: roster[4], exact: true })).toHaveCount(0);
+    const longChoice = candidates.getByRole('button', { name: longName, exact: true });
+    expect(await longChoice.evaluate(button => button.scrollWidth - button.clientWidth)).toBe(0);
+    await longChoice.click();
+    await expect(longChoice).toHaveAttribute('aria-pressed', 'true');
+    const selected = candidates.getByRole('button', { name: author, exact: true });
+    await selected.click();
+    await expect(selected).toHaveAttribute('aria-pressed', 'true');
+    await themeChoice.click();
+    await expect(themeChoice).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => answers).toEqual([
+      { roomCode: 'ABCDE', who: longName }, { roomCode: 'ABCDE', who: author }, { roomCode: 'ABCDE', theme },
+    ]);
+    send('who_round', {
+      ...guessing, phase: 'revealed', totalMs: 15000, remainingMs: 11000,
+      answer: { who: author, theme },
+      results: roster.filter(pseudo => pseudo !== author).map(pseudo => ({ pseudo, points: pseudo === 'Testeur' ? 2 : 1 })),
+    });
+    await expect(candidates).toHaveCount(0);
+    await expect(page.getByText(author, { exact: true }).first()).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText('+2 points', { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText('La suite dans 11 s')).toBeInViewport({ ratio: 1 });
+    await expectNoPageScroll(page);
+  });
 
   test('« Qui a mis ça ? » : chercher, choisir, puis changer d’avis', async ({ page }) => {
     const searches: string[] = [];

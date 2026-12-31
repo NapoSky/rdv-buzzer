@@ -235,7 +235,7 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
         setJoined(true); // Déclenche le rendu de la vue principale
         setActiveRoomCode(roomCode);
         setRoomError('');
-        onSuccess(`Vous avez rejoint la salle ${roomCode}`);
+        if (!receivedOptions.whoGame) onSuccess(`Vous avez rejoint la salle ${roomCode}`);
         // -------------------------------------------------------------------
       }
     }).catch((err) => {
@@ -322,6 +322,15 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
   const lyricsRound = useLyricsRound(socket);
   const yearRound = useYearRound(socket);
   const whoRound = useWhoRound(socket);
+  const whoPhase = roomOptions?.whoGame ? whoRound?.phase : undefined;
+  const whoRoundId = whoRound?.id;
+  const whoTrackNumber = whoRound?.number;
+  const clientBody = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (whoPhase !== 'guessing' && whoPhase !== 'revealed') return;
+    setIsRankingExpanded(false);
+    clientBody.current?.scrollTo(0, 0);
+  }, [whoPhase, whoRoundId, whoTrackNumber]);
   const yearShown = !!roomOptions?.yearGame && !!musicTrackInfo && yearRound?.phase !== 'unavailable';
   const lyricsPending = !!roomOptions?.lyricsGame && !!musicTrackInfo && !foundArtist && !foundTitle;
   const waitingForCut = lyricsPending && lyricsRound?.phase !== 'cut' && lyricsRound?.phase !== 'unavailable';
@@ -1307,18 +1316,18 @@ const handleBuzz = (e) => {
       <TimeSyncWarning />
       
       {/* La page ne défile pas : ce qui ne tient pas reste atteignable ici. Le bas laisse la place au classement. */}
-      <div className="tw:box-border tw:flex tw:h-full tw:max-h-full tw:w-full tw:max-w-[800px] tw:flex-col tw:overflow-x-hidden tw:overflow-y-auto tw:px-4 tw:pt-4 tw:pb-[60px] tw:max-[769px]:px-3 tw:max-[769px]:pt-3 tw:max-[351px]:px-2 tw:max-[351px]:pt-2">
+      <div ref={clientBody} className="tw:box-border tw:flex tw:h-full tw:max-h-full tw:w-full tw:max-w-[800px] tw:flex-col tw:overflow-x-hidden tw:overflow-y-auto tw:px-4 tw:pt-4 tw:pb-[60px] tw:max-[769px]:px-3 tw:max-[769px]:pt-3 tw:max-[351px]:px-2 tw:max-[351px]:pt-2">
         <div className="tw:flex tw:w-full tw:items-center tw:justify-between tw:pt-4 tw:pb-2 tw:max-[769px]:pt-2 tw:max-[769px]:pb-1 tw:max-[481px]:pt-1 tw:compact:py-0">
-          <div className="tw:flex tw:w-full tw:flex-col tw:gap-3 tw:max-[481px]:gap-2 tw:compact:gap-[0.35rem]">
-            <div className="tw:flex tw:items-center tw:justify-between tw:max-[481px]:gap-2">
-              <h2 className="tw:m-0 tw:rounded-lg tw:bg-[linear-gradient(135deg,var(--brand),var(--brand-neon))] tw:px-6 tw:py-3 tw:text-[1.5rem] tw:leading-[1.2] tw:font-semibold tw:tracking-[1px] tw:text-white tw:shadow-[0_2px_4px_rgba(0,0,0,0.05)] tw:max-[481px]:grow tw:max-[481px]:px-4 tw:max-[481px]:py-2 tw:max-[481px]:text-center tw:max-[481px]:text-[1.2rem] tw:max-[351px]:px-[0.8rem] tw:max-[351px]:py-[0.4rem] tw:max-[351px]:text-[1rem] tw:compact:px-4 tw:compact:py-[0.4rem] tw:compact:text-[1.2rem]">Salle: {roomCode}</h2>
+          <div className={cn('tw:flex tw:w-full tw:flex-col tw:gap-3 tw:max-[481px]:gap-2 tw:compact:gap-[0.35rem]', whoPhase === 'guessing' && 'tw:phone-short:relative')}>
+            <div className={cn('tw:flex tw:items-center tw:justify-between tw:max-[481px]:gap-2', whoPhase === 'guessing' && 'tw:phone-short:absolute tw:phone-short:inset-y-0 tw:phone-short:right-0 tw:phone-short:z-10')}>
+              <h2 className={cn('tw:m-0 tw:rounded-lg tw:bg-[linear-gradient(135deg,var(--brand),var(--brand-neon))] tw:px-6 tw:py-3 tw:text-[1.5rem] tw:leading-[1.2] tw:font-semibold tw:tracking-[1px] tw:text-white tw:shadow-[0_2px_4px_rgba(0,0,0,0.05)] tw:max-[481px]:grow tw:max-[481px]:px-4 tw:max-[481px]:py-2 tw:max-[481px]:text-center tw:max-[481px]:text-[1.2rem] tw:max-[351px]:px-[0.8rem] tw:max-[351px]:py-[0.4rem] tw:max-[351px]:text-[1rem] tw:compact:px-4 tw:compact:py-[0.4rem] tw:compact:text-[1.2rem]', whoPhase === 'guessing' && 'tw:phone-short:sr-only')}>Salle: {roomCode}</h2>
               <Tooltip.Provider>
                 <Tooltip.Root>
                   <Tooltip.Trigger asChild>
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="tw:mr-2 tw:rounded-full!"
+                      className={cn('tw:mr-2 tw:rounded-full!', whoPhase === 'guessing' && 'tw:phone-short:mr-0.5 tw:phone-short:size-9')}
                       onClick={navigateToHome}
                       aria-label="Quitter la salle"
                     >
@@ -1334,8 +1343,12 @@ const handleBuzz = (e) => {
                 </Tooltip.Root>
               </Tooltip.Provider>
             </div>
-            <div className="tw:flex tw:items-center tw:justify-between tw:gap-4 tw:overflow-hidden tw:rounded-lg tw:bg-[rgba(248,249,250,0.7)] tw:px-4 tw:py-3 tw:shadow-[0_2px_4px_rgba(0,0,0,0.05)] tw:backdrop-blur-[10px] tw:max-[481px]:gap-2 tw:max-[481px]:px-3 tw:max-[481px]:py-2 tw:compact:px-3 tw:compact:py-[0.4rem] tw:dark:bg-[#1b2740] tw:dark:shadow-[0_0_0_1px_rgb(255_255_255/0.12)] tw:dark:backdrop-blur-none">
-              <div className="tw:min-w-0 tw:flex-auto tw:overflow-hidden tw:text-left tw:text-[1rem] tw:font-medium tw:text-ellipsis tw:whitespace-nowrap tw:max-[481px]:max-w-[65%] tw:max-[481px]:text-[0.95rem] tw:max-[351px]:max-w-[60%] tw:max-[351px]:text-[0.9rem]">Pseudo: {pseudo}</div>
+            <div className={cn('tw:flex tw:items-center tw:justify-between tw:gap-4 tw:overflow-hidden tw:rounded-lg tw:bg-[rgba(248,249,250,0.7)] tw:px-4 tw:py-3 tw:shadow-[0_2px_4px_rgba(0,0,0,0.05)] tw:backdrop-blur-[10px] tw:max-[481px]:gap-2 tw:max-[481px]:px-3 tw:max-[481px]:py-2 tw:compact:px-3 tw:compact:py-[0.4rem] tw:dark:bg-[#1b2740] tw:dark:shadow-[0_0_0_1px_rgb(255_255_255/0.12)] tw:dark:backdrop-blur-none', whoPhase === 'guessing' && 'tw:phone-short:pr-10')}>
+              <div className="tw:min-w-0 tw:flex-auto tw:overflow-hidden tw:text-left tw:text-[1rem] tw:font-medium tw:text-ellipsis tw:whitespace-nowrap tw:max-[481px]:max-w-[65%] tw:max-[481px]:text-[0.95rem] tw:max-[351px]:max-w-[60%] tw:max-[351px]:text-[0.9rem]">
+                <span className={whoPhase === 'guessing' ? 'tw:phone-short:hidden' : undefined}>Pseudo: </span>
+                {whoPhase === 'guessing' && <span className="tw:hidden tw:phone-short:inline">{roomCode} · </span>}
+                {pseudo}
+              </div>
               <div className={cn(
                 'tw:ml-auto tw:shrink-0 tw:text-right tw:text-[1.3rem] tw:font-semibold tw:whitespace-nowrap tw:text-brand tw:dark:text-brand-neon tw:max-[769px]:text-[1rem] tw:max-[481px]:max-w-[65%] tw:max-[481px]:overflow-hidden tw:max-[481px]:text-[0.9rem] tw:max-[481px]:text-ellipsis tw:max-[351px]:max-w-[60%] tw:max-[351px]:text-[0.85rem]',
                 scoreChanged && (scoreIncreased ? 'tw:animate-[client-score-up_0.8s_ease-in-out]' : 'tw:animate-[client-score-down_0.8s_ease-in-out]'),
@@ -1382,7 +1395,7 @@ const handleBuzz = (e) => {
             Il cède en premier quand la hauteur manque, et s'efface classement déplié. */}
         <div
           aria-hidden="true"
-          className={cn(balanceClass, 'tw:min-h-0 tw:shrink-[1000]',
+          className={whoPhase === 'guessing' ? 'tw:basis-3 tw:shrink-0 tw:compact:basis-1.5' : cn(balanceClass, 'tw:min-h-0 tw:shrink-[1000]',
             isRankingExpanded && 'tw:basis-0',
             !isRankingExpanded && 'tw:grow',
             !isRankingExpanded && (roomMusicProviderId(roomOptions) ? 'tw:basis-44' : 'tw:basis-20'))}
