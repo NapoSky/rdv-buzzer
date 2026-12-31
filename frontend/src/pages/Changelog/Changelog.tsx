@@ -32,11 +32,11 @@ function Changelog() {
       changes: [
         {
           type: "improvement",
-          text: "Client : Dans « Quelle année ? », le curseur démarre sur une année aléatoire. L’année affichée au gong est validée."
+          text: "Admin : L’animateur peut suspendre l’enchaînement, relancer une piste bloquée ou annuler un verdict. Les écarts entre Spotify et iTunes sont signalés dans « Quelle année ? »."
         },
         {
           type: "improvement",
-          text: "Spectateur : La révélation affiche le nombre de bonnes réponses ou le meilleur écart. Les paroles restent visibles quand le lecteur est en pause."
+          text: "Client : Dans « Quelle année ? », le curseur démarre sur une année aléatoire. L’année affichée au gong est validée."
         },
         {
           type: "improvement",
@@ -44,7 +44,7 @@ function Changelog() {
         },
         {
           type: "improvement",
-          text: "Admin : L’animateur peut suspendre l’enchaînement, relancer une piste bloquée ou annuler un verdict. Les écarts entre Spotify et iTunes sont signalés dans « Quelle année ? »."
+          text: "Spectateur : La révélation affiche le nombre de bonnes réponses ou le meilleur écart. Les paroles restent visibles quand le lecteur est en pause."
         }
       ]
     },
