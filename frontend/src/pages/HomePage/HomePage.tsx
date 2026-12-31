@@ -9,6 +9,7 @@ import Card from '../../components/ui/Card';
 import { Field, Input, inputClass } from '../../components/ui/Field';
 import Modal from '../../components/ui/Modal';
 import { storage } from '../../utils/storage';
+import { whoFamilies } from '../../utils/whoFamilies';
 import { brand, brandAssets } from '../../config/brand';
 import { enterFullscreen } from '../../utils/fullscreen';
 
@@ -88,6 +89,9 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
     yearAnswerSeconds: 15,
     whoGame: false,
     whoPickSeconds: 60,
+    whoRounds: 3,
+    whoNextSeconds: 15,
+    whoFamily: 'standard',
     pointsCorrect: 10,
     pointsWrong: 9,
     penaltyDelay: 5,
@@ -498,6 +502,15 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
         </Field>
 
         {roomOptions.whoGame && (
+          <>
+          <Field label="Thèmes :" htmlFor="whoFamily" hint="Modifiable aussi pendant la partie.">
+            <select id="whoFamily" name="whoFamily" className={inputClass} value={roomOptions.whoFamily} onChange={handleOptionChange}>
+              {Object.entries(whoFamilies).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </Field>
+          <Field label="Nombre de manches :" htmlFor="whoRounds" hint="À chaque manche, quatre nouveaux thèmes et un nouveau morceau par joueur.">
+            <Input type="number" id="whoRounds" name="whoRounds" value={roomOptions.whoRounds} onChange={handleOptionChange} min="1" max="20" />
+          </Field>
           <Field
             label="Temps pour choisir un morceau (secondes) :"
             htmlFor="whoPickSeconds"
@@ -513,6 +526,10 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
               max="300"
             />
           </Field>
+          <Field label="Temps après chaque réponse (secondes) :" htmlFor="whoNextSeconds" hint="Ensuite, le morceau suivant démarre tout seul.">
+            <Input type="number" id="whoNextSeconds" name="whoNextSeconds" value={roomOptions.whoNextSeconds} onChange={handleOptionChange} min="5" max="120" />
+          </Field>
+          </>
         )}
 
         {roomOptions.yearGame && (

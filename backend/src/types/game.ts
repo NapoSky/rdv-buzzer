@@ -29,6 +29,12 @@ export interface RoomOptions {
   whoGame?: boolean;
   /** « Qui a mis ça ? » : temps pour choisir son morceau ; absent : 60 secondes. */
   whoPickSeconds?: number;
+  /** Manches d'une partie, chacune avec ses thèmes et ses morceaux ; absent : 3. */
+  whoRounds?: number;
+  /** Temps entre une réponse et la suite ; absent : 15 secondes. */
+  whoNextSeconds?: number;
+  /** Famille de thèmes ; `standard` ou absent : un mélange des trois. */
+  whoFamily?: 'standard' | 'wtf' | 'chill' | 'perso';
 }
 
 export interface Player {

@@ -5,9 +5,9 @@ import spotify = require('./spotifyService');
 import { chorus } from './lyricsGameService';
 import { trackLines } from './lyricsService';
 import { whoThemes } from './whoThemes';
-import type { FoundTrack, RoomState } from '../types/game';
+import type { FoundTrack, RoomOptions, RoomState } from '../types/game';
 
-interface Pick {
+interface Choice {
   pseudo: string;
   theme: string;
   track: FoundTrack;
@@ -24,11 +24,13 @@ interface Game {
   /** Change à chaque tirage : les écrans oublient alors le précédent. */
   id: number;
   /** `lobby` : les joueurs arrivent, l'admin n'a pas encore démarré. */
-  phase: 'lobby' | 'picking' | 'guessing' | 'revealed';
+  phase: 'lobby' | 'picking' | 'guessing' | 'revealed' | 'finished';
+  /** Manche en cours, à partir de 1. */
+  round: number;
   themes: string[];
-  picks: Map<string, Pick>;
+  picks: Map<string, Choice>;
   /** Ordre de passage, tiré au lancement. */
-  order: Pick[];
+  order: Choice[];
   index: number;
   /** Par pseudo, comme `picks` : une reconnexion change l'identifiant du joueur. */
   guesses: Map<string, Guess>;
@@ -47,10 +49,16 @@ interface Game {
 
 // Quatre thèmes du même ton se confondraient ; les personnels aident à démasquer les joueurs
 const DRAW = { wtf: 2, chill: 1, perso: 1 };
+const THEME_COUNT = 4;
 const MIN_PICKS = 2;
-const DEFAULT_PICK_S = 60;
-const MIN_PICK_S = 15;
-const MAX_PICK_S = 300;
+/** Réglages de la salle : valeur par défaut, minimum, maximum. */
+const SETTINGS = {
+  whoPickSeconds: [60, 15, 300],
+  whoRounds: [3, 1, 20],
+  whoNextSeconds: [15, 5, 120],
+} as const;
+type Setting = keyof typeof SETTINGS;
+type WhoSettings = Pick<RoomOptions, Setting | 'whoFamily'>;
 // Tout le monde est prêt : le temps de lever les yeux vers l'écran
 const ALL_READY_MS = 3_000;
 const GUESS_MS = 30_000;
@@ -82,7 +90,9 @@ function shuffle<T>(items: T[]) {
 function drawThemes(room: RoomState) {
   const used = usedThemes.get(room) ?? new Set<string>();
   usedThemes.set(room, used);
-  return shuffle(Object.entries(DRAW).flatMap(([family, count]) => {
+  const { whoFamily = 'standard' } = room.options;
+  const draw = whoFamily === 'standard' ? DRAW : { [whoFamily]: THEME_COUNT };
+  return shuffle(Object.entries(draw).flatMap(([family, count]) => {
     const all = whoThemes[family as keyof typeof DRAW];
     if (all.filter(theme => !used.has(theme)).length < count) all.forEach(theme => used.delete(theme));
     const drawn = shuffle(all.filter(theme => !used.has(theme))).slice(0, count);
@@ -91,10 +101,10 @@ function drawThemes(room: RoomState) {
   }));
 }
 
-function newGame(room: RoomState, phase: 'lobby' | 'picking' = 'lobby') {
+function newGame(room: RoomState, phase: 'lobby' | 'picking' = 'lobby', round = 1) {
   clearInterval(games.get(room)?.timer);
   const game: Game = {
-    id: ++lastId, phase, themes: phase === 'lobby' ? [] : drawThemes(room), picks: new Map(), order: [], index: -1, guesses: new Map(), results: [], found: new Map(),
+    id: ++lastId, phase, round, themes: phase === 'lobby' ? [] : drawThemes(room), picks: new Map(), order: [], index: -1, guesses: new Map(), results: [], found: new Map(),
   };
   games.set(room, game);
   return game;
@@ -107,8 +117,23 @@ function gameOf(roomCode?: string) {
 
 const isCurrent = (room: RoomState, game: Game) => roomModule.Room.get(room.code) === room && games.get(room) === game;
 
-const pickMs = ({ options }: RoomState) => (options.whoPickSeconds ?? DEFAULT_PICK_S) * 1000;
-export const validPickSeconds = (seconds: number) => Math.min(MAX_PICK_S, Math.max(MIN_PICK_S, Math.round(seconds)));
+const settingOf = ({ options }: RoomState, name: Setting) => options[name] ?? SETTINGS[name][0];
+const pickMs = (room: RoomState) => settingOf(room, 'whoPickSeconds') * 1000;
+const nextMs = (room: RoomState) => settingOf(room, 'whoNextSeconds') * 1000;
+
+/** Garde les réglages présents, ramenés dans leurs limites. */
+export function validWhoSettings(values: Partial<Record<keyof WhoSettings, unknown>>) {
+  const valid: WhoSettings = {};
+  const family = values.whoFamily;
+  if (family === 'standard' || (typeof family === 'string' && Object.hasOwn(whoThemes, family))) valid.whoFamily = family as WhoSettings['whoFamily'];
+  for (const [name, [, min, max]] of Object.entries(SETTINGS) as [Setting, readonly [number, number, number]][]) {
+    const value = values[name];
+    if (typeof value === 'number' && Number.isFinite(value)) valid[name] = Math.min(max, Math.max(min, Math.round(value)));
+  }
+  return valid;
+}
+
+const playersOf = (room: RoomState) => Object.values(room.players).filter(player => !player.isAdmin);
 
 /** Identique pour tous, admin compris : il peut jouer depuis son téléphone. Rien n'y trahit l'auteur avant la révélation. */
 function describe(room: RoomState, game: Game) {
@@ -119,17 +144,22 @@ function describe(room: RoomState, game: Game) {
     phase,
     themes,
     ready: Array.from(picks.keys()).sort((a, b) => a.localeCompare(b)),
+    round: game.round,
+    rounds: settingOf(room, 'whoRounds'),
     number: index + 1,
     total: order.length,
     track: current?.track,
     answered: guesses.size,
     expected: game.expected,
     notice: game.notice,
-    totalMs: phase === 'lobby' || phase === 'picking' ? pickMs(room) : GUESS_MS,
+    totalMs: phase === 'guessing' ? GUESS_MS : phase === 'revealed' ? nextMs(room) : pickMs(room),
     remainingMs: game.remainingMs === undefined ? undefined : Math.max(0, Math.round(game.remainingMs)),
     running,
     answer: phase === 'revealed' ? { who: current.pseudo, theme: current.theme } : undefined,
     results: phase === 'revealed' ? results : undefined,
+    ranking: phase === 'finished'
+      ? playersOf(room).map(({ pseudo, score }) => ({ pseudo, score: score || 0 })).sort((a, b) => b.score - a.score)
+      : undefined,
   };
 }
 
@@ -163,15 +193,15 @@ function countDown(server: Server, room: RoomState, game: Game, { ms, held, onTi
 }
 
 /** Nouveau tirage : chacun choisit dans le temps imparti, et la musique part dès que tout le monde est prêt. */
-function startPicking(server: Server, room: RoomState, previous: Game) {
+function startPicking(server: Server, room: RoomState, previous: Game, round = previous.round) {
   if (previous.phase === 'revealed') void spotify.pausePlayback(room.code);
   // Se connecter à Spotify fait quitter la page à l'admin, ce qui met la partie en pause : démarrer la lève
   if (room.paused) {
     roomModule.Room.setPaused(room.code, false);
     server.to(room.code).emit('game_paused', { paused: false });
   }
-  const game = newGame(room, 'picking');
-  const waiting = () => Object.values(room.players).filter(player => !player.isAdmin && !player.disconnected);
+  const game = newGame(room, 'picking', round);
+  const waiting = () => playersOf(room).filter(player => !player.disconnected);
   game.expected = waiting().length;
   const onEnd = () => {
     if (game.picks.size >= MIN_PICKS) return void launch(server, room, game);
@@ -195,6 +225,17 @@ function startPicking(server: Server, room: RoomState, previous: Game) {
   pick();
 }
 
+/** Après une réponse : le morceau suivant, sinon la manche suivante, sinon la fin de la partie. */
+function advance(server: Server, room: RoomState, game: Game) {
+  if (game.index + 1 < game.order.length) return launch(server, room, game);
+  if (game.round < settingOf(room, 'whoRounds')) return startPicking(server, room, game, game.round + 1);
+  clearInterval(game.timer);
+  game.phase = 'finished';
+  game.remainingMs = game.running = undefined;
+  void spotify.pausePlayback(room.code);
+  publish(server, room, game);
+}
+
 /** Lance le morceau suivant. Un échec laisse les choix intacts : l'admin peut réessayer. */
 async function launch(server: Server, room: RoomState, game: Game) {
   if (game.busy) return;
@@ -214,10 +255,8 @@ async function launch(server: Server, room: RoomState, game: Game) {
 }
 
 function reveal(server: Server, room: RoomState, game: Game) {
-  clearInterval(game.timer);
   const { pseudo: author, theme } = game.order[game.index];
   game.phase = 'revealed';
-  game.remainingMs = game.running = undefined;
   // L'auteur répond pour donner le change : ses réponses ne comptent pas
   game.results = Array.from(game.guesses, ([pseudo, guess]) => ({
     ...guess, pseudo, points: pseudo === author ? 0 : Number(guess.who === author) + Number(guess.theme === theme),
@@ -227,7 +266,7 @@ function reveal(server: Server, room: RoomState, game: Game) {
     if (player) player.score = (player.score || 0) + points;
   }
   server.to(room.code).emit('update_players', room.players);
-  publish(server, room, game);
+  countDown(server, room, game, { ms: nextMs(room), held: () => room.paused, onEnd: () => void advance(server, room, game) });
   roomModule.Room.persistToRedis(room.code).catch(error => {
     logger.error('WHO_GAME', 'Erreur de persistence Redis', error);
   });
@@ -264,7 +303,7 @@ async function playNext(server: Server, room: RoomState, game: Game): Promise<{ 
   return { success: true };
 }
 
-async function findChorus(pick: Pick) {
+async function findChorus(pick: Choice) {
   // Une recherche en échec est déjà journalisée par le service : le morceau part alors du début
   const lines = await trackLines(pick.track, pick.track.durationMs).catch(() => []);
   const start = chorus(lines);
@@ -326,7 +365,7 @@ export function attachWhoGameHandlers(socket: Socket, server: Server) {
     if (Array.from(game.picks.values()).some(pick => pick.pseudo !== pseudo && pick.track.id === trackId)) {
       return { error: 'Quelqu’un a déjà pris ce morceau, trouves-en un autre !' };
     }
-    const pick: Pick = { pseudo, theme, track, startMs: 0 };
+    const pick: Choice = { pseudo, theme, track, startMs: 0 };
     game.picks.set(pseudo, pick);
     void findChorus(pick);
     publish(server, room, game);
@@ -352,17 +391,19 @@ export function attachWhoGameHandlers(socket: Socket, server: Server) {
       return startPicking(server, room, game);
     }
     if (game.phase === 'picking' && game.picks.size < MIN_PICKS) return { error: `Il faut au moins ${MIN_PICKS} morceaux.` };
-    if (game.phase === 'revealed' && game.index + 1 >= game.order.length) return startPicking(server, room, game);
-    await launch(server, room, game);
+    if (game.phase === 'finished') return startPicking(server, room, game, 1);
+    await (game.phase === 'revealed' ? advance : launch)(server, room, game);
   });
 
-  // En plein choix, le compteur en cours suit le réglage
-  listen('who_pick_seconds', true, ({ room, game }, { seconds }) => {
-    if (!Number.isFinite(seconds)) return { error: 'Durée invalide' };
-    const before = pickMs(room);
-    room.options.whoPickSeconds = validPickSeconds(seconds);
-    if (game.phase === 'picking' && game.remainingMs !== undefined) {
-      game.remainingMs = Math.max(ALL_READY_MS, game.remainingMs + pickMs(room) - before);
+  // Le compteur en cours suit le réglage qui le concerne
+  listen('who_settings', true, ({ room, game }, { settings }) => {
+    const valid = validWhoSettings(settings ?? {});
+    if (!Object.keys(valid).length) return { error: 'Réglage invalide' };
+    const running = game.phase === 'picking' ? pickMs : game.phase === 'revealed' ? nextMs : undefined;
+    const before = running?.(room);
+    Object.assign(room.options, valid);
+    if (running && running(room) !== before && game.remainingMs !== undefined) {
+      game.remainingMs = Math.max(ALL_READY_MS, game.remainingMs + running(room) - before);
     }
     server.to(room.code).emit('room_options_updated', room.options);
     publish(server, room, game);
@@ -372,7 +413,7 @@ export function attachWhoGameHandlers(socket: Socket, server: Server) {
   });
 
   listen('who_themes', true, ({ room, game }) => {
-    if (game.busy || game.phase === 'guessing' || game.phase === 'lobby') return { error: 'Impossible pour le moment' };
+    if (game.busy || (game.phase !== 'picking' && game.phase !== 'revealed')) return { error: 'Impossible pour le moment' };
     startPicking(server, room, game);
   });
 }

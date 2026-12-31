@@ -653,14 +653,15 @@ test.describe('Modes de jeu', () => {
   const names = ['Jean-Christophe-le-Magnifique', ...Array.from({ length: 13 }, (_, i) => `Joueur ${i + 2}`)];
   const found = { id: 's1', artist: 'Les Testeurs', title: 'Une chanson au titre assez long pour déborder' };
   const whoPicking = {
-    id: 1, phase: 'picking', number: 0, total: 0, answered: 0, ready: names, expected: 15, totalMs: 60000, remainingMs: 42000, running: false,
+    id: 1, phase: 'picking', round: 2, rounds: 3, number: 0, total: 0, answered: 0, ready: names, expected: 15, totalMs: 60000, remainingMs: 42000, running: false,
     // Aussi longs que le permet la liste
     themes: ['Quand tes parents débarquent au mauvais moment', 'Quand tu te réveilles avec un rein en moins', 'Coincé dans l’ascenseur avec ton patron', 'Sur les toilettes'],
   };
-  const whoLobby = { id: 0, phase: 'lobby', number: 0, total: 0, answered: 0, ready: [], themes: [] };
+  const whoLobby = { id: 0, phase: 'lobby', round: 1, rounds: 3, number: 0, total: 0, answered: 0, ready: [], themes: [] };
   const whoGuessing = { ...whoPicking, phase: 'guessing', number: 3, total: 14, track: found, totalMs: 30000, remainingMs: 21000, running: false };
+  const whoFinished = { ...whoGuessing, phase: 'finished', remainingMs: undefined, ranking: [...names.slice(0, 2), 'Testeur'].map((pseudo, i) => ({ pseudo, score: i < 2 ? 12 : 1 })) };
   const whoRevealed = {
-    ...whoGuessing, phase: 'revealed', answer: { who: names[0], theme: whoPicking.themes[0] },
+    ...whoGuessing, phase: 'revealed', totalMs: 15000, remainingMs: 11000, answer: { who: names[0], theme: whoPicking.themes[0] },
     results: [{ pseudo: 'Testeur', points: 2 }, ...names.slice(1).map(pseudo => ({ pseudo, points: 1 }))],
   };
 
@@ -696,6 +697,9 @@ test.describe('Modes de jeu', () => {
 
       send('who_round', whoRevealed);
       await expect(page.getByText('+2 points')).toBeInViewport({ ratio: 1 });
+      await expect(page.getByText('La suite dans 11 s')).toBeInViewport({ ratio: 1 });
+      send('who_round', whoFinished);
+      await expect(page.getByText('3e', { exact: true })).toBeInViewport({ ratio: 1 });
       send('who_round', whoLobby);
       await expect(page.getByText('Tu es dans la partie')).toBeInViewport({ ratio: 1 });
       await expectNoPageScroll(page);
@@ -755,7 +759,9 @@ test.describe('Modes de jeu', () => {
       await whole(...whoPicking.themes, found.title);
       send('who_round', whoRevealed);
       await expect(page.getByRole('timer')).toHaveCount(0);
-      await whole(names[0], found.title, 'Testeur +2');
+      await whole(names[0], found.title, 'Testeur +2', 'Manche 2 sur 3', 'La suite dans 11 s');
+      send('who_round', whoFinished);
+      await whole(`${names[0]} & ${names[1]}`, '12 points');
     });
   }
 
@@ -766,9 +772,12 @@ test.describe('Modes de jeu', () => {
     await simulate(page, whoPicking, 'who_round', whoOptions, emit => { send = emit; });
     await page.goto('/admin-room?roomCode=ABCDE');
     await expect(page.getByRole('button', { name: 'Lancer', exact: true })).toBeVisible();
-    for (const [round, ...buttons] of [[whoLobby, 'Démarrer', 'Plus de temps pour choisir'], [{ ...whoPicking, notice: 'Aucun appareil actif : lance un morceau dans Spotify, puis réessaie.' }, 'Autres thèmes', 'Lancer', 'Plus de temps pour choisir'], [whoGuessing, 'Révéler'], [whoRevealed, 'Suivant']] as const) {
+    for (const [round, ...buttons] of [[whoLobby, 'Démarrer', 'Manches : plus', 'Choix : plus', 'Réponse : plus'], [{ ...whoPicking, notice: 'Aucun appareil actif : lance un morceau dans Spotify, puis réessaie.' }, 'Autres thèmes', 'Lancer', 'Choix : plus'], [whoGuessing, 'Révéler'], [whoRevealed, 'Suivant', 'Réponse : plus', 'Manches : plus'], [whoFinished, 'Nouvelle partie']] as const) {
       send('who_round', round);
       for (const name of [...buttons, 'Fermer la salle']) await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+      const family = page.getByRole('combobox', { name: 'Famille de thèmes' });
+      if (round.phase === 'guessing') await expect(family).toHaveCount(0);
+      else await expect(family).toBeInViewport({ ratio: 1 });
       expect((await overflow(page)).x).toBe(0);
     }
   });

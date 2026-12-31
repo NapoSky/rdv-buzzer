@@ -100,19 +100,72 @@ test('waits for the admin, then gives a minute, even out of a pause', async () =
 });
 
 test('lets the admin change the time to pick, even while it runs', async () => {
-  await admin('who_pick_seconds', { seconds: 90 });
+  await admin('who_settings', { settings: { whoPickSeconds: 90 } });
   await twoPicks();
   expect(last()).toMatchObject({ totalMs: 90_000 });
   await jest.advanceTimersByTimeAsync(10_000);
-  await admin('who_pick_seconds', { seconds: 105 });
+  await admin('who_settings', { settings: { whoPickSeconds: 105 } });
   expect(last()).toMatchObject({ totalMs: 105_000, remainingMs: 95_000 });
   expect(events.filter(({ name }) => name === 'room_options_updated').at(-1).payload.whoPickSeconds).toBe(105);
-  await admin('who_pick_seconds', { seconds: 1 });
+  await admin('who_settings', { settings: { whoPickSeconds: 1 } });
   expect(last()).toMatchObject({ phase: 'picking', totalMs: 15_000, remainingMs: 5_000 });
-  await admin('who_pick_seconds', { seconds: 9_999 });
+  await admin('who_settings', { settings: { whoPickSeconds: 9_999 } });
   expect(last().totalMs).toBe(300_000);
-  expect(await admin('who_pick_seconds', { seconds: 'dix' })).toHaveProperty('error');
-  expect(await aline('who_pick_seconds', { seconds: 90 })).toHaveProperty('error');
+  expect(await admin('who_settings', { settings: { whoPickSeconds: 'dix' } })).toHaveProperty('error');
+  expect(await aline('who_settings', { settings: { whoPickSeconds: 90 } })).toHaveProperty('error');
+});
+
+test('draws from the chosen family only', async () => {
+  const drawn: string[] = [];
+  await admin('who_settings', { settings: { whoFamily: 'chill' } });
+  await start();
+  for (let i = 0; i < 4; i++) {
+    drawn.push(...last().themes);
+    await admin('who_themes');
+  }
+  expect(new Set(drawn).size).toBe(16);
+  expect(drawn.every(theme => whoThemes.chill.includes(theme))).toBe(true);
+  expect(await admin('who_settings', { settings: { whoFamily: 'toString' } })).toHaveProperty('error');
+  expect(Room.get(roomCode).options.whoFamily).toBe('chill');
+});
+
+test('chains tracks and rounds by itself, then announces the ranking', async () => {
+  await admin('who_settings', { settings: { whoRounds: 2, whoNextSeconds: 10 } });
+  await twoPicks();
+  const revealNow = async (number: number) => {
+    await admin('who_next', { phase: 'guessing', number });
+    expect(last()).toMatchObject({ phase: 'revealed', totalMs: 10_000, remainingMs: 10_000, running: true });
+  };
+  await admin('who_next', { phase: 'picking', number: 0 });
+  await revealNow(1);
+  // La pause retient aussi la suite
+  Room.get(roomCode).paused = true;
+  await jest.advanceTimersByTimeAsync(60_000);
+  expect(last()).toMatchObject({ phase: 'revealed', running: false });
+  Room.get(roomCode).paused = false;
+  await jest.advanceTimersByTimeAsync(11_000);
+  expect(last()).toMatchObject({ phase: 'guessing', number: 2 });
+  await revealNow(2);
+  await jest.advanceTimersByTimeAsync(11_000);
+  expect(last()).toMatchObject({ phase: 'picking', round: 2, rounds: 2, ready: [], running: true });
+
+  Room.get(roomCode).players['Chloé'].score = 5;
+  const { themes } = last();
+  await aline('who_search', { query: 'titre' });
+  await aline('who_pick', { theme: themes[0], trackId: 'a' });
+  await bruno('who_pick', { theme: themes[1], trackId: 'b' });
+  await admin('who_next', { phase: 'picking', number: 0 });
+  await revealNow(1);
+  await admin('who_next', { phase: 'revealed', number: 1 });
+  await revealNow(2);
+  await jest.advanceTimersByTimeAsync(11_000);
+  expect(last()).toMatchObject({ phase: 'finished', ranking: [{ pseudo: 'Chloé', score: 5 }, {}, {}] });
+  await jest.advanceTimersByTimeAsync(60_000);
+  expect(last().phase).toBe('finished');
+  expect(play).toHaveBeenCalledTimes(4);
+
+  await admin('who_next', { phase: 'finished', number: 2 });
+  expect(last()).toMatchObject({ phase: 'picking', round: 1 });
 });
 
 test('starts the music by itself at the end of the minute', async () => {
@@ -172,7 +225,7 @@ test('plays each track, keeps its author secret, then gives a point for each hal
   expect(last().phase).toBe('guessing');
   await admin('who_next', { phase: 'guessing', number: 2 });
   await admin('who_next', { phase: 'revealed', number: 2 });
-  expect(last()).toMatchObject({ phase: 'picking', ready: [], number: 0 });
+  expect(last()).toMatchObject({ phase: 'picking', round: 2, ready: [], number: 0 });
   expect(last().themes.some((name: string) => themes.includes(name))).toBe(false);
   expect(spotify.pausePlayback).toHaveBeenCalled();
 });

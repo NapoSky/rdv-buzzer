@@ -171,6 +171,7 @@ function Guesser({ round, ask }: Props) {
 function Result({ round, pseudo }: { round: WhoRound; pseudo: string }) {
   const { who, theme } = round.answer!;
   const points = round.results?.find(result => result.pseudo === pseudo)?.points;
+  const seconds = Math.ceil(useRoundSeconds(round) ?? 0);
   return (
     <>
       {round.track && <TrackLine track={round.track} />}
@@ -182,6 +183,20 @@ function Result({ round, pseudo }: { round: WhoRound; pseudo: string }) {
           {points === undefined ? 'Pas de réponse cette fois' : `+${points} point${points > 1 ? 's' : ''}`}
         </p>
       )}
+      {round.remainingMs !== undefined && <p className={hintClass}>La suite dans {seconds} s</p>}
+    </>
+  );
+}
+
+function Final({ round, pseudo }: { round: WhoRound; pseudo: string }) {
+  const ranking = round.ranking ?? [];
+  const score = ranking.find(player => player.pseudo === pseudo)?.score ?? 0;
+  const rank = 1 + ranking.filter(player => player.score > score).length;
+  return (
+    <>
+      <p className={titleClass}>Partie terminée !</p>
+      <p className="tw:m-0 tw:text-[2.5rem] tw:leading-none tw:font-black tw:text-brand tw:dark:text-brand-neon">{rank === 1 ? '🏆 1er' : `${rank}e`}</p>
+      <p className="tw:m-0 tw:text-xl tw:font-bold">{score} point{score > 1 ? 's' : ''}</p>
     </>
   );
 }
@@ -199,7 +214,8 @@ const WhoPlayer = ({ round, pseudo, ask }: { round: WhoRound | null; pseudo: str
         </>
       ) : round.phase === 'picking' ? <Picker key={round.id} round={round} ask={ask} />
         : round.phase === 'guessing' ? <Guesser key={`${round.id}-${round.number}`} round={round} ask={ask} />
-          : <Result round={round} pseudo={pseudo} />}
+          : round.phase === 'revealed' ? <Result round={round} pseudo={pseudo} />
+            : <Final round={round} pseudo={pseudo} />}
   </div>
 );
 
