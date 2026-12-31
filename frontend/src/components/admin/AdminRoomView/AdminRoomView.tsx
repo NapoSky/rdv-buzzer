@@ -13,7 +13,8 @@ import YouTubePanel from '../YouTubePanel/YouTubePanel';
 import MusicMenu from '../MusicMenu/MusicMenu';
 import MusicControls from '../MusicControls/MusicControls';
 import LyricsRoundBar from '../LyricsRoundBar/LyricsRoundBar';
-import { useLyricsRound, useYearRound } from '../../../hooks/useGameRound';
+import { useLyricsRound, useWhoRound, useYearRound } from '../../../hooks/useGameRound';
+import WhoRoundBar from '../WhoRoundBar/WhoRoundBar';
 import YearRoundBar from '../YearRoundBar/YearRoundBar';
 import { useSilentTransition } from '../../../hooks/useSilentTransition';
 import { useNotification } from '../../../contexts/NotificationContext';
@@ -136,6 +137,10 @@ function AdminRoomView() {
   const [currentTrackInfo, setCurrentTrackInfo] = useState<Track | null>(null);
   const lyricsRound = useLyricsRound(getSocket());
   const yearRound = useYearRound(getSocket());
+  const whoRound = useWhoRound(getSocket());
+  const askWho = (event: string, data = {}) =>
+    getSocket().emit(event, { roomCode, ...data }, ({ error }: { error?: string }) => error && notifyError(error));
+  const whoNext = () => askWho('who_next', { phase: whoRound?.phase, number: whoRound?.number });
   const placesTracks = !!(currentRoomOptions.yearGame
     || (currentRoomOptions.lyricsGame && !paused && lyricsRound?.phase !== 'listening'));
   const [nextStatus, setNextStatus] = useState<{ pending: boolean; message?: string }>();
@@ -187,6 +192,7 @@ function AdminRoomView() {
   };
   const lyricsCutCommand = useRef<Promise<void>>(undefined);
   const requestNextTrack = () => {
+    if (currentRoomOptions.whoGame) return whoNext();
     if (nextAttempt.current?.pending) return;
     if (currentRoomOptions.yearGame && yearRound?.phase === 'revealed') {
       getSocket().emit('year_next', { roomCode, roundId: yearRound.id });
@@ -1280,13 +1286,22 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
               </Button>
             </div>
           </div>
-          {nextStatus && (
+          {currentRoomOptions.whoGame && whoRound && (
+            <WhoRoundBar
+              round={whoRound}
+              onNext={whoNext}
+              onThemes={() => askWho('who_themes')}
+              options={currentRoomOptions}
+              onSettings={settings => askWho('who_settings', { settings })}
+            />
+          )}
+          {!currentRoomOptions.whoGame && nextStatus && (
             <div className="tw:mb-2 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:rounded-xl tw:bg-brand/10 tw:px-3 tw:py-2 tw:text-sm">
               <span role="status">{nextStatus.pending ? 'Changement de piste…' : nextStatus.message}</span>
               {!nextStatus.pending && <Button size="sm" onClick={() => void nextTrack()}>Réessayer</Button>}
             </div>
           )}
-          {undoJudgmentId && !buzzedPlayer && (
+          {!currentRoomOptions.whoGame && undoJudgmentId && !buzzedPlayer && (
             <div className="tw:mb-2 tw:flex tw:justify-end">
               <Button size="sm" variant="secondary" disabled={undoPending || nextStatus?.pending} onClick={() => void undoLastJudgment()}>
                 Annuler le verdict

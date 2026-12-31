@@ -13,6 +13,7 @@ import { lyricsDetail } from '../../services/lyricsService';
 import { verifyToken } from '../../services/authService';
 import { attachLyricsGameHandlers, sendRound, updateLyricsPause } from '../../services/lyricsGameService';
 import buzzHandlers = require('./buzzHandlers');
+import { attachWhoGameHandlers, sendWhoRound, validWhoSettings } from '../../services/whoGameService';
 import { attachYearGameHandlers, sendYearRound } from '../../services/yearGameService';
 
 const unauthorized = { error: 'Session administrateur expirée, reconnectez-vous', unauthorized: true };
@@ -44,6 +45,7 @@ function attachEvents(socket, io) {
     handleJoinRoom(socket, io, data, callback);
     sendRound(socket, data?.roomCode);
     sendYearRound(socket, data?.roomCode);
+    sendWhoRound(socket, data?.roomCode);
   });
   
   // Mise en pause ou reprise de la partie
@@ -66,6 +68,7 @@ function attachEvents(socket, io) {
 
   attachLyricsGameHandlers(socket, io);
   attachYearGameHandlers(socket, io);
+  attachWhoGameHandlers(socket, io);
 
   for (const provider of musicProviders.values()) provider.attachSocketHandlers?.(socket, io);
 }
@@ -109,6 +112,12 @@ function handleCreateRoom(socket, { token, ...options }, callback) {
       if (Number.isFinite(options.yearAnswerSeconds)) {
         validatedOptions.yearAnswerSeconds = Math.min(120, Math.max(5, Math.round(options.yearAnswerSeconds)));
       }
+    }
+
+    if (options?.whoGame === true && !validatedOptions.lyricsGame && !validatedOptions.yearGame) {
+      validatedOptions.whoGame = true;
+      Object.assign(validatedOptions, validWhoSettings(options));
+      validatedOptions.roomType = 'Standard';
     }
 
     if (options?.musicProvider !== undefined) {

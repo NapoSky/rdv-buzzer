@@ -15,6 +15,11 @@ const api = {
   seek: jest.fn(async () => {}),
   pause: jest.fn(async () => {}),
   play: jest.fn(async () => {}),
+  getAccessToken: () => 'a',
+  search: jest.fn(async () => ({ body: { best_match: { items: [{ type: 'playlist' }] }, playlists: { items: [null, { id: 'officielle', name: 'Top', owner: { id: 'spotify' } }, { id: 'p1', name: 'Désigné coupable', owner: { id: 'quelqu’un' } }] }, tracks: { items: [
+    { id: 's1', name: 'Titre', artists: [{ name: 'A' }, { name: 'B' }], duration_ms: 1000, album: { images: [{ url: 'grande' }, { url: 'moyenne' }] } },
+    { id: 's2', name: 'Bloqué', artists: [], duration_ms: 1000, is_playable: false, album: { images: [] } },
+  ] } } })),
   getMyCurrentPlaybackState: jest.fn(async () => ({
     body: {
       is_playing: true, progress_ms: 10_000, currently_playing_type: 'track',
@@ -47,6 +52,36 @@ test('skips both ways and reports a missing device', async () => {
 
   api.skipToNext.mockRejectedValueOnce({ statusCode: 404 });
   await expect(spotify.skipToNext(roomCode)).resolves.toMatchObject({ success: false, error: 'NO_ACTIVE_DEVICE' });
+
+  api.skipToNext.mockRejectedValueOnce(Object.assign(new Error('Too many requests'), { statusCode: 429 }));
+  await expect(spotify.skipToNext(roomCode)).resolves.toEqual({ success: false, error: 'Too many requests' });
+});
+
+test('searches the catalogue and plays one track from a position', async () => {
+  await expect(spotify.searchTracks(roomCode, 'titre')).resolves.toEqual({
+    tracks: [{ id: 's1', title: 'Titre', artist: 'A, B', durationMs: 1000, artworkUrl: 'moyenne' }], more: false,
+    playlist: { id: 'p1', name: 'Désigné coupable' }, playlistFirst: true,
+  });
+  expect(api.search).toHaveBeenLastCalledWith('titre', ['track', 'playlist'], { limit: 10, offset: 0, best_match: true });
+  api.search.mockRejectedValueOnce(Object.assign(new Error('Too many requests'), { statusCode: 429, headers: { 'retry-after': '7' } }));
+  await expect(spotify.searchTracks(roomCode, 'titre', 10)).resolves.toEqual({ error: 'RATE_LIMITED', retryAfterMs: 7_000 });
+  expect(api.search).toHaveBeenLastCalledWith('titre', ['track'], { limit: 10, offset: 10 });
+  await expect(spotify.searchTracks('AUTRE', 'titre')).resolves.toEqual({ error: 'NOT_AUTHENTICATED' });
+  await expect(spotify.playTrack(roomCode, 's1', 41_000)).resolves.toEqual({ success: true });
+  expect(api.play).toHaveBeenCalledWith({ uris: ['spotify:track:s1'], position_ms: 41_000 });
+});
+
+test('reads the first eight playable tracks of a public playlist', async () => {
+  const track = (id: string, more = {}) => ({ item: { id, type: 'track', name: id, artists: [{ name: 'A' }], duration_ms: 1000, album: { images: [] }, ...more } });
+  const request = jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ items: [
+    { item: null }, null, track('podcast', { type: 'episode' }), track('local', { is_local: true }), track('bloqué', { is_playable: false }),
+    ...Array.from({ length: 10 }, (_, i) => track(`t${i}`)),
+  ] }));
+  const answer = await spotify.playlistTracks(roomCode, 'p1');
+  expect('tracks' in answer && answer.tracks.map(({ id }) => id)).toEqual(['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7']);
+  expect(request.mock.calls[0][0]).toBe('https://api.spotify.com/v1/playlists/p1/items?limit=20');
+  request.mockResolvedValueOnce(new Response('', { status: 404 }));
+  expect(await spotify.playlistTracks(roomCode, 'p1')).toHaveProperty('error');
 });
 
 test('dates the playback position halfway through the Spotify round trip', async () => {

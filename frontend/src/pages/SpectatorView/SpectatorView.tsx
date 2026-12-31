@@ -14,7 +14,8 @@ import BuzzOverlay, { type BuzzVerdict } from './BuzzOverlay';
 import CountdownOverlay from './CountdownOverlay';
 import FadeOut from './FadeOut';
 import YearRevealOverlay from './YearRevealOverlay';
-import { useLyricsRound, useYearRound } from '../../hooks/useGameRound';
+import { useLyricsRound, useWhoRound, useYearRound } from '../../hooks/useGameRound';
+import WhoStage, { WhoRevealOverlay } from './WhoStage';
 
 // Transparences écrites en `rgba` : sans `color-mix` (Safari < 16.2), `bg-black/5` devient opaque.
 // `spectator-view` : crochet de la coque de hauteur (`styles/base.css`)
@@ -60,6 +61,7 @@ function SpectatorView() {
   const socketContext = useContext(SocketContext);
   const lyricsRound = useLyricsRound(socketContext?.socket);
   const yearRound = useYearRound(socketContext?.socket);
+  const whoRound = useWhoRound(socketContext?.socket);
   const [roomData, setRoomData] = useState(null);
   const [players, setPlayers] = useState<Players>({});
   const [buzzedBy, setBuzzedBy] = useState('');
@@ -595,6 +597,9 @@ useEffect(() => {
   const yearShown = roomOptions?.yearGame && yearRound?.phase !== 'unavailable' ? yearRound : null;
   const yearActive = yearShown?.phase === 'playing' || yearShown?.phase === 'revealed';
   const hasTrack = Boolean(roomMusicProviderId(roomOptions) && musicTrackInfo);
+  const isWho = roomOptions?.whoGame === true;
+  const whoShown = isWho ? whoRound : null;
+  const readyForWho = new Set(whoShown?.phase === 'picking' ? whoShown.ready : []);
   const trackKey = musicTrackInfo?.id || `${musicTrackInfo?.artist}-${musicTrackInfo?.title}`;
   // Un masquage est immédiat (jamais de réponse qui fuit), une révélation attend `announced`
   const artistShown = foundArtist && announced.artist;
@@ -664,7 +669,8 @@ useEffect(() => {
       <div className={cn(
         'tw:grid tw:min-h-0 tw:flex-1 tw:grid-cols-[1fr_700px] tw:grid-rows-[minmax(0,1fr)_200px] tw:gap-3 tw:overflow-hidden tw:spec-lg:grid-cols-[1fr_600px] tw:spec-md:grid-cols-1 tw:spec-md:grid-rows-[repeat(3,minmax(max-content,auto))] tw:spec-md:overflow-y-auto tw:spec-sm:gap-2',
         // La zone des lots s'ajuste à son texte pour laisser la place à la scène
-        hasTrack && 'tw:spec-wide:grid-rows-[minmax(0,1fr)_auto]',
+        (hasTrack || isWho) && 'tw:spec-wide:grid-rows-[minmax(0,1fr)_auto]',
+        isWho && 'tw:spec-wide:grid-cols-[minmax(0,1.42fr)_minmax(290px,1fr)]!',
       )}>
         
         {/* ZONE VERTE - Scène musicale ou attente */}
@@ -672,9 +678,12 @@ useEffect(() => {
           panelClass,
           'tw:[grid-column:1] tw:[grid-row:1] tw:flex tw:flex-col tw:items-center tw:justify-center tw:gap-2 tw:p-4 tw:spec-md:min-h-[180px] tw:spec-md:p-3 tw:spec-sm:min-h-[150px] tw:spec-sm:p-2 tw:spec-xs:min-h-[130px] tw:spec-xs:p-[0.4rem]',
           // La taille réelle des jaquettes ne doit pas élargir la colonne ni pousser le classement
-          hasTrack && 'tw:relative tw:isolate tw:@container tw:overflow-hidden tw:spec-wide:min-w-0',
+          (hasTrack || isWho) && 'tw:relative tw:isolate tw:@container tw:overflow-hidden tw:spec-wide:min-w-0',
+          isWho && 'tw:p-0! tw:spec-md:min-h-0',
         )}>
-          {hasTrack ? (
+          {isWho ? (
+            <WhoStage round={whoShown} paused={gameStatus === 'paused'} />
+          ) : hasTrack ? (
             <SpectatorMusicStage
               key={trackKey}
               roomCode={roomCode}
@@ -727,7 +736,8 @@ useEffect(() => {
               <tbody>
                 {sortedPlayers.slice(0, 11).map((player, index) => {
                   const scoreChange = scoreChanges[player.pseudo];
-                  const isBuzzed = player.pseudo === buzzedBy;
+                  const isBuzzed = !isWho && player.pseudo === buzzedBy;
+                  const isReady = player.connected && readyForWho.has(player.pseudo);
                   const positive = scoreChange?.type === 'positive';
                   // Le changement de score prime sur la pulsation du buzz
                   const rowClasses = cn(
@@ -752,7 +762,10 @@ useEffect(() => {
                       <td className={cn(cellClass, 'tw:max-w-[150px] tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap')}>
                         <div className="tw:flex tw:items-center tw:gap-2 tw:spec-sm:gap-[0.4rem]">
                           <span className="tw:spec-md:min-w-0 tw:spec-md:overflow-hidden tw:spec-md:text-ellipsis">{player.pseudo}</span>
-                          {player.pseudo === buzzedBy && buzzedBy !== '' && (
+                          {isReady && (
+                            <span className="tw:shrink-0 tw:rounded-full tw:bg-[#d5f7e4] tw:px-2 tw:py-0.5 tw:text-xs tw:font-bold tw:text-[#15563a] tw:motion-safe:animate-lyrics-in tw:dark:bg-[#183d2e] tw:dark:text-[#b4f7d1]">Prêt</span>
+                          )}
+                          {isBuzzed && buzzedBy !== '' && (
                             <span className="tw:whitespace-nowrap tw:rounded-[10px] tw:border tw:border-solid tw:border-[rgba(220,53,69,0.3)] tw:bg-[rgba(220,53,69,0.15)] tw:px-[0.4rem] tw:py-[0.2rem] tw:text-[0.7rem] tw:font-semibold tw:text-danger tw:animate-buzz-pulse tw:spec-sm:px-[0.3rem] tw:spec-sm:py-[0.15rem] tw:spec-sm:text-[0.6rem]" title="A buzzé !">
                               🔴 A buzzé !
                             </span>
@@ -889,7 +902,7 @@ useEffect(() => {
       )}
 
       <FadeOut>
-        {verdict || buzzedBy ? (
+        {!isWho && (verdict || buzzedBy) ? (
           <BuzzOverlay
             buzzedBy={buzzedBy}
             verdict={verdict}
@@ -900,10 +913,11 @@ useEffect(() => {
       </FadeOut>
 
       {roomOptions?.yearGame && hasTrack && <YearRevealOverlay key={trackKey} round={yearShown} />}
+      {whoShown && <WhoRevealOverlay key={`${whoShown.id}:${whoShown.number}`} round={whoShown} />}
 
       {/* ✅ COUNTDOWN OVERLAY - Décompte changement de piste */}
       <FadeOut>
-        {trackChangeCountdown !== null ? <CountdownOverlay count={trackChangeCountdown} /> : null}
+        {!isWho && trackChangeCountdown !== null ? <CountdownOverlay count={trackChangeCountdown} /> : null}
       </FadeOut>
     </div>
   );

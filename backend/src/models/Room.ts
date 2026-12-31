@@ -214,7 +214,8 @@ class Room {
    */
   static getPublicTrack(roomCode): Track | null {
     const room = this.get(roomCode);
-    if (!room?.currentTrack) return null;
+    // « Qui a mis ça ? » annonce lui-même ses morceaux
+    if (!room?.currentTrack || room.options.whoGame) return null;
     const { artist, title, artworkUrl, playlistInfo } = room.currentTrack;
     const all = room.trackIsFullyFound;
     // Quand un mode de jeu fait chercher autre chose, le morceau est donné d'office
@@ -243,7 +244,7 @@ class Room {
     const TRACK_CHANGE_DELAY = 3000; // 3 secondes
     let trackChangeDelayRemaining = 0;
     
-    if (room.trackChangedAt && roomMusicProviderId(room.options)) {
+    if (room.trackChangedAt && roomMusicProviderId(room.options) && !room.options.whoGame) {
       const timeSinceChange = Date.now() - room.trackChangedAt;
       trackChangeDelayRemaining = Math.max(0, TRACK_CHANGE_DELAY - timeSinceChange);
     }

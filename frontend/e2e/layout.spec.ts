@@ -404,6 +404,7 @@ test.describe('Modes de jeu', () => {
     onConnect?: (send: (event: string, data: unknown) => void) => void,
     onSocketEvent?: (event: string, data: unknown) => void,
     readLyrics?: () => { lines: typeof lines; positionMs: number; playing?: boolean },
+    onWhoGuess?: (data: object, reply: (result: { success?: boolean; error?: string }) => void) => void,
   ) => page.routeWebSocket(/socket\.io/, (ws) => {
     const send = (event: string, data: unknown) => ws.send('42' + JSON.stringify([event, data]));
     onConnect?.(send);
@@ -429,7 +430,10 @@ test.describe('Modes de jeu', () => {
           lyrics: { synced: true, lines: snapshot.lines },
           playback: { positionMs: snapshot.positionMs, durationMs: 200000, playing: snapshot.playing ?? false },
         }]));
-      } else if (message.includes('"year_answer"')) {
+      } else if (message.includes('"who_guess"') && onWhoGuess) {
+        const [, data] = JSON.parse(message.slice(2 + (ack?.length ?? 0)));
+        return onWhoGuess(data, result => ws.send(`43${ack}` + JSON.stringify([result])));
+      } else if (message.includes('"year_answer"') || message.includes('"who_guess"')) {
         return ws.send(`43${ack}` + JSON.stringify([{ success: true }]));
       } else if (message.includes('"join_room"')) ws.send(`43${ack}` + JSON.stringify([room]));
       else return;
@@ -878,5 +882,471 @@ test.describe('Modes de jeu', () => {
     await expect(page.getByText('Changement de piste…')).toHaveCount(0);
     await page.clock.fastForward(9_000);
     await expect(retry).toHaveCount(0);
+  });
+
+  const whoOptions = { roomType: 'Standard', whoGame: true, musicProvider: 'spotify' };
+  const names = ['Jean-Christophe-le-Magnifique', ...Array.from({ length: 13 }, (_, i) => `Joueur ${i + 2}`)];
+  const found = { id: 's1', artist: 'Les Testeurs', title: 'Une chanson au titre assez long pour déborder', artworkUrl: '/default-album-art.png' };
+  const whoPicking = {
+    id: 1, phase: 'picking', round: 2, rounds: 3, number: 0, total: 0, answered: 0, ready: names, expected: 15, totalMs: 60000, remainingMs: 42000, running: false,
+    // Aussi longs que le permet la liste
+    themes: ['Quand tes parents débarquent au mauvais moment', 'Quand tu te réveilles avec un rein en moins', 'Coincé dans l’ascenseur avec ton patron', 'Sur les toilettes'],
+  };
+  const whoLobby = { id: 0, phase: 'lobby', round: 1, rounds: 3, number: 0, total: 0, answered: 0, ready: [], themes: [] };
+  const whoGuessing = { ...whoPicking, phase: 'guessing', number: 3, total: 14, track: found, totalMs: 30000, remainingMs: 21000, running: false };
+  const whoFinished = { ...whoGuessing, phase: 'finished', remainingMs: undefined, ranking: [...names.slice(0, 2), 'Testeur'].map((pseudo, i) => ({ pseudo, score: i < 2 ? 12 : 1 })) };
+  const whoRevealed = {
+    ...whoGuessing, phase: 'revealed', totalMs: 15000, remainingMs: 11000, answer: { who: names[0], theme: whoPicking.themes[0] },
+    results: [{ pseudo: 'Testeur', points: 2 }, ...names.slice(1).map(pseudo => ({ pseudo, points: 1 }))],
+  };
+
+  for (const [name, width, height] of PHONES) {
+    test(`« Qui a mis ça ? », ${name} : tout reste atteignable`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      let send: (event: string, data: unknown) => void;
+      await simulate(page, whoPicking, 'who_round', whoOptions, emit => { send = emit; });
+      await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
+      await expect(page.getByRole('button', { name: /BUZZ/ })).toHaveCount(0);
+      await page.getByRole('button', { name: whoPicking.themes[0] }).click();
+      await expect(page.getByRole('button', { name: whoPicking.themes[0] })).toHaveAttribute('aria-pressed', 'true');
+      await page.getByRole('button', { name: 'Chercher un morceau' }).click();
+      // Le clavier du téléphone couvre plus de la moitié basse de l'écran
+      const search = page.getByRole('searchbox');
+      await expect(page.getByRole('dialog').getByRole('timer', { name: '42 secondes' })).toBeInViewport({ ratio: 1 });
+      await expect(search).toBeFocused();
+      const field = (await search.boundingBox())!;
+      expect(field.y).toBeGreaterThanOrEqual(0);
+      expect(field.y + field.height).toBeLessThan(height * 0.3);
+      await expect(page.getByRole('button', { name: 'D’autres idées' })).toBeInViewport({ ratio: 1 });
+      await expectNoPageScroll(page);
+
+      send('who_round', whoGuessing);
+      await expect(page.getByRole('timer', { name: '21 secondes' })).toBeVisible();
+      const players = page.getByRole('group', { name: 'Qui a mis ça ?' });
+      const filter = players.getByRole('searchbox', { name: 'Filtrer les joueurs' });
+      const theme = page.getByRole('button', { name: whoPicking.themes[3], exact: true });
+      await expect(filter).toBeInViewport({ ratio: 1 });
+      await expect(theme).toBeInViewport({ ratio: 1 });
+      await filter.fill(names[13]);
+      const player = players.getByRole('button', { name: names[13], exact: true });
+      await player.click();
+      await expect(player).toHaveAttribute('aria-pressed', 'true');
+      await theme.click();
+      await expect(theme).toHaveAttribute('aria-pressed', 'true');
+      await expectNoPageScroll(page);
+
+      send('who_round', whoRevealed);
+      await expect(page.getByText('+2 points')).toBeInViewport({ ratio: 1 });
+      await expect(page.getByText('La suite dans 11 s')).toBeInViewport({ ratio: 1 });
+      send('who_round', whoFinished);
+      await expect(page.getByText('3e', { exact: true })).toBeInViewport({ ratio: 1 });
+      send('who_round', whoLobby);
+      await expect(page.getByText('Tu es dans la partie')).toBeInViewport({ ratio: 1 });
+      await expectNoPageScroll(page);
+    });
+  }
+
+  test('« Qui a mis ça ? », client : six candidats pour 30 joueurs sur un petit écran', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 548 });
+    const author = 'Éloïse-des-Très-Longs-Pseudos2';
+    const similarName = 'Éloïse-des-Très-Longs-Pseudos3';
+    const longName = 'W'.repeat(30);
+    expect([author, similarName, longName].map(name => name.length)).toEqual([30, 30, 30]);
+    const roster = ['Testeur', ...Array.from({ length: 26 }, (_, index) => `Joueur ${index + 2}`), longName, similarName, author];
+    const shortlist = [author, similarName, roster[1], roster[2], roster[3], longName];
+    const playerData = Object.fromEntries(roster.map((pseudo, index) => [`p${index + 1}`, {
+      pseudo, score: 30 - index, isAdmin: false, buzzed: false, disconnected: false,
+    }]));
+    const picking = { ...whoPicking, ready: roster, expected: roster.length };
+    const guessing = { ...whoGuessing, ready: roster, candidates: shortlist, total: roster.length, answered: roster.length };
+    const theme = whoPicking.themes[3];
+    const answers: unknown[] = [];
+    let send: (event: string, data: unknown) => void;
+    await simulate(page, picking, 'who_round', whoOptions, emit => { send = emit; },
+      (event, data) => { if (event === 'who_guess') answers.push(data); });
+    await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
+    const ranking = page.locator('.ranking-header');
+    await expect(ranking).toBeVisible();
+    send('update_players', playerData);
+    await expect(ranking).toContainText('Rang: 1 / 30');
+    await ranking.click();
+    await expect(page.getByRole('row', { name: /Joueur 2 29/ })).toBeInViewport();
+
+    send('who_round', guessing);
+    const candidates = page.getByRole('group', { name: 'Qui a mis ça ?' });
+    const themes = page.getByRole('group', { name: 'Pour quel thème ?' });
+    const themeChoice = themes.getByRole('button', { name: theme, exact: true });
+    await expect(page.getByRole('timer', { name: '21 secondes' })).toBeInViewport({ ratio: 1 });
+    await expect(candidates.getByRole('button')).toHaveCount(6);
+    for (const name of shortlist) await expect(candidates.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+    for (const name of whoPicking.themes) await expect(themes.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+    await expect.poll(async () => {
+      const bounds = (await themes.boundingBox())!;
+      return bounds.y + bounds.height - (await ranking.boundingBox())!.y;
+    }).toBeLessThanOrEqual(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(candidates.getByRole('button', { name: roster[4], exact: true })).toHaveCount(0);
+    const longChoice = candidates.getByRole('button', { name: longName, exact: true });
+    expect(await longChoice.evaluate(button => button.scrollWidth - button.clientWidth)).toBe(0);
+    await longChoice.click();
+    await expect(longChoice).toHaveAttribute('aria-pressed', 'true');
+    const selected = candidates.getByRole('button', { name: author, exact: true });
+    await selected.click();
+    await expect(selected).toHaveAttribute('aria-pressed', 'true');
+    await themeChoice.click();
+    await expect(themeChoice).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => answers).toEqual([
+      { roomCode: 'ABCDE', roundId: guessing.id, number: guessing.number, who: longName },
+      { roomCode: 'ABCDE', roundId: guessing.id, number: guessing.number, who: author },
+      { roomCode: 'ABCDE', roundId: guessing.id, number: guessing.number, theme },
+    ]);
+    send('who_round', {
+      ...guessing, phase: 'revealed', totalMs: 15000, remainingMs: 11000,
+      answer: { who: author, theme },
+      results: roster.filter(pseudo => pseudo !== author).map(pseudo => ({ pseudo, points: pseudo === 'Testeur' ? 2 : 1 })),
+    });
+    await expect(candidates).toHaveCount(0);
+    await expect(page.getByText(author, { exact: true }).first()).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText('+2 points', { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText('La suite dans 11 s')).toBeInViewport({ ratio: 1 });
+    await expectNoPageScroll(page);
+  });
+
+  test('« Qui a mis ça ? », client : accuse réception du joueur et du thème indépendamment', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 548 });
+    const [first, second, third] = names;
+    const [theme] = whoPicking.themes;
+    const guessing = { ...whoGuessing, candidates: [first, second, third] };
+    let send: (event: string, data: unknown) => void;
+    const votes: { data: object; reply: (result: { success?: boolean; error?: string }) => void }[] = [];
+    await simulate(page, guessing, 'who_round', whoOptions, emit => { send = emit; }, undefined, undefined,
+      (data, reply) => votes.push({ data, reply }));
+    await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
+    const players = page.getByRole('group', { name: 'Qui a mis ça ?' });
+    const playerStatus = page.getByRole('status', { name: 'État du choix du joueur' });
+    const themeStatus = page.getByRole('status', { name: 'État du choix du thème' });
+    const playerButton = (name: string) => players.getByRole('button', { name, exact: true });
+    const themeChoice = page.getByRole('button', { name: theme, exact: true });
+
+    await playerButton(first).click();
+    await expect(playerStatus).toHaveText('Envoi…');
+    await themeChoice.click();
+    await expect(themeStatus).toHaveText('Envoi…');
+    await expect.poll(() => votes.map(vote => vote.data)).toEqual([
+      { roomCode: 'ABCDE', roundId: guessing.id, number: guessing.number, who: first },
+      { roomCode: 'ABCDE', roundId: guessing.id, number: guessing.number, theme },
+    ]);
+    votes[1].reply({ success: true });
+    await expect(themeStatus).toHaveText('Enregistré');
+    await expect(playerStatus).toHaveText('Envoi…');
+
+    await playerButton(second).click();
+    await expect.poll(() => votes.length).toBe(3);
+    votes[0].reply({ success: true });
+    await expect(playerStatus).toHaveText('Envoi…');
+    await expect(playerButton(second)).toHaveAttribute('aria-pressed', 'true');
+    votes[2].reply({ error: 'Le serveur a refusé ce choix.' });
+    await expect(playerStatus).toHaveText('Non confirmé');
+    await expect(playerButton(first)).toHaveAttribute('aria-pressed', 'true');
+    await expect(playerButton(second)).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('alert')).toContainText('Le serveur a refusé ce choix.');
+    await expect(themeStatus).toHaveText('Enregistré');
+
+    await playerButton(second).click();
+    await playerButton(third).click();
+    await expect.poll(() => votes.length).toBe(5);
+    votes[4].reply({ success: true });
+    votes[3].reply({ success: true });
+    await expect(playerStatus).toHaveText('Enregistré');
+    await expect(playerButton(third)).toHaveAttribute('aria-pressed', 'true');
+
+    // Une reprise privée restitue ce qui est enregistré, même si les snapshots publics continuent.
+    send('who_round', { ...guessing, mine: { guess: { who: second, theme } } });
+    send('who_round', { ...guessing, answered: 12 });
+    await expect(playerStatus).toHaveText('Enregistré');
+    await expect(playerButton(second)).toHaveAttribute('aria-pressed', 'true');
+    await expect(themeStatus).toHaveText('Enregistré');
+    await expectNoPageScroll(page);
+  });
+
+  test('« Qui a mis ça ? », client : le bloc est centré entre la salle et le classement sur mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    let send: (event: string, data: unknown) => void;
+    await simulate(page, { ...whoGuessing, candidates: names.slice(0, 6) }, 'who_round', whoOptions, emit => { send = emit; });
+    await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
+    const card = page.getByRole('region', { name: 'Qui a mis ça ?', exact: true });
+    const expectCentered = async () => {
+      await expect.poll(() => card.evaluate(element => {
+        const box = element.getBoundingClientRect();
+        const top = element.previousElementSibling!.getBoundingClientRect().top;
+        const bottom = document.querySelector('.ranking-header')!.parentElement!.getBoundingClientRect().top;
+        return Math.max(Math.abs((top + bottom) / 2 - (box.top + box.bottom) / 2), Math.abs(innerWidth / 2 - (box.left + box.right) / 2));
+      })).toBeLessThanOrEqual(3);
+    };
+    await expect(card.getByRole('timer', { name: '21 secondes' })).toBeVisible();
+    await expectCentered();
+    send('who_round', whoRevealed);
+    await expect(card.getByText('+2 points', { exact: true })).toBeVisible();
+    await expectCentered();
+  });
+
+  test('« Qui a mis ça ? » : chercher, choisir, puis changer d’avis', async ({ page }) => {
+    const searches: string[] = [];
+    const playlist = { id: 'p1', name: 'Désigné coupable, et autres chansons au nom très long' };
+    const playlists: Record<string, object> = {
+      coupable: { playlist, playlistFirst: true },
+      testeurs: { playlist },
+      cassée: { playlist: { id: 'illisible', name: 'Cassée' }, playlistFirst: true },
+    };
+    await page.routeWebSocket(/socket\.io/, (ws) => {
+      ws.send('0{"sid":"eio","upgrades":[],"pingInterval":100000,"pingTimeout":100000,"maxPayload":1000000}');
+      ws.onMessage((raw) => {
+        const message = String(raw);
+        if (message === '40') return ws.send('40{"sid":"sio"}');
+        const answer = (data: object) => ws.send(`43${/^42(\d+)/.exec(message)?.[1]}` + JSON.stringify([data]));
+        if (message.includes('"join_room"')) {
+          answer({ roomCode: 'ABCDE', options: whoOptions, paused: false, adminPresent: true, currentTrack: null, players: { p1: { pseudo: 'Testeur', score: 0, isAdmin: false } } });
+          ws.send('42' + JSON.stringify(['who_round', { ...whoPicking, ready: [] }]));
+        } else if (message.includes('"who_playlist"')) {
+          answer(message.includes('"illisible"') ? { error: 'illisible' } : { tracks: Array.from({ length: 8 }, (_, i) => ({ ...found, id: `p${i}`, title: `De la playlist ${i}` })) });
+        } else if (message.includes('"who_search"')) {
+          const { query, offset } = JSON.parse(message.replace(/^42\d+/, ''))[1];
+          searches.push(`${query} ${offset}`);
+          const tracks = Array.from({ length: 10 }, (_, i) => ({ ...found, id: `${query}${offset + i}`, title: `Résultat ${offset + i}` }));
+          // Le même titre sur un autre album
+          if (!offset) tracks[1] = { ...tracks[1], title: 'Résultat 0 - Remastered 2011' };
+          const reply = () => answer(query === 'rien' ? { tracks: [], more: false } : { tracks: tracks.map(track => ({ ...track, artist: query })), more: offset === 0, ...playlists[query] });
+          // Une réponse en retard, dépassée par la recherche suivante
+          if (query === 'lente') setTimeout(reply, 1200); else reply();
+        }
+        else if (message.includes('"who_pick"')) answer({ success: true });
+      });
+    });
+    await page.setViewportSize({ width: 360, height: 690 });
+    await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
+    await expect(page.getByRole('button', { name: 'Choisis d’abord un thème' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Sur les toilettes' }).click();
+    await page.getByRole('button', { name: 'Chercher un morceau' }).click();
+    const box = page.getByRole('searchbox');
+    const results = page.getByRole('list', { name: 'Résultats' }).getByRole('button');
+    // En direct : une seule recherche par pause dans la frappe
+    await box.pressSequentially('testeurs', { delay: 40 });
+    await expect(results.first()).toContainText('testeurs');
+    expect(searches).toEqual(['testeurs 0']);
+    await expect(page.getByText('Remastered')).toHaveCount(0);
+    await box.press('Enter');
+    await expect(box).not.toBeFocused();
+    expect(searches).toHaveLength(1);
+    await page.getByRole('button', { name: 'Voir plus' }).click();
+    await expect(page.getByText('Résultat 19')).toBeAttached();
+    await expect(page.getByText('Résultat 9', { exact: true })).toBeAttached();
+    await expect(page.getByRole('button', { name: 'Voir plus' })).toHaveCount(0);
+
+    // La playlist reste à un appui, et s'ouvre seule quand elle est le meilleur résultat
+    const tab = page.getByRole('button', { name: /Désigné coupable/ });
+    await expect(tab).toHaveAttribute('aria-pressed', 'false');
+    await box.fill('coupable');
+    await expect(results).toHaveCount(8);
+    await expect(page.getByRole('status').filter({ hasText: '8 résultats, playlist Désigné' })).toHaveCount(1);
+    await expect(results.first()).toContainText('De la playlist 0');
+    await expect(tab).toBeInViewport({ ratio: 1 });
+    expect((await overflow(page)).x).toBe(0);
+    await page.getByRole('button', { name: 'Titres', exact: false }).first().click();
+    await expect(results.first()).toContainText('coupable');
+    await tab.click();
+    await expect(results.first()).toContainText('De la playlist 0');
+    await box.fill('cassée');
+    await expect(results.first()).toContainText('cassée');
+    await expect(page.getByRole('button', { name: '🎧 Cassée' })).toHaveCount(0);
+
+    await box.fill('lente');
+    await expect.poll(() => searches.at(-1)).toBe('lente 0');
+    await box.fill('rapide');
+    await expect(results.first()).toContainText('rapide');
+    await page.waitForTimeout(1300);
+    await expect(results.first()).toContainText('rapide');
+
+    await box.fill('rien');
+    await expect(page.getByText('Rien trouvé pour « rien »')).toBeVisible();
+    await page.getByRole('button', { name: 'Effacer' }).click();
+    await expect(box).toBeFocused();
+    const idea = page.getByText('Pioche un artiste').locator('..').getByRole('button').first();
+    const artist = await idea.innerText();
+    await idea.click();
+    await expect(box).toHaveValue(artist);
+    await expect(results.first()).toContainText(artist);
+
+    // Fermer ne perd rien
+    await page.getByRole('button', { name: 'Fermer', exact: true }).click();
+    await page.getByRole('button', { name: 'Chercher un morceau' }).click();
+    await expect(box).toHaveValue(artist);
+    await expect(box).not.toBeFocused();
+    await page.getByRole('button', { name: /Résultat 9/ }).click();
+    await expect(page.getByText('garde le secret')).toBeVisible();
+    await expect(box).toHaveCount(0);
+    await page.getByRole('button', { name: 'Autre morceau' }).click();
+    await expect(box).toHaveValue(artist);
+    await page.getByRole('button', { name: 'Fermer', exact: true }).click();
+    await page.getByRole('button', { name: 'Autre thème' }).click();
+    await page.getByRole('button', { name: whoPicking.themes[2] }).click();
+    await page.getByRole('button', { name: 'Garder « Résultat 9 »' }).click();
+    await expect(page.getByText(`Thème : ${whoPicking.themes[2]}`)).toBeVisible();
+    await expectNoPageScroll(page);
+  });
+
+  for (const [width, height] of [[360, 690], [1024, 768], [1280, 720], [1920, 1080]]) {
+    test(`« Qui a mis ça ? », spectateur ${width}×${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ reducedMotion: width === 360 ? 'reduce' : 'no-preference' });
+      await page.clock.install();
+      let send: (event: string, data: unknown) => void;
+      await simulate(page, whoPicking, 'who_round', whoOptions, emit => { send = emit; });
+      await page.goto('/spectator/ABCDE');
+      const stage = page.getByRole('region', { name: 'Scène de Qui a mis ça ?' });
+      const title = stage.getByRole('heading', { name: 'Qui a mis ça ?' });
+      const whole = async (...texts: string[]) => {
+        await expect(title).toBeInViewport({ ratio: 1 });
+        for (const text of texts) await expect(stage.getByText(text, { exact: true })).toBeInViewport({ ratio: 1 });
+        await expectNoPageScroll(page);
+      };
+      await expect(stage.getByRole('timer', { name: '42 secondes' })).toBeInViewport({ ratio: 1 });
+      await whole(...whoPicking.themes, 'Prêts (14/15)');
+      send('update_players', { p1: { pseudo: names[0], score: 0, isAdmin: false, connected: true } });
+      await expect(page.getByRole('row').filter({ hasText: names[0] }).getByText('Prêt', { exact: true })).toBeAttached();
+      send('who_round', whoLobby);
+      await whole('Choisis un thème en secret', 'Devine qui a mis quoi', 'Rejoignez la partie sur votre téléphone.');
+
+      // Les vérifications de mise en page ne doivent pas consommer le chrono de jeu.
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5_000));
+      send('who_round', { ...whoGuessing, running: true });
+      const timer = stage.getByRole('timer');
+      await expect(timer).toHaveAccessibleName('21 secondes restantes');
+      await expect(timer).toBeInViewport({ ratio: 1 });
+      await whole(...whoPicking.themes, found.title);
+      const logo = stage.getByRole('img', { name: /^Logo / });
+      const cover = stage.getByRole('img', { name: 'Jaquette du morceau' });
+      await expect(logo).toBeInViewport({ ratio: 1 });
+      await expect(cover).toBeInViewport({ ratio: 1 });
+      await expect.poll(async () => {
+        const logoBox = (await logo.boundingBox())!;
+        return logoBox.x + logoBox.width - (await cover.boundingBox())!.x;
+      }).toBeLessThanOrEqual(0);
+      await expect(stage.getByText(names[0], { exact: true })).toHaveCount(0);
+      const disk = stage.locator('.who-record .tw\\:animate-vinyl-spin');
+      if (width === 360) await expect(disk).toHaveCSS('animation-name', 'none');
+      else await expect(disk).toHaveCSS('animation-play-state', 'running');
+      await page.clock.fastForward(2_000);
+      await expect(timer).toHaveAccessibleName('19 secondes restantes');
+      send('who_round', { ...whoGuessing, answered: 3, remainingMs: 19_000 });
+      await whole('3 réponses');
+      await expect(disk).toHaveCSS('animation-play-state', 'paused');
+      await page.clock.fastForward(2_000);
+      await expect(timer).toHaveAccessibleName('19 secondes restantes');
+
+      send('who_round', { ...whoRevealed, running: true });
+      const overlay = page.getByRole('region', { name: 'Révélation du morceau' });
+      await expect(overlay.getByText(names[0], { exact: true })).toBeInViewport({ ratio: 1 });
+      await expect(overlay.getByText(`« ${whoPicking.themes[0]} »`, { exact: true })).toBeInViewport({ ratio: 1 });
+      const song = overlay.getByRole('group', { name: 'Morceau joué' });
+      for (const text of [found.title, found.artist]) await expect(song.getByText(text, { exact: true })).toBeInViewport({ ratio: 1 });
+      await expect(stage.getByRole('timer')).toHaveCount(0);
+      await page.clock.fastForward(4_000);
+      await expect(overlay).toBeVisible();
+      await page.clock.fastForward(2_500);
+      await expect(overlay).toHaveCount(0);
+      if (width === 360) await expect(disk).toHaveCSS('animation-name', 'none');
+      else await expect(disk).toHaveCSS('animation-play-state', 'running');
+      send('game_paused', { paused: true });
+      await expect(disk).toHaveCSS('animation-play-state', 'paused');
+      send('who_round', { ...whoRevealed, remainingMs: 10_000 });
+      await whole(names[0], found.title, 'Testeur +2', 'Manche 2 sur 3', '10 s');
+      await expect(logo).toBeInViewport({ ratio: 1 });
+      await expect(overlay).toHaveCount(0);
+      send('game_paused', { paused: false });
+      send('who_round', { ...whoRevealed, remainingMs: 10_000, running: true });
+      if (width !== 360) await expect(disk).toHaveCSS('animation-play-state', 'running');
+
+      send('who_round', { ...whoGuessing, number: 4 });
+      await expect(stage.getByRole('timer')).toBeVisible();
+      await expect(stage.getByText(names[0], { exact: true })).toHaveCount(0);
+      send('who_round', whoFinished);
+      await whole(`${names[0]} & ${names[1]}`, '12 points');
+    });
+  }
+
+  test('« Qui a mis ça ? », spectateur : rejoindre après la réponse ouvre directement le résultat', async ({ page }) => {
+    await simulate(page, whoRevealed, 'who_round', whoOptions);
+    await page.goto('/spectator/ABCDE');
+    const stage = page.getByRole('region', { name: 'Scène de Qui a mis ça ?' });
+    await expect(stage.getByText(names[0], { exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Révélation du morceau' })).toHaveCount(0);
+  });
+
+  test('« Qui a mis ça ? », admin : les commandes tiennent sur téléphone', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 690 });
+    await remember(page, { adminToken: token });
+    let send: (event: string, data: unknown) => void;
+    const commands: unknown[] = [];
+    const settings: unknown[] = [];
+    await page.route(/\/api\/spotify\/status\/ABCDE$/, route => route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,content-type' },
+      json: { success: true, connected: true },
+    }));
+    await simulate(page, whoPicking, 'who_round', whoOptions,
+      emit => { send = emit; },
+      (name, data) => {
+        if (name === 'who_next') commands.push(data);
+        if (name === 'who_settings') settings.push(data);
+      });
+    await page.goto('/admin-room?roomCode=ABCDE');
+    await expect(page.getByRole('button', { name: 'Lancer', exact: true })).toBeVisible();
+    const knobs = ['Manches', 'Choix', 'Réponse', 'Suite'];
+    const phases = [
+      [whoLobby, 'Démarrer'],
+      [{ ...whoPicking, notice: 'Aucun appareil actif : lance un morceau dans Spotify, puis réessaie.' }, 'Autres thèmes', 'Lancer'],
+      [whoGuessing, 'Révéler'],
+      [whoRevealed, 'Suivant'],
+      [whoFinished, 'Nouvelle partie'],
+    ] as const;
+    for (const [round, ...buttons] of phases) {
+      send('who_round', round);
+      const adjustments = knobs.flatMap(name => [`${name} : moins`, `${name} : plus`]);
+      for (const name of [...buttons, ...adjustments, 'Fermer la salle']) {
+        await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+      }
+      const family = page.getByRole('combobox', { name: 'Famille de thèmes' });
+      if (round.phase === 'guessing') await expect(family).toHaveCount(0);
+      else await expect(family).toBeInViewport({ ratio: 1 });
+      expect((await overflow(page)).x).toBe(0);
+    }
+
+    send('who_round', whoGuessing);
+    await expect(page.getByRole('button', { name: 'Révéler', exact: true })).toBeVisible();
+    for (const name of knobs) await page.getByRole('button', { name: `${name} : plus`, exact: true }).click();
+    await expect.poll(() => settings).toEqual([
+      { roomCode: 'ABCDE', settings: { whoRounds: 4 } },
+      { roomCode: 'ABCDE', settings: { whoPickSeconds: 75 } },
+      { roomCode: 'ABCDE', settings: { whoAnswerSeconds: 35 } },
+      { roomCode: 'ABCDE', settings: { whoNextSeconds: 20 } },
+    ]);
+    send('room_options_updated', { ...whoOptions, whoRounds: 4, whoPickSeconds: 75, whoAnswerSeconds: 35, whoNextSeconds: 20 });
+    for (const text of ['Manches : 4', 'Choix : 75 s', 'Réponse : 35 s', 'Suite : 20 s']) {
+      await expect(page.getByText(text, { exact: true })).toBeVisible();
+    }
+
+    send('who_round', whoRevealed);
+    await expect(page.getByRole('button', { name: 'Suivant', exact: true })).toBeVisible();
+    const adminStatus = page.getByRole('status').filter({ hasText: 'Morceau 3/14' });
+    await expect(adminStatus).toContainText('avant la suite');
+    await expect(adminStatus).not.toContainText(whoRevealed.answer.who);
+    await expect(adminStatus).not.toContainText(whoRevealed.answer.theme);
+    const next = page.getByRole('button', { name: 'Piste suivante' });
+    await expect(next).toBeEnabled();
+    send('spotify_track_changed', { track: { ...track, id: 'suivante' } });
+    send('update_players', { p1: { pseudo: 'Aline', score: 2, isAdmin: false, buzzed: false, disconnected: false } });
+    await expect(page.getByText('Aline', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Suivant', exact: true })).toBeVisible();
+    await next.click();
+    await expect.poll(() => commands).toEqual([{ roomCode: 'ABCDE', phase: 'revealed', number: whoRevealed.number }]);
   });
 });

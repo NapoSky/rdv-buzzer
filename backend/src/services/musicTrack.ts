@@ -34,6 +34,11 @@ export function publishMusicTrack(server: Server, roomCode: string, track: Track
   if (!Room.resetMusicTrack(roomCode, track)) return;
 
   const { adminId, options, players } = Room.get(roomCode);
+  // « Qui a mis ça ? » lance ses morceaux et les annonce lui-même
+  if (options.whoGame) {
+    if (adminId) server.to(adminId).emit(event, { roomCode, track, newTrack: track });
+    return;
+  }
   // Un mode de jeu : les écrans n'apprennent le morceau qu'avec `announceTrack`, une fois sa visibilité connue
   if ((options.lyricsGame || options.yearGame) && track) {
     if (adminId) server.to(adminId).emit(event, { roomCode, track, newTrack: track });

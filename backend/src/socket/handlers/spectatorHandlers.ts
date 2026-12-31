@@ -4,6 +4,7 @@ import logger = require('../../utils/logger');
 import { roomLyrics } from '../../services/lyricsService';
 import { currentPlayback } from '../../services/musicTrack';
 import { sendRound, visibleLyricsLines } from '../../services/lyricsGameService';
+import { sendWhoRound } from '../../services/whoGameService';
 import { sendYearRound, yearLines } from '../../services/yearGameService';
 
 /**
@@ -105,6 +106,7 @@ function attachEvents(socket, io) {
     handleJoinAsSpectator(socket, io, data);
     sendRound(socket, data?.roomCode);
     sendYearRound(socket, data?.roomCode);
+    sendWhoRound(socket, data?.roomCode);
   });
   socket.on('spectator_lyrics', async (data, callback) => {
     if (typeof callback !== 'function') return;

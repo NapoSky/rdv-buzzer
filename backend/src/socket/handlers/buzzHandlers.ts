@@ -325,6 +325,10 @@ function handleBuzz(socket, io, data, callback) {
       }
     }
 
+    if (room.options.whoGame) {
+      return callback({ error: 'Pas de buzzer ici : réponds sur ton téléphone !' });
+    }
+
     if (buzzerReplaced(room)) {
       return callback({ error: 'Pas de buzzer ici : choisis une année !' });
     }

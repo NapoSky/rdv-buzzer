@@ -27,6 +27,18 @@ export interface RoomOptions {
   yearAutoNext?: boolean;
   /** Temps pour répondre ; absent : 15 secondes. */
   yearAnswerSeconds?: number;
+  /** « Qui a mis ça ? » : salle Standard où chacun propose un morceau en secret depuis son téléphone. */
+  whoGame?: boolean;
+  /** « Qui a mis ça ? » : temps pour choisir son morceau ; absent : 60 secondes. */
+  whoPickSeconds?: number;
+  /** « Qui a mis ça ? » : temps pour deviner ; absent : 30 secondes. */
+  whoAnswerSeconds?: number;
+  /** Manches d'une partie, chacune avec ses thèmes et ses morceaux ; absent : 3. */
+  whoRounds?: number;
+  /** Temps entre une réponse et la suite ; absent : 15 secondes. */
+  whoNextSeconds?: number;
+  /** Famille de thèmes ; `standard` ou absent : wtf, chill et perso mélangés ; `tout` : toutes. */
+  whoFamily?: 'standard' | 'tout' | 'wtf' | 'chill' | 'perso' | 'bureau' | 'potes' | 'soiree';
 }
 
 export interface Player {
@@ -59,6 +71,24 @@ export interface Track {
   playlistInfo?: PlaylistInfo | null;
   /** Titre et artiste donnés d'office : dans ce mode de jeu, on cherche autre chose. */
   given?: boolean;
+}
+
+/** Morceau trouvé par la recherche Spotify. */
+export interface FoundTrack {
+  id: string;
+  artist: string;
+  title: string;
+  artworkUrl?: string;
+  durationMs: number;
+}
+
+export interface TrackSearch {
+  tracks: FoundTrack[];
+  more: boolean;
+  /** Première playlist publique trouvée, lisible par `playlistTracks`. */
+  playlist?: { id: string; name: string };
+  /** Pour Spotify, la recherche vise une playlist plutôt qu'un titre. */
+  playlistFirst?: boolean;
 }
 
 /** Position du lecteur, relevée à l'instant `at`. */
