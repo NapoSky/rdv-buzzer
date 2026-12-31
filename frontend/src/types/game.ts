@@ -81,10 +81,14 @@ export interface FoundTrack {
 export interface WhoRound {
   /** Change à chaque tirage de thèmes. */
   id: number;
-  phase: 'picking' | 'guessing' | 'revealed';
+  phase: 'lobby' | 'picking' | 'guessing' | 'revealed';
   themes: string[];
   /** Pseudos dont le morceau est choisi. */
   ready: string[];
+  /** Joueurs connectés pendant le choix. */
+  expected?: number;
+  /** Pour l'admin : pourquoi la musique n'est pas partie toute seule. */
+  notice?: string;
   number: number;
   total: number;
   track?: FoundTrack;

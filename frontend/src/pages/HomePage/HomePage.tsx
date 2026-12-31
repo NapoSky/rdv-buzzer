@@ -491,7 +491,7 @@ function HomePage({ setActiveRoomCode }: { setActiveRoomCode: (code: string | nu
           )}
           {roomOptions.whoGame && (
             <small className="tw:mt-1 tw:block tw:opacity-75">
-              Chacun choisit en secret un thème et un morceau sur son téléphone, puis tout le monde devine : 1 point pour la personne, 1 point pour le thème. Spotify est nécessaire, et c’est mieux à partir de 4 joueurs.
+              Chacun a une minute pour choisir en secret un thème et un morceau sur son téléphone, puis tout le monde devine : 1 point pour la personne, 1 point pour le thème. Spotify est nécessaire, et c’est mieux à partir de 4 joueurs.
             </small>
           )}
         </Field>

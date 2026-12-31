@@ -3,7 +3,7 @@ import Button from '../../ui/Button';
 import { cn } from '../../ui/cn';
 import { Input } from '../../ui/Field';
 import Modal from '../../ui/Modal';
-import RoundClock from '../../shared/RoundClock';
+import RoundClock, { useRoundSeconds } from '../../shared/RoundClock';
 import type { FoundTrack, WhoRound } from '../../../types/game';
 
 type Ask = (event: string, data: object) => Promise<{ error?: string; tracks?: FoundTrack[] }>;
@@ -49,6 +49,7 @@ function TrackLine({ track }: { track: FoundTrack }) {
 }
 
 function Picker({ round, ask }: Props) {
+  const seconds = Math.ceil(useRoundSeconds(round) ?? 0);
   const [saved, setSaved] = useState(round.mine?.pick);
   const [theme, setTheme] = useState(saved?.theme);
   const [editing, setEditing] = useState(!saved);
@@ -79,7 +80,7 @@ function Picker({ round, ask }: Props) {
         <p className={titleClass}>✓ C’est noté, garde le secret !</p>
         <TrackLine track={saved.track} />
         <p className="tw:m-0">Thème : <b>{saved.theme}</b></p>
-        <p className={hintClass}>{round.ready.length} morceau{round.ready.length > 1 ? 'x' : ''} prêt{round.ready.length > 1 ? 's' : ''}, l’admin lance la partie.</p>
+        <p className={hintClass}>{round.ready.length} sur {round.expected ?? round.ready.length} prêts. La musique part quand tout le monde a choisi, ou dans {seconds} s.</p>
         <Button variant="secondary" onClick={() => setEditing(true)}>Changer</Button>
       </>
     );
@@ -87,7 +88,10 @@ function Picker({ round, ask }: Props) {
 
   return (
     <>
-      <p className={titleClass}>1. Choisis un thème en secret</p>
+      <div className="tw:flex tw:items-center tw:justify-between tw:gap-3">
+        <p className={titleClass}>1. Choisis un thème en secret</p>
+        <RoundClock round={round} className="tw:w-12" />
+      </div>
       <Choices label="Thèmes" values={round.themes} chosen={theme} columns onChoose={setTheme} />
       <p className={titleClass}>2. Trouve un morceau qui colle</p>
       <Button disabled={!theme} onClick={() => { setError(''); setSearching(true); }}>{theme ? '🔍 Chercher un morceau' : 'Choisis d’abord un thème'}</Button>
@@ -97,7 +101,7 @@ function Picker({ round, ask }: Props) {
       {/* Plein écran, champ tout en haut : le clavier du téléphone couvre la moitié basse */}
       <Modal
         open={searching}
-        title={<span className="tw:line-clamp-1">{theme}</span>}
+        title={<span className="tw:flex tw:items-center tw:gap-3"><RoundClock round={round} className="tw:w-10" /><span className="tw:line-clamp-1">{theme}</span></span>}
         onClose={() => setSearching(false)}
         className="tw:inset-0! tw:h-dvh! tw:max-h-none! tw:w-full! tw:max-w-none! tw:translate-0! tw:rounded-none!"
         bodyClassName="tw:mx-auto tw:box-border tw:flex tw:w-full tw:max-w-[560px] tw:flex-1 tw:flex-col tw:gap-3 tw:px-3! tw:py-3! tw:text-center"
@@ -187,7 +191,13 @@ const WhoPlayer = ({ round, pseudo, ask }: { round: WhoRound | null; pseudo: str
   <div className={cardClass}>
     {/* Les clés oublient les choix du tirage ou du morceau précédent */}
     {!round ? <p className={titleClass}>Prépare-toi…</p>
-      : round.phase === 'picking' ? <Picker key={round.id} round={round} ask={ask} />
+      : round.phase === 'lobby' ? (
+        <>
+          <p className={titleClass}>✓ Tu es dans la partie !</p>
+          <p className="tw:m-0">Quand l’admin démarre, tu as une minute pour choisir en secret un thème et un morceau.</p>
+          <p className={hintClass}>Ensuite, à toi de deviner qui a mis quoi.</p>
+        </>
+      ) : round.phase === 'picking' ? <Picker key={round.id} round={round} ask={ask} />
         : round.phase === 'guessing' ? <Guesser key={`${round.id}-${round.number}`} round={round} ask={ask} />
           : <Result round={round} pseudo={pseudo} />}
   </div>

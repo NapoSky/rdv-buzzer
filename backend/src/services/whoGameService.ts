@@ -23,7 +23,8 @@ interface Guess { who?: string; theme?: string }
 interface Game {
   /** Change à chaque tirage : les écrans oublient alors le précédent. */
   id: number;
-  phase: 'picking' | 'guessing' | 'revealed';
+  /** `lobby` : les joueurs arrivent, l'admin n'a pas encore démarré. */
+  phase: 'lobby' | 'picking' | 'guessing' | 'revealed';
   themes: string[];
   picks: Map<string, Pick>;
   /** Ordre de passage, tiré au lancement. */
@@ -35,6 +36,10 @@ interface Game {
   /** Résultats de recherche : un joueur ne peut choisir que ce que Spotify a renvoyé. */
   found: Map<string, FoundTrack>;
   busy?: boolean;
+  /** Joueurs connectés, attendus pendant le choix. */
+  expected?: number;
+  /** Pour l'admin : pourquoi la musique n'est pas partie toute seule. */
+  notice?: string;
   remainingMs?: number;
   running?: boolean;
   timer?: ReturnType<typeof setInterval>;
@@ -43,6 +48,9 @@ interface Game {
 // Quatre thèmes du même ton se confondraient ; les personnels aident à démasquer les joueurs
 const DRAW = { wtf: 2, chill: 1, perso: 1 };
 const MIN_PICKS = 2;
+const PICK_MS = 60_000;
+// Tout le monde est prêt : le temps de lever les yeux vers l'écran
+const ALL_READY_MS = 3_000;
 const GUESS_MS = 30_000;
 // Une réponse de dernière seconde est encore en route
 const LATE_ANSWER_MS = 600;
@@ -81,10 +89,10 @@ function drawThemes(room: RoomState) {
   }));
 }
 
-function newGame(room: RoomState) {
+function newGame(room: RoomState, phase: 'lobby' | 'picking' = 'lobby') {
   clearInterval(games.get(room)?.timer);
   const game: Game = {
-    id: ++lastId, phase: 'picking', themes: drawThemes(room), picks: new Map(), order: [], index: -1, guesses: new Map(), results: [], found: new Map(),
+    id: ++lastId, phase, themes: phase === 'lobby' ? [] : drawThemes(room), picks: new Map(), order: [], index: -1, guesses: new Map(), results: [], found: new Map(),
   };
   games.set(room, game);
   return game;
@@ -110,7 +118,9 @@ function describe(game: Game) {
     total: order.length,
     track: current?.track,
     answered: guesses.size,
-    totalMs: GUESS_MS,
+    expected: game.expected,
+    notice: game.notice,
+    totalMs: phase === 'picking' ? PICK_MS : GUESS_MS,
     remainingMs: game.remainingMs === undefined ? undefined : Math.max(0, Math.round(game.remainingMs)),
     running,
     answer: phase === 'revealed' ? { who: current.pseudo, theme: current.theme } : undefined,
@@ -120,10 +130,82 @@ function describe(game: Game) {
 
 const publish = (server: Server, room: RoomState, game: Game) => server.to(room.code).emit('who_round', describe(game));
 
-/** Nouveau tirage ; la musique de la partie finie s'arrête. */
-function restart(server: Server, room: RoomState, game: Game) {
-  if (game.phase === 'revealed') void spotify.pausePlayback(room.code);
-  publish(server, room, newGame(room));
+/** Compte à rebours, figé tant que `held`. */
+function countDown(server: Server, room: RoomState, game: Game, { ms, held, onTick, onEnd }: {
+  ms: number; held: () => boolean; onTick?: () => void; onEnd: () => void;
+}) {
+  clearInterval(game.timer);
+  game.remainingMs = ms;
+  game.running = !held();
+  publish(server, room, game);
+
+  let last = Date.now();
+  game.timer = setInterval(() => {
+    if (!isCurrent(room, game)) return clearInterval(game.timer);
+    const now = Date.now();
+    if (game.running) game.remainingMs -= now - last;
+    last = now;
+    if (held() === game.running) {
+      game.running = !game.running;
+      publish(server, room, game);
+    }
+    onTick?.();
+    if (game.remainingMs <= -LATE_ANSWER_MS) {
+      clearInterval(game.timer);
+      onEnd();
+    }
+  }, TICK_MS);
+}
+
+/** Nouveau tirage : chacun a une minute pour choisir, et la musique part dès que tout le monde est prêt. */
+function startPicking(server: Server, room: RoomState, previous: Game) {
+  if (previous.phase === 'revealed') void spotify.pausePlayback(room.code);
+  // Se connecter à Spotify fait quitter la page à l'admin, ce qui met la partie en pause : démarrer la lève
+  if (room.paused) {
+    roomModule.Room.setPaused(room.code, false);
+    server.to(room.code).emit('game_paused', { paused: false });
+  }
+  const game = newGame(room, 'picking');
+  const waiting = () => Object.values(room.players).filter(player => !player.isAdmin && !player.disconnected);
+  game.expected = waiting().length;
+  const onEnd = () => {
+    if (game.picks.size >= MIN_PICKS) return void launch(server, room, game);
+    game.notice = `Il faut au moins ${MIN_PICKS} morceaux : une minute de plus.`;
+    countDown(server, room, game, pickingTime);
+  };
+  const pickingTime = {
+    ms: PICK_MS,
+    held: () => room.paused,
+    onEnd,
+    onTick: () => {
+      const players = waiting();
+      const allReady = game.picks.size >= MIN_PICKS && players.every(({ pseudo }) => game.picks.has(pseudo));
+      const hurry = allReady && game.remainingMs > ALL_READY_MS;
+      if (hurry) game.remainingMs = ALL_READY_MS;
+      if (!hurry && players.length === game.expected) return;
+      game.expected = players.length;
+      publish(server, room, game);
+    },
+  };
+  countDown(server, room, game, pickingTime);
+}
+
+/** Lance le morceau suivant. Un échec laisse les choix intacts : l'admin peut réessayer. */
+async function launch(server: Server, room: RoomState, game: Game) {
+  if (game.busy) return;
+  game.busy = true;
+  try {
+    const result = await playNext(server, room, game);
+    if (!('error' in result) || !isCurrent(room, game)) return;
+    clearInterval(game.timer);
+    game.remainingMs = game.running = undefined;
+    game.notice = result.error;
+    publish(server, room, game);
+  } catch (error) {
+    logger.error('WHO_GAME', 'Échec du lancement', error);
+  } finally {
+    game.busy = false;
+  }
 }
 
 function reveal(server: Server, room: RoomState, game: Game) {
@@ -163,7 +245,7 @@ async function playNext(server: Server, room: RoomState, game: Game): Promise<{ 
   game.phase = 'guessing';
   game.guesses = new Map();
   game.results = [];
-  game.remainingMs = GUESS_MS;
+  game.notice = undefined;
   const startedAt = Date.now();
   let started = false;
   const held = () => {
@@ -173,21 +255,7 @@ async function playNext(server: Server, room: RoomState, game: Game): Promise<{ 
     if (Date.now() - startedAt > START_TIMEOUT_MS) started = true;
     return room.paused || !started || playback?.playing === false;
   };
-  game.running = !held();
-  publish(server, room, game);
-
-  let last = Date.now();
-  game.timer = setInterval(() => {
-    if (!isCurrent(room, game)) return clearInterval(game.timer);
-    const now = Date.now();
-    if (game.running) game.remainingMs -= now - last;
-    last = now;
-    if (held() === game.running) {
-      game.running = !game.running;
-      publish(server, room, game);
-    }
-    if (game.remainingMs <= -LATE_ANSWER_MS) reveal(server, room, game);
-  }, TICK_MS);
+  countDown(server, room, game, { ms: GUESS_MS, held, onEnd: () => reveal(server, room, game) });
   return { success: true };
 }
 
@@ -247,7 +315,7 @@ export function attachWhoGameHandlers(socket: Socket, server: Server) {
 
   listen('who_pick', false, ({ room, game, pseudo }, { theme, trackId }) => {
     const track = game.found.get(trackId);
-    if (game.phase !== 'picking') return { error: 'Trop tard, la partie a commencé !' };
+    if (game.phase !== 'picking' || game.busy) return { error: 'Trop tard, la partie a commencé !' };
     if (!track || !game.themes.includes(theme)) return { error: 'Choisis un thème et un morceau.' };
     // Le même morceau deux fois aurait deux bonnes réponses
     if (Array.from(game.picks.values()).some(pick => pick.pseudo !== pseudo && pick.track.id === trackId)) {
@@ -274,18 +342,17 @@ export function attachWhoGameHandlers(socket: Socket, server: Server) {
   listen('who_next', true, async ({ room, game }, { phase, number }) => {
     if (game.busy || phase !== game.phase || number !== game.index + 1) return;
     if (game.phase === 'guessing') return reveal(server, room, game);
-    if (game.phase === 'picking' && game.picks.size < MIN_PICKS) return { error: `Il faut au moins ${MIN_PICKS} morceaux.` };
-    if (game.phase === 'revealed' && game.index + 1 >= game.order.length) return restart(server, room, game);
-    game.busy = true;
-    try {
-      return await playNext(server, room, game);
-    } finally {
-      game.busy = false;
+    if (game.phase === 'lobby') {
+      if (!spotify.isRoomConnected(room.code)) return { error: 'Connecte d’abord Spotify.' };
+      return startPicking(server, room, game);
     }
+    if (game.phase === 'picking' && game.picks.size < MIN_PICKS) return { error: `Il faut au moins ${MIN_PICKS} morceaux.` };
+    if (game.phase === 'revealed' && game.index + 1 >= game.order.length) return startPicking(server, room, game);
+    await launch(server, room, game);
   });
 
   listen('who_themes', true, ({ room, game }) => {
-    if (game.busy || game.phase === 'guessing') return { error: 'Impossible pour le moment' };
-    restart(server, room, game);
+    if (game.busy || game.phase === 'guessing' || game.phase === 'lobby') return { error: 'Impossible pour le moment' };
+    startPicking(server, room, game);
   });
 }

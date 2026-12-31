@@ -33,6 +33,7 @@ beforeEach(() => {
   jest.spyOn(Room, 'persistToRedis').mockResolvedValue(undefined as never);
   jest.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json([]));
   jest.spyOn(spotify, 'searchTracks').mockResolvedValue({ tracks: catalogue });
+  jest.spyOn(spotify, 'isRoomConnected').mockReturnValue(true);
   jest.spyOn(spotify, 'pausePlayback').mockResolvedValue({ success: true });
   play = jest.spyOn(spotify, 'playTrack').mockResolvedValue({ success: true });
   events.length = 0;
@@ -53,7 +54,9 @@ const themesOf = () => {
   sendWhoRound({ id: 'x', emit: (_: string, round: any) => { themes = round.themes; } } as unknown as Socket, roomCode);
   return themes;
 };
+const start = () => admin('who_next', { phase: 'lobby', number: 0 });
 async function twoPicks() {
+  await start();
   const themes = themesOf();
   await aline('who_search', { query: 'titre' });
   expect(await aline('who_pick', { theme: themes[0], trackId: 'a' })).toEqual({ success: true });
@@ -67,6 +70,7 @@ test('draws a mix of 70 short themes, without repeats until they run out', async
   expect(all.filter(theme => theme.length > 45)).toEqual([]);
 
   const seen: string[] = [];
+  await start();
   for (let game = 0; game < 17; game++) {
     const themes = themesOf();
     expect([whoThemes.wtf, whoThemes.chill, whoThemes.perso].map(family => themes.filter(theme => family.includes(theme)).length)).toEqual([2, 1, 1]);
@@ -75,6 +79,44 @@ test('draws a mix of 70 short themes, without repeats until they run out', async
   }
   expect(new Set(seen).size).toBe(seen.length);
   expect(new Set(themesOf()).size).toBe(4);
+});
+
+test('waits for the admin, then gives a minute, even out of a pause', async () => {
+  expect(themesOf()).toEqual([]);
+  expect(await aline('who_search', { query: 'titre' })).toHaveProperty('error');
+  jest.mocked(spotify.isRoomConnected).mockReturnValueOnce(false);
+  expect((await start()).error).toContain('Spotify');
+
+  Room.get(roomCode).paused = true;
+  await start();
+  expect(Room.get(roomCode).paused).toBe(false);
+  expect(last()).toMatchObject({ phase: 'picking', expected: 3, totalMs: 60_000, remainingMs: 60_000, running: true });
+  expect(last().themes).toHaveLength(4);
+
+  // Personne n'a choisi : une minute de plus, sans lancer de musique
+  await jest.advanceTimersByTimeAsync(61_000);
+  expect(play).not.toHaveBeenCalled();
+  expect(last()).toMatchObject({ phase: 'picking', notice: expect.stringContaining('au moins 2') });
+});
+
+test('starts the music by itself at the end of the minute', async () => {
+  await twoPicks();
+  await jest.advanceTimersByTimeAsync(58_000);
+  expect(last().phase).toBe('picking');
+  await jest.advanceTimersByTimeAsync(3_000);
+  expect(last()).toMatchObject({ phase: 'guessing', number: 1, total: 2 });
+});
+
+test('starts the music as soon as every connected player is ready', async () => {
+  await twoPicks();
+  await jest.advanceTimersByTimeAsync(10_000);
+  expect(last().phase).toBe('picking');
+  // Chloé s'en va : on ne l'attend plus
+  Room.get(roomCode).players['Chloé'].disconnected = true;
+  await jest.advanceTimersByTimeAsync(200);
+  expect(last()).toMatchObject({ phase: 'picking', expected: 2, remainingMs: 3_000 });
+  await jest.advanceTimersByTimeAsync(4_000);
+  expect(last().phase).toBe('guessing');
 });
 
 test('plays each track, keeps its author secret, then gives a point for each half', async () => {
@@ -134,6 +176,7 @@ test('freezes the countdown while the game or the music is paused', async () => 
 });
 
 test('refuses what players should not do', async () => {
+  await start();
   const [theme] = themesOf();
   expect(await aline('who_pick', { theme, trackId: 'a' })).toHaveProperty('error');
   await aline('who_search', { query: 'titre' });
@@ -151,10 +194,10 @@ test('refuses what players should not do', async () => {
 test('keeps the picks when Spotify cannot play, so the admin can retry', async () => {
   await twoPicks();
   play.mockResolvedValueOnce({ success: false, error: 'NO_ACTIVE_DEVICE' });
-  expect((await admin('who_next', { phase: 'picking', number: 0 })).error).toContain('Aucun appareil actif');
-  expect(last()).toMatchObject({ phase: 'picking', ready: ['Aline', 'Bruno'] });
+  await admin('who_next', { phase: 'picking', number: 0 });
+  expect(last()).toMatchObject({ phase: 'picking', ready: ['Aline', 'Bruno'], notice: expect.stringContaining('Aucun appareil actif') });
   expect(await admin('who_next', { phase: 'picking', number: 0 })).toEqual({ success: true });
-  expect(last().phase).toBe('guessing');
+  expect(last()).toMatchObject({ phase: 'guessing', notice: undefined });
 });
 
 test('starts at the chorus but leaves enough music to answer', async () => {
