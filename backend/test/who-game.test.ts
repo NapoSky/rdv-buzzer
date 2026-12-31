@@ -317,6 +317,9 @@ test('plays each track, keeps its author secret, then gives a point for each hal
   await admin('who_next', { phase: 'revealed', number: 1 });
   expect(play).toHaveBeenCalledTimes(2);
   expect(last()).toMatchObject({ phase: 'guessing', number: 2, answered: 0 });
+  expect(await aline('who_guess', { who: author, roundId: last().id, number: 1 })).toHaveProperty('error');
+  expect(await aline('who_guess', { theme: 'Pas dans cette manche', roundId: last().id, number: 2 })).toHaveProperty('error');
+  expect(last().answered).toBe(0);
   // Un double appui sur « Suivant » ne révèle pas le nouveau morceau
   await admin('who_next', { phase: 'revealed', number: 1 });
   expect(last().phase).toBe('guessing');

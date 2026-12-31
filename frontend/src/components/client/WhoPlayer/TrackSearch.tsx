@@ -10,7 +10,7 @@ import type { FoundTrack, WhoRound } from '../../../types/game';
 import TrackLine from './TrackLine';
 
 interface Playlist { id: string; name: string }
-export type Ask = (event: string, data: object) => Promise<{ error?: string; tracks?: FoundTrack[]; more?: boolean; playlist?: Playlist; playlistFirst?: boolean }>;
+export type Ask = (event: string, data: object) => Promise<{ success?: boolean; error?: string; tracks?: FoundTrack[]; more?: boolean; playlist?: Playlist; playlistFirst?: boolean }>;
 interface Props {
   open: boolean;
   theme?: string;

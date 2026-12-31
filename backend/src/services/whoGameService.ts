@@ -437,12 +437,16 @@ export function attachWhoGameHandlers(socket: Socket, server: Server) {
     publish(server, room, game);
   });
 
-  listen('who_guess', false, ({ room, game, pseudo }, { who, theme }) => {
-    if (game.phase !== 'guessing') return { error: 'Trop tard !' };
+  listen('who_guess', false, ({ room, game, pseudo }, { who, theme, roundId, number }) => {
+    if (game.phase !== 'guessing' || (roundId !== undefined && (roundId !== game.id || number !== game.index + 1))) {
+      return { error: 'Ce morceau est terminé.' };
+    }
+    if (who === undefined && theme === undefined) return { error: 'Choisis un joueur ou un thème.' };
     if (who !== undefined && !game.candidates.includes(who)) return { error: 'Ce joueur ne fait pas partie des choix.' };
+    if (theme !== undefined && !game.themes.includes(theme)) return { error: 'Ce thème ne fait pas partie des choix.' };
     const guess = { ...game.guesses.get(pseudo) };
     if (who !== undefined) guess.who = who;
-    if (game.themes.includes(theme)) guess.theme = theme;
+    if (theme !== undefined) guess.theme = theme;
     const first = !game.guesses.has(pseudo);
     game.guesses.set(pseudo, guess);
     // Le nombre de réponses seulement : leur contenu reste secret jusqu'à la fin

@@ -36,5 +36,10 @@ const mergeYearRound = (previous: YearRound | null, next: YearRound): YearRound 
 
 export const useYearRound = (socket?: Socket | null) => useGameRound(socket, 'year_round', { merge: mergeYearRound });
 
+const mergeWhoRound = (previous: WhoRound | null, next: WhoRound): WhoRound =>
+  previous?.id === next.id && previous.number === next.number && previous.phase === next.phase
+    ? { ...next, mine: next.mine ?? previous.mine }
+    : next;
+
 /** Cette manche lance elle-même ses morceaux : un changement de piste ne l'efface pas. */
-export const useWhoRound = (socket?: Socket | null) => useGameRound<WhoRound>(socket, 'who_round', { followsTrack: false });
+export const useWhoRound = (socket?: Socket | null) => useGameRound(socket, 'who_round', { merge: mergeWhoRound, followsTrack: false });

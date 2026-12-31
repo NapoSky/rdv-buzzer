@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CheckIcon } from '@radix-ui/react-icons';
 import Button from '../../ui/Button';
 import { Input } from '../../ui/Field';
@@ -15,7 +15,7 @@ const titleClass = 'tw:m-0 tw:font-bold';
 const hintClass = 'tw:m-0 tw:text-[0.85rem] tw:opacity-75';
 const INLINE_PLAYERS = 6;
 
-function Choices({ label, values, chosen, columns, compact, onChoose }: { label: string; values: string[]; chosen?: string; columns?: 2 | 3; compact?: boolean; onChoose: (value: string) => void }) {
+function Choices({ label, values, chosen, columns, compact, pending, onChoose }: { label: string; values: string[]; chosen?: string; columns?: 2 | 3; compact?: boolean; pending?: boolean; onChoose: (value: string) => void }) {
   return (
     <div role="group" aria-label={label} className={cn(columns ? 'tw:grid tw:gap-2 tw:compact:gap-1' : 'tw:flex tw:flex-wrap tw:justify-center tw:gap-2', columns === 2 && 'tw:grid-cols-2', columns === 3 && 'tw:grid-cols-3')}>
       {values.map(value => (
@@ -29,6 +29,7 @@ function Choices({ label, values, chosen, columns, compact, onChoose }: { label:
             value === chosen
               ? 'tw:border-brand tw:bg-brand tw:text-white'
               : 'tw:border-brand/30 tw:bg-brand/10 tw:text-inherit',
+            value === chosen && pending && 'tw:border-dashed tw:bg-brand/10 tw:text-inherit',
           )}
           onClick={() => onChoose(value)}
         >
@@ -89,9 +90,10 @@ function Picker({ round, ask }: Props) {
 
 const searchable = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr');
 
-function PlayerChoices({ names, chosen, onChoose }: {
+function PlayerChoices({ names, chosen, pending, onChoose }: {
   names: string[];
   chosen?: string;
+  pending: boolean;
   onChoose: (name: string) => void;
 }) {
   const [query, setQuery] = useState('');
@@ -132,14 +134,14 @@ function PlayerChoices({ names, chosen, onChoose }: {
           {players.map(name => (
             <li key={name} className={cn('tw:min-w-0', name.length > 22 && 'tw:col-span-2')}>
               <Button
-                variant={name === chosen ? 'primary' : 'ghost'}
+                variant={name === chosen && !pending ? 'primary' : 'ghost'}
                 size="sm"
                 aria-pressed={name === chosen}
-                className={cn('tw:min-h-10 tw:w-full tw:justify-start! tw:gap-1 tw:px-2 tw:py-1 tw:text-left tw:phone-short:min-h-9 tw:phone-short:text-[0.8rem]', name !== chosen && 'tw:bg-brand/10')}
+                className={cn('tw:min-h-10 tw:w-full tw:justify-start! tw:gap-1 tw:px-2 tw:py-1 tw:text-left tw:phone-short:min-h-9 tw:phone-short:text-[0.8rem]', (name !== chosen || pending) && 'tw:bg-brand/10', name === chosen && pending && 'tw:border tw:border-dashed tw:border-brand')}
                 onClick={() => onChoose(name)}
               >
                 <span className="tw:min-w-0 tw:wrap-anywhere">{name}</span>
-                {name === chosen && <CheckIcon aria-hidden="true" className="tw:ml-auto tw:size-4 tw:shrink-0" />}
+                {name === chosen && !pending && <CheckIcon aria-hidden="true" className="tw:ml-auto tw:size-4 tw:shrink-0" />}
               </Button>
             </li>
           ))}
@@ -149,17 +151,62 @@ function PlayerChoices({ names, chosen, onChoose }: {
   );
 }
 
+type GuessField = 'who' | 'theme';
+type GuessSelection = { value: string; request: number };
+type GuessVote = { confirmed?: GuessSelection; pending?: GuessSelection; error?: string };
+
+const votesFrom = (mine: WhoRound['mine'], request = 0): Record<GuessField, GuessVote> => ({
+  who: { confirmed: mine?.guess?.who ? { value: mine.guess.who, request } : undefined },
+  theme: { confirmed: mine?.guess?.theme ? { value: mine.guess.theme, request } : undefined },
+});
+
+function VoteHeading({ label, vote, statusLabel }: { label: string; vote: GuessVote; statusLabel: string }) {
+  const text = vote.pending ? 'Envoi…' : vote.error ? 'Non confirmé' : vote.confirmed ? 'Enregistré' : '';
+  return (
+    <div className="tw:flex tw:min-w-0 tw:items-baseline tw:justify-between tw:gap-1.5">
+      <p className={cn(titleClass, 'tw:phone-short:text-sm tw:phone-short:leading-tight')}>{label}</p>
+      <span role="status" aria-label={statusLabel} className={cn('tw:shrink-0 tw:text-xs tw:font-semibold',
+        vote.pending ? 'tw:opacity-75' : vote.error ? 'tw:text-danger' : 'tw:text-success',
+      )}>{text}</span>
+    </div>
+  );
+}
+
 function Guesser({ round, ask }: Props) {
-  const [guess, setGuess] = useState(round.mine?.guess ?? {});
-  const [error, setError] = useState('');
+  const [votes, setVotes] = useState(() => votesFrom(round.mine));
+  const serial = useRef(0);
+  const restoredAt = useRef(0);
   const candidates = round.candidates ?? round.ready;
-  const send = async (part: { who?: string; theme?: string }) => {
-    setGuess(previous => ({ ...previous, ...part }));
-    setError((await ask('who_guess', part)).error ?? '');
+  const mine = round.mine;
+
+  // Seul le message privé envoyé à la reconnexion peut remplacer les confirmations locales.
+  useEffect(() => {
+    if (!mine) return;
+    restoredAt.current = ++serial.current;
+    setVotes(votesFrom(mine, restoredAt.current));
+  }, [mine]);
+
+  const send = async (field: GuessField, value: string) => {
+    const vote = votes[field];
+    if (vote.pending?.value === value || (!vote.pending && !vote.error && vote.confirmed?.value === value)) return;
+    const request = ++serial.current;
+    setVotes(previous => ({ ...previous, [field]: { confirmed: previous[field].confirmed, pending: { value, request } } }));
+    const reply = await ask('who_guess', { roundId: round.id, number: round.number, [field]: value });
+    if (request <= restoredAt.current) return;
+    setVotes(previous => {
+      const current = previous[field];
+      const accepted = reply?.success === true;
+      const confirmed = accepted && request > (current.confirmed?.request ?? 0) ? { value, request } : current.confirmed;
+      // Une confirmation plus ancienne peut servir de dernier choix connu si le nouvel envoi échoue.
+      if (current.pending?.request !== request) {
+        return confirmed === current.confirmed ? previous : { ...previous, [field]: { ...current, confirmed } };
+      }
+      return { ...previous, [field]: { confirmed, error: accepted ? undefined : reply?.error ?? 'Réessaie.' } };
+    });
   };
-  const choosePlayer = (who: string) => {
-    if (who !== guess.who || error) void send({ who });
-  };
+  const player = votes.who.pending?.value ?? votes.who.confirmed?.value;
+  const theme = votes.theme.pending?.value ?? votes.theme.confirmed?.value;
+  const error = [votes.who.error && `Joueur — ${votes.who.error}`, votes.theme.error && `Thème — ${votes.theme.error}`].filter(Boolean).join(' ');
 
   return (
     <>
@@ -167,17 +214,17 @@ function Guesser({ round, ask }: Props) {
         {round.track && <TrackLine track={round.track} />}
         <RoundClock round={round} className="tw:w-14 tw:phone-short:w-10" />
       </div>
-      {candidates.length > INLINE_PLAYERS ? (
-        <PlayerChoices names={candidates} chosen={guess.who} onChoose={choosePlayer} />
-      ) : (
-        <div className="tw:flex tw:flex-col tw:gap-1">
-          <p className={cn(titleClass, 'tw:phone-short:text-sm tw:phone-short:leading-tight')}>Qui a mis ça ?</p>
-          <Choices label="Qui a mis ça ?" values={candidates} chosen={guess.who} columns={candidates.length > 4 ? 3 : 2} compact onChoose={choosePlayer} />
-        </div>
-      )}
       <div className="tw:flex tw:flex-col tw:gap-1">
-        <p className={cn(titleClass, 'tw:phone-short:text-sm tw:phone-short:leading-tight')}>Pour quel thème ?</p>
-        <Choices label="Pour quel thème ?" values={round.themes} chosen={guess.theme} columns={2} compact onChoose={theme => void send({ theme })} />
+        <VoteHeading label="Qui a mis ça ?" vote={votes.who} statusLabel="État du choix du joueur" />
+        {candidates.length > INLINE_PLAYERS ? (
+          <PlayerChoices names={candidates} chosen={player} pending={Boolean(votes.who.pending)} onChoose={who => void send('who', who)} />
+        ) : (
+          <Choices label="Qui a mis ça ?" values={candidates} chosen={player} columns={candidates.length > 4 ? 3 : 2} compact pending={Boolean(votes.who.pending)} onChoose={who => void send('who', who)} />
+        )}
+      </div>
+      <div className="tw:flex tw:flex-col tw:gap-1">
+        <VoteHeading label="Pour quel thème ?" vote={votes.theme} statusLabel="État du choix du thème" />
+        <Choices label="Pour quel thème ?" values={round.themes} chosen={theme} columns={2} compact pending={Boolean(votes.theme.pending)} onChoose={value => void send('theme', value)} />
       </div>
       {error
         ? <p className="tw:m-0 tw:font-semibold tw:text-danger" role="alert">{error}</p>
