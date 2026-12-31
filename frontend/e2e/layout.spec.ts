@@ -376,8 +376,9 @@ test.describe('Modes de jeu', () => {
   const gap = { phase: 'cut', before: 'Une ligne plutôt longue chantée juste avant la coupure du morceau', words: 9, remainingMs: 7000, running: false };
   const revealed = { ...gap, phase: 'revealed', answer: 'Neuf mots que tout le monde peut maintenant lire', remainingMs: 15000 };
   const lines = [{ timeMs: 5000, text: 'Première ligne' }, { timeMs: 10000, text: 'Ligne en cours' }, { timeMs: 15000, text: '', masked: 9 }];
-  const simulate = (page: Page, round: object, event = 'lyrics_round', roomOptions: object = options) => page.routeWebSocket(/socket\.io/, (ws) => {
+  const simulate = (page: Page, round: object, event = 'lyrics_round', roomOptions: object = options, onConnect?: (send: (event: string, data: unknown) => void) => void) => page.routeWebSocket(/socket\.io/, (ws) => {
     const send = (event: string, data: unknown) => ws.send('42' + JSON.stringify([event, data]));
+    onConnect?.(send);
     const room = {
       roomCode: 'ABCDE', options: roomOptions, paused: false, adminPresent: true, artistFound: false, titleFound: false,
       // En mode de jeu, le serveur donne le morceau d'office
@@ -523,14 +524,67 @@ test.describe('Modes de jeu', () => {
   }
 
   test('« Quelle année ? » : le résultat s’affiche partout', async ({ page }) => {
-    await simulate(page, yearRevealed, 'year_round', yearOptions);
+    await simulate(page, yearRevealed, 'year_round', { ...yearOptions, lyricsEnabled: false });
     await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
     await expect(page.getByText('Ta réponse : 1984 · +10 points')).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/spectator/ABCDE');
+    await expect(page.getByRole('region', { name: 'Résultat de la manche' })).toHaveCount(0);
     await expect(page.getByText('1984', { exact: true })).toBeInViewport({ ratio: 1 });
-    await expect(page.getByText('Zoé · 1980 · +6')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText('Zoé · 1980 · +6')).toHaveCount(0);
+    await expect(page.getByText('Ligne en cours')).toHaveCount(0);
     await expectNoPageScroll(page);
+  });
+
+  test('« Quelle année ? » : révélation plein écran, puis résultat et paroles sur la scène', async ({ page }) => {
+    let send: (event: string, data: unknown) => void;
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.clock.install();
+    await simulate(page, yearPlaying, 'year_round', yearOptions, emit => { send = emit; });
+    await page.goto('/spectator/ABCDE');
+    await expect(page.getByRole('timer')).toBeVisible();
+    const lyrics = page.getByText('Ligne en cours');
+    await expect(lyrics).toBeInViewport({ ratio: 1 });
+
+    const overlay = page.getByRole('region', { name: 'Résultat de la manche' });
+    await expect(overlay).toHaveCount(0);
+    send('year_round', yearRevealed);
+    await expect(overlay.getByRole('status')).toHaveText('L’année du morceau est 1984.');
+    await expect(overlay.getByRole('heading', { name: 'Quelle année ?' })).toBeInViewport({ ratio: 1 });
+    await expect(overlay.getByText('Zoé')).toHaveCount(0);
+    await expectNoPageScroll(page);
+
+    await page.clock.fastForward(7_000);
+    await expect(overlay).toHaveCount(0);
+    const year = page.getByText('1984', { exact: true });
+    const cover = page.getByRole('img', { name: 'Jaquette du morceau' });
+    for (const element of [year, cover, page.getByText(track.artist), page.getByText(track.title), lyrics]) {
+      await expect(element).toBeInViewport({ ratio: 1 });
+    }
+    const coverBox = (await cover.boundingBox())!;
+    expect(coverBox.height).toBeGreaterThan(100);
+    expect((await year.boundingBox())!.x).toBeGreaterThan(coverBox.x + coverBox.width);
+    await expectNoPageScroll(page);
+    send('year_round', { ...yearRevealed, year: 1985 });
+    await expect(page.getByText('1985', { exact: true })).toBeVisible();
+    await expect(overlay).toHaveCount(0);
+  });
+
+  test('« Quelle année ? » : la révélation tient sur téléphone et laisse la place à la piste suivante', async ({ page }) => {
+    let send: (event: string, data: unknown) => void;
+    await page.setViewportSize({ width: 360, height: 548 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await simulate(page, yearPlaying, 'year_round', yearOptions, emit => { send = emit; });
+    await page.goto('/spectator/ABCDE');
+    await expect(page.getByRole('timer')).toBeVisible();
+
+    send('year_round', yearRevealed);
+    const overlay = page.getByRole('region', { name: 'Résultat de la manche' });
+    await expect(overlay.getByRole('heading', { name: 'Quelle année ?' })).toBeInViewport({ ratio: 1 });
+    await expect(overlay).toHaveCSS('animation-name', 'none');
+    send('music_track_changed', { track: { ...track, id: 't2' } });
+    await expect(page.getByText('Préparez-vous !')).toBeVisible();
+    await expect(overlay).toHaveCount(0);
   });
 
   test('« Quelle année ? » : « Ta réponse » est verte si exacte, ambre avec des points, rouge sans', async ({ page }) => {

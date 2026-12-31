@@ -13,6 +13,7 @@ import { cn } from '../../components/ui/cn';
 import BuzzOverlay, { type BuzzVerdict } from './BuzzOverlay';
 import CountdownOverlay from './CountdownOverlay';
 import FadeOut from './FadeOut';
+import YearRevealOverlay from './YearRevealOverlay';
 import { useLyricsRound, useYearRound } from '../../hooks/useGameRound';
 
 // Transparences écrites en `rgba` : sans `color-mix` (Safari < 16.2), `bg-black/5` devient opaque.
@@ -586,8 +587,9 @@ useEffect(() => {
   const lyricsGap = roomOptions?.lyricsGame && (lyricsRound?.phase === 'revealed' || (lyricsPending && lyricsRound?.phase === 'cut')) ? lyricsRound : null;
   const lyricsSinging = lyricsPending && lyricsRound?.phase === 'playing' ? lyricsRound : null;
   const yearShown = roomOptions?.yearGame && yearRound?.phase !== 'unavailable' ? yearRound : null;
-  const yearPlaying = yearShown?.phase === 'playing';
+  const yearActive = yearShown?.phase === 'playing' || yearShown?.phase === 'revealed';
   const hasTrack = Boolean(roomMusicProviderId(roomOptions) && musicTrackInfo);
+  const trackKey = musicTrackInfo?.id || `${musicTrackInfo?.artist}-${musicTrackInfo?.title}`;
   // Un masquage est immédiat (jamais de réponse qui fuit), une révélation attend `announced`
   const artistShown = foundArtist && announced.artist;
   const titleShown = foundTitle && announced.title;
@@ -668,18 +670,18 @@ useEffect(() => {
         )}>
           {hasTrack ? (
             <SpectatorMusicStage
-              key={musicTrackInfo.id || `${musicTrackInfo.artist}-${musicTrackInfo.title}`}
+              key={trackKey}
               roomCode={roomCode}
               track={musicTrackInfo}
               oneLine={gameMode}
-              lyricsWanted={roomOptions?.lyricsEnabled !== false && (lyricsSinging !== null || yearPlaying || (isStandard ? foundArtist || foundTitle : foundArtist && foundTitle))}
+              lyricsWanted={roomOptions?.lyricsEnabled !== false && (lyricsSinging !== null || yearActive || (isStandard ? foundArtist || foundTitle : foundArtist && foundTitle))}
               wordByWord={roomOptions?.lyricsWordByWord !== false}
               artistRevealed={artistRevealed}
               titleRevealed={titleRevealed}
               spinning={gameStatus !== 'paused' && !buzzedBy && lyricsGap?.phase !== 'cut'}
               waiting={trackChangeCountdown !== null}
               gap={lyricsGap}
-              singing={yearPlaying ? 'year' : lyricsSinging}
+              singing={yearActive ? 'year' : lyricsSinging}
               year={yearShown}
             />
           ) : (
@@ -890,6 +892,8 @@ useEffect(() => {
           />
         ) : null}
       </FadeOut>
+
+      {roomOptions?.yearGame && hasTrack && <YearRevealOverlay key={trackKey} round={yearShown} />}
 
       {/* ✅ COUNTDOWN OVERLAY - Décompte changement de piste */}
       <FadeOut>

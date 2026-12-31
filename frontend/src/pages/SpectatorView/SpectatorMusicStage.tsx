@@ -68,7 +68,7 @@ type SpectatorMusicStageProps = {
   oneLine: boolean;
   /** Musique coupée, en mode « Finis les paroles » : la ligne à deviner, puis la réponse. */
   gap: LyricsRound | null;
-  /** La même manche, musique en cours : les paroles défilent avec la ligne à deviner masquée. */
+  /** Manche avec karaoké. En « Finis les paroles », la ligne à deviner est masquée. */
   singing: LyricsRound | 'year' | null;
   /** « Quelle année ? » : le compte à rebours sur les paroles, puis l'année. */
   year: YearRound | null;
@@ -93,8 +93,8 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artist
   }, [revealed]);
   const showGap = gap && !(answerRead && lyrics);
   const countdown = gap?.phase === 'cut' ? gap : year?.phase === 'playing' ? year : null;
-  const yearResult = year?.phase === 'revealed' ? year : null;
-  const showLyrics = !showGap && !yearResult && (singing || (artistRevealed && titleRevealed)) && lyrics;
+  const revealedYear = year?.phase === 'revealed' ? year.year : undefined;
+  const showLyrics = !showGap && (singing || (artistRevealed && titleRevealed)) && lyrics;
 
   const vinylClass = cn('tw:h-full', waiting && 'tw:[animation-play-state:paused]!');
   const coverClass = 'tw:aspect-square tw:h-full tw:min-w-0 tw:rounded-[20px] tw:object-cover tw:shadow-[0_16px_40px_rgba(0,0,0,0.4)]';
@@ -122,7 +122,7 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artist
         </div>
       )}
 
-      <div className="tw:flex tw:min-h-0 tw:w-full tw:flex-[1_1_0] tw:items-center tw:justify-center tw:gap-[min(3vw,calc(5*var(--u)))] tw:spec-md:h-[min(28vh,33vw)] tw:spec-md:flex-none">
+      <div className="tw:relative tw:flex tw:min-h-0 tw:w-full tw:flex-[1_1_0] tw:items-center tw:justify-center tw:gap-[min(3vw,calc(5*var(--u)))] tw:spec-md:h-[min(28vh,33vw)] tw:spec-md:flex-none">
         {/* Jaquette de la playlist (Spotify) : YouTube n'en fournit pas */}
         {playlistInfo?.artworkUrl && (
           <img
@@ -145,6 +145,11 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artist
             />
           </div>
         ) : vinyl}
+        {revealedYear !== undefined && (
+          <p className="tw:absolute tw:top-0 tw:right-0 tw:z-[1] tw:m-0 tw:rounded-full tw:bg-[#fff4d6] tw:px-[0.55em] tw:py-[0.25em] tw:text-[clamp(0.875rem,calc(5*var(--u)),1.75rem)] tw:font-extrabold tw:leading-none tw:tabular-nums tw:text-[#6f360d] tw:shadow-md tw:motion-safe:animate-lyrics-in">
+            {revealedYear}
+          </p>
+        )}
       </div>
 
       {/* Côte à côte tant que rien n'est trouvé : la platine gagne la hauteur */}
@@ -165,17 +170,6 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artist
       {year?.phase === 'playing' && (
         <div className={cn('tw:shrink-0 tw:text-center tw:text-[min(3.6vh,calc(4.5*var(--u)))] tw:font-extrabold', showArtwork && 'tw:text-white tw:[text-shadow:0_3px_12px_rgba(0,0,0,0.6)]')}>
           📅 De quelle année ?
-        </div>
-      )}
-
-      {yearResult && (
-        <div className={cn('tw:w-full tw:shrink-0 tw:text-center tw:font-extrabold tw:leading-[1.2] tw:animate-lyrics-in', showArtwork && 'tw:text-white tw:[text-shadow:0_3px_12px_rgba(0,0,0,0.6)]')}>
-          <p className={cn('tw:m-0 tw:text-[min(14vh,calc(20*var(--u)))] tw:leading-none tw:font-black tw:tabular-nums tw:dark:text-[#fbbf24]', showArtwork ? 'tw:text-[#fbbf24]' : 'tw:text-[#d97706]')}>{yearResult.year}</p>
-          {yearResult.results?.slice(0, 3).map((result, rank) => (
-            <p key={result.pseudo} className="tw:m-0 tw:truncate tw:text-[min(3.2vh,calc(5*var(--u)))]">
-              {['🥇', '🥈', '🥉'][rank]} {result.pseudo} · {result.year} · +{result.points}
-            </p>
-          ))}
         </div>
       )}
 

@@ -49,6 +49,7 @@
   --animate-card-sweep: cardSweep 6s ease-in-out infinite;
   --animate-card-sweep-late: cardSweep 6s ease-in-out 3s infinite;
   --animate-card-flip: cardFlip 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.6s both;
+  --animate-year-digit: yearDigit 1.9s cubic-bezier(0.25, 0.6, 0.3, 1) both;
 
   --animate-buzz-flash: buzzFlash 0.35s ease-out;
   --animate-buzz-shake: buzzShake 0.6s ease-in-out;
@@ -178,6 +179,11 @@
 @keyframes cardFlip {
   from { transform: perspective(900px) rotateX(-90deg) scale(1.1); }
   to { transform: perspective(900px) rotateX(0) scale(1); }
+}
+
+@keyframes yearDigit {
+  from { transform: translateY(0); }
+  to { transform: translateY(calc(var(--year-digit-height) - 100%)); }
 }
 
 @keyframes buzzFlash {
