@@ -221,7 +221,7 @@ function Final({ round, pseudo }: { round: WhoRound; pseudo: string }) {
 
 /** Remplace le buzzer pendant « Qui a mis ça ? » : choix du morceau, réponses, puis résultat. */
 const WhoPlayer = ({ round, pseudo, ask }: { round: WhoRound | null; pseudo: string; ask: Ask }) => (
-  <div className={cn(cardClass, round?.phase === 'guessing' && 'tw:phone-short:gap-1.5 tw:phone-short:p-2')}>
+  <section aria-label="Qui a mis ça ?" className={cn(cardClass, round?.phase === 'guessing' && 'tw:phone-short:gap-1.5 tw:phone-short:p-2')}>
     {/* Les clés oublient les choix du tirage ou du morceau précédent */}
     {!round ? <p className={titleClass}>Prépare-toi…</p>
       : round.phase === 'lobby' ? (
@@ -234,7 +234,7 @@ const WhoPlayer = ({ round, pseudo, ask }: { round: WhoRound | null; pseudo: str
         : round.phase === 'guessing' ? <Guesser key={`${round.id}-${round.number}`} round={round} ask={ask} />
           : round.phase === 'revealed' ? <Result round={round} pseudo={pseudo} />
             : <Final round={round} pseudo={pseudo} />}
-  </div>
+  </section>
 );
 
 export default WhoPlayer;

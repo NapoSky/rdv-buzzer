@@ -422,6 +422,17 @@
   align-items: center;
   gap: var(--who-gap);
 }
+.who-track-visuals {
+  display: flex;
+  align-items: center;
+  gap: clamp(5px, calc(1.25 * var(--u)), 16px);
+}
+.who-track-brand {
+  flex: none;
+  width: clamp(26px, min(12vh, calc(10 * var(--u))), 104px);
+  aspect-ratio: 1;
+  object-fit: contain;
+}
 .who-record {
   position: relative;
   width: clamp(62px, min(21vh, calc(23 * var(--u))), 230px);

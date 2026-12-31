@@ -27,7 +27,7 @@ const settingButton = 'tw:min-h-9 tw:min-w-7 tw:shrink-0 tw:px-1';
 
 /** Conduite de « Qui a mis ça ? ». L'admin n'en sait pas plus que les autres, pour pouvoir jouer lui aussi. */
 const WhoRoundBar = ({ round, options, onNext, onThemes, onSettings }: Props) => {
-  const { phase, ready, expected, notice, number, total, answered, answer } = round;
+  const { phase, ready, expected, notice, number, total, answered } = round;
   const seconds = Math.ceil(useRoundSeconds(round) ?? 0);
   const left = round.remainingMs === undefined ? '' : ` · ${seconds} s`;
   const lastTrack = number >= total;
@@ -36,7 +36,7 @@ const WhoRoundBar = ({ round, options, onNext, onThemes, onSettings }: Props) =>
     lobby: '🕵️ Démarre quand tout le monde est là',
     picking: `${heading}${left} · ${ready.length}/${expected ?? '?'} prêts`,
     guessing: `${heading} · Morceau ${number}/${total}${left} · ${answered} réponse${answered > 1 ? 's' : ''}`,
-    revealed: `${heading} · Morceau ${number}/${total} · ${answer?.who}, « ${answer?.theme} »${left && `${left} avant la suite`}`,
+    revealed: `${heading} · Morceau ${number}/${total}${left && `${left} avant la suite`}`,
     finished: '🕵️ Partie terminée',
   }[phase];
   const next = {

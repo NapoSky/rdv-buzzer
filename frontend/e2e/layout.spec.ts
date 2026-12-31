@@ -1006,6 +1006,27 @@ test.describe('Modes de jeu', () => {
     await expectNoPageScroll(page);
   });
 
+  test('« Qui a mis ça ? », client : le bloc est centré entre la salle et le classement sur mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    let send: (event: string, data: unknown) => void;
+    await simulate(page, { ...whoGuessing, candidates: names.slice(0, 6) }, 'who_round', whoOptions, emit => { send = emit; });
+    await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
+    const card = page.getByRole('region', { name: 'Qui a mis ça ?', exact: true });
+    const expectCentered = async () => {
+      await expect.poll(() => card.evaluate(element => {
+        const box = element.getBoundingClientRect();
+        const top = element.previousElementSibling!.getBoundingClientRect().top;
+        const bottom = document.querySelector('.ranking-header')!.parentElement!.getBoundingClientRect().top;
+        return Math.max(Math.abs((top + bottom) / 2 - (box.top + box.bottom) / 2), Math.abs(innerWidth / 2 - (box.left + box.right) / 2));
+      })).toBeLessThanOrEqual(3);
+    };
+    await expect(card.getByRole('timer', { name: '21 secondes' })).toBeVisible();
+    await expectCentered();
+    send('who_round', whoRevealed);
+    await expect(card.getByText('+2 points', { exact: true })).toBeVisible();
+    await expectCentered();
+  });
+
   test('« Qui a mis ça ? » : chercher, choisir, puis changer d’avis', async ({ page }) => {
     const searches: string[] = [];
     const playlist = { id: 'p1', name: 'Désigné coupable, et autres chansons au nom très long' };
@@ -1136,7 +1157,14 @@ test.describe('Modes de jeu', () => {
       const timer = stage.getByRole('timer');
       await expect(timer).toBeInViewport({ ratio: 1 });
       await whole(...whoPicking.themes, found.title);
-      await expect(stage.getByRole('img', { name: 'Jaquette du morceau' })).toBeInViewport({ ratio: 1 });
+      const logo = stage.getByRole('img', { name: /^Logo / });
+      const cover = stage.getByRole('img', { name: 'Jaquette du morceau' });
+      await expect(logo).toBeInViewport({ ratio: 1 });
+      await expect(cover).toBeInViewport({ ratio: 1 });
+      await expect.poll(async () => {
+        const logoBox = (await logo.boundingBox())!;
+        return logoBox.x + logoBox.width - (await cover.boundingBox())!.x;
+      }).toBeLessThanOrEqual(0);
       await expect(stage.getByText(names[0], { exact: true })).toHaveCount(0);
       const disk = stage.locator('.who-record .tw\\:animate-vinyl-spin');
       if (width === 360) await expect(disk).toHaveCSS('animation-name', 'none');
@@ -1164,6 +1192,7 @@ test.describe('Modes de jeu', () => {
       await expect(disk).toHaveCSS('animation-play-state', 'paused');
       send('who_round', { ...whoRevealed, remainingMs: 10_000 });
       await whole(names[0], found.title, 'Testeur +2', 'Manche 2 sur 3', '10 s');
+      await expect(logo).toBeInViewport({ ratio: 1 });
       await expect(overlay).toHaveCount(0);
       send('game_paused', { paused: false });
       send('who_round', { ...whoRevealed, remainingMs: 10_000, running: true });
@@ -1239,6 +1268,10 @@ test.describe('Modes de jeu', () => {
 
     send('who_round', whoRevealed);
     await expect(page.getByRole('button', { name: 'Suivant', exact: true })).toBeVisible();
+    const adminStatus = page.getByRole('status').filter({ hasText: 'Morceau 3/14' });
+    await expect(adminStatus).toContainText('avant la suite');
+    await expect(adminStatus).not.toContainText(whoRevealed.answer.who);
+    await expect(adminStatus).not.toContainText(whoRevealed.answer.theme);
     const next = page.getByRole('button', { name: 'Piste suivante' });
     await expect(next).toBeEnabled();
     send('spotify_track_changed', { track: { ...track, id: 'suivante' } });

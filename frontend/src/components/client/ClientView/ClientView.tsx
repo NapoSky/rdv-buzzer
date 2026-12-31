@@ -45,7 +45,7 @@ import { cn } from '../../ui/cn';
 
 // `client-view` reste le crochet de la coque (styles/base.css) et de client.css.
 // Le buzzer grandit avec le téléphone ; sur les petits écrans il se resserre pour laisser le morceau visible.
-const viewClass = 'client-view tw:box-border tw:flex tw:w-full tw:flex-col tw:items-center tw:overflow-hidden tw:pb-2.5 tw:max-[769px]:pb-2 tw:[--buzzer:clamp(200px,min(72vw,calc((100dvh_-_430px)/1.12)),300px)] tw:compact:[--buzzer:160px]';
+const viewClass = 'client-view tw:box-border tw:flex tw:w-full tw:flex-col tw:items-center tw:overflow-hidden tw:pb-2.5 tw:max-[769px]:pb-2 tw:[--buzzer:clamp(200px,min(72vw,calc((100dvh_-_430px)/1.12)),300px)] tw:compact:[--buzzer:160px] tw:[--ranking-height:60px] tw:max-[769px]:[--ranking-height:55px] tw:max-[481px]:[--ranking-height:45px] tw:max-[351px]:[--ranking-height:50px]';
 
 const centeredScreenClass = 'tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:items-center tw:justify-center tw:p-8 tw:text-center';
 const screenTitleClass = 'tw:mt-0 tw:mb-4 tw:text-2xl tw:leading-tight tw:font-semibold';
@@ -1308,6 +1308,8 @@ const handleBuzz = (e) => {
   const buzzerState = gamePaused ? 'paused' : isBuzzing ? 'buzzing' : trackChangeCountdown !== null ? 'countdown' : buzzerDisabled ? 'disabled' : 'active';
   const selfBuzzed = buzzedBy === pseudo;
   const hasButtonStatus = gamePaused || isBuzzing || (buzzerDisabled && trackChangeCountdown === null);
+  const centerWhoOnMobile = roomOptions?.whoGame && !isRankingExpanded;
+  const whoMobileSpacer = centerWhoOnMobile && 'tw:max-[769px]:flex-[1_0_4px]';
 
   // Rendu principal - Vue client
   return (
@@ -1316,7 +1318,7 @@ const handleBuzz = (e) => {
       <TimeSyncWarning />
       
       {/* La page ne défile pas : ce qui ne tient pas reste atteignable ici. Le bas laisse la place au classement. */}
-      <div ref={clientBody} className="tw:box-border tw:flex tw:h-full tw:max-h-full tw:w-full tw:max-w-[800px] tw:flex-col tw:overflow-x-hidden tw:overflow-y-auto tw:px-4 tw:pt-4 tw:pb-[60px] tw:max-[769px]:px-3 tw:max-[769px]:pt-3 tw:max-[351px]:px-2 tw:max-[351px]:pt-2">
+      <div ref={clientBody} className={cn('tw:box-border tw:flex tw:h-full tw:max-h-full tw:w-full tw:max-w-[800px] tw:flex-col tw:overflow-x-hidden tw:overflow-y-auto tw:px-4 tw:pt-4 tw:pb-[60px] tw:max-[769px]:px-3 tw:max-[769px]:pt-3 tw:max-[351px]:px-2 tw:max-[351px]:pt-2', centerWhoOnMobile && 'tw:max-[769px]:pb-[calc(var(--ranking-height)_-_0.5rem)]')}>
         <div className="tw:flex tw:w-full tw:items-center tw:justify-between tw:pt-4 tw:pb-2 tw:max-[769px]:pt-2 tw:max-[769px]:pb-1 tw:max-[481px]:pt-1 tw:compact:py-0">
           <div className={cn('tw:flex tw:w-full tw:flex-col tw:gap-3 tw:max-[481px]:gap-2 tw:compact:gap-[0.35rem]', whoPhase === 'guessing' && 'tw:phone-short:relative')}>
             <div className={cn('tw:flex tw:items-center tw:justify-between tw:max-[481px]:gap-2', whoPhase === 'guessing' && 'tw:phone-short:absolute tw:phone-short:inset-y-0 tw:phone-short:right-0 tw:phone-short:z-10')}>
@@ -1395,10 +1397,10 @@ const handleBuzz = (e) => {
             Il cède en premier quand la hauteur manque, et s'efface classement déplié. */}
         <div
           aria-hidden="true"
-          className={whoPhase === 'guessing' ? 'tw:basis-3 tw:shrink-0 tw:compact:basis-1.5' : cn(balanceClass, 'tw:min-h-0 tw:shrink-[1000]',
+          className={cn(whoPhase === 'guessing' ? 'tw:basis-3 tw:shrink-0 tw:compact:basis-1.5' : cn(balanceClass, 'tw:min-h-0 tw:shrink-[1000]',
             isRankingExpanded && 'tw:basis-0',
             !isRankingExpanded && 'tw:grow',
-            !isRankingExpanded && (roomMusicProviderId(roomOptions) ? 'tw:basis-44' : 'tw:basis-20'))}
+            !isRankingExpanded && (roomMusicProviderId(roomOptions) ? 'tw:basis-44' : 'tw:basis-20')), whoMobileSpacer)}
         />
 
         {roomOptions?.whoGame ? (
@@ -1521,7 +1523,7 @@ const handleBuzz = (e) => {
         )}
 
         {/* Zone MusicTrackDisplay, sous le buzzer */}
-        <div className={cn(balanceClass, 'tw:shrink-0', !isRankingExpanded && 'tw:grow')}>
+        <div className={cn(balanceClass, 'tw:shrink-0', !isRankingExpanded && 'tw:grow', whoMobileSpacer)}>
           {lyricsShown ? (
             <div className="tw:mx-auto tw:my-4 tw:box-border tw:flex tw:w-[90%] tw:max-w-[650px] tw:items-center tw:gap-3 tw:rounded-xl tw:bg-white/80 tw:px-3 tw:py-2 tw:font-semibold tw:leading-[1.25] tw:compact:my-1 tw:dark:bg-[#1b2740] tw:dark:text-ink-dark">
               {lyricsRound?.phase === 'cut' && <RoundClock round={lyricsRound} className="tw:w-14" />}
@@ -1543,7 +1545,7 @@ const handleBuzz = (e) => {
         </div>
 
         {/* Place des notifications au-dessus du classement ; cédée en premier quand la hauteur manque */}
-        <div aria-hidden="true" className="tw:min-h-0 tw:shrink tw:grow-0 tw:basis-20" />
+        <div aria-hidden="true" className={cn('tw:min-h-0 tw:shrink tw:grow-0 tw:basis-20', centerWhoOnMobile && 'tw:max-[769px]:hidden')} />
 
         {/* Footer Zone - Modifié pour être déroulant */}
         {/* Déplié, le classement monte jusque sous le buzzer */}
@@ -1551,7 +1553,7 @@ const handleBuzz = (e) => {
           'tw:fixed tw:inset-x-0 tw:bottom-0 tw:z-[100] tw:flex tw:flex-col tw:overflow-hidden tw:rounded-t-xl tw:border-0 tw:border-t-2 tw:border-solid tw:border-brand tw:bg-[rgba(248,249,250,0.9)] tw:shadow-[0_-6px_20px_rgb(var(--brand-rgb)/0.2)] tw:backdrop-blur-[8px] tw:[transition:max-height_0.3s_ease-in-out] tw:max-[769px]:rounded-t-lg tw:dark:border-brand-neon tw:dark:bg-[#232e46] tw:dark:shadow-[0_-6px_20px_rgb(var(--brand-neon-rgb)/0.18)]',
           isRankingExpanded
             ? 'tw:max-h-[max(180px,calc(100dvh-var(--buzzer)-205px))]'
-            : 'tw:max-h-[60px] tw:max-[769px]:max-h-[55px] tw:max-[481px]:max-h-[45px] tw:max-[351px]:max-h-[50px]',
+            : 'tw:max-h-[var(--ranking-height)]',
         )}>
           {/* Header cliquable. `ranking-header` : crochet des notifications (styles/tw/client.css) */}
           <div

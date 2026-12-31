@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FoundTrack, WhoRound } from '../../types/game';
 import RoundClock, { useRoundSeconds } from '../../components/shared/RoundClock';
 import { cn } from '../../components/ui/cn';
+import { brand, brandAssets } from '../../config/brand';
 import FadeOut from './FadeOut';
 import { Mascot, overlayContentClass, overlayFrameClass, purpleOverlayBackground } from './overlayParts';
 import Vinyl from './Vinyl';
@@ -50,9 +51,12 @@ function TrackStage({ track, round, paused }: { track: FoundTrack; round: WhoRou
     <>
       {cover && <img className="who-artwork-light" src={cover} alt="" onError={() => setArtworkFailed(true)} />}
       <div className="who-track">
-        <div className="who-record">
-          <Vinyl spinning={spinning} className={cn('tw:absolute tw:inset-y-0 tw:right-0 tw:h-full', cover && 'tw:motion-safe:animate-vinyl-slide')} />
-          {cover && <img className="who-cover tw:motion-safe:animate-artwork-in" src={cover} alt="Jaquette du morceau" onError={() => setArtworkFailed(true)} />}
+        <div className="who-track-visuals">
+          <img className="who-track-brand" src={brandAssets.logo} alt={`Logo ${brand.name}`} />
+          <div className="who-record">
+            <Vinyl spinning={spinning} className={cn('tw:absolute tw:inset-y-0 tw:right-0 tw:h-full', cover && 'tw:motion-safe:animate-vinyl-slide')} />
+            {cover && <img className="who-cover tw:motion-safe:animate-artwork-in" src={cover} alt="Jaquette du morceau" onError={() => setArtworkFailed(true)} />}
+          </div>
         </div>
         <div className="who-track-info">
           <span className="who-label">Morceau {round.number} sur {round.total}</span>
