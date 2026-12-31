@@ -206,17 +206,24 @@ test('does not send an advance for a track the music player has already replaced
 
 test('lets only the admin correct the year, and recounts the points', async () => {
   jest.spyOn(Math, 'random').mockReturnValue(0.99);
-  const room = start('1984', { lyrics: null });
+  const room = start('1984', { lyrics: null, spotify: 2011 });
   await report(10_000);
+  expect(last('admin')).toMatchObject({ year: 1984, doubtful: true, yearSources: { spotify: 2011, itunes: 1984 } });
+  expect(last(roomCode).yearSources).toBeUndefined();
+  const back = { id: 'Aline', emit: jest.fn() };
+  sendYearRound(back as unknown as Socket, roomCode);
+  expect(back.emit).toHaveBeenCalledWith('year_round', expect.objectContaining({ yearSources: undefined }));
   as('Aline')('year_answer', { year: 1984 });
   as('Bruno')('year_answer', { year: 1974 });
   as('admin')('year_reveal');
+  expect(last(roomCode).yearSources).toBeUndefined();
   expect(scores()).toEqual([10, 0, 4]);
   room.players.Aline.score += 5;
   expect(as('Aline')('year_set', { year: 1974 })).toHaveProperty('error');
   expect(as('admin')('year_set', { year: 12 })).toHaveProperty('error');
   expect(as('admin')('year_set', { year: 1975 })).toEqual({ success: true });
   expect(scores()).toEqual([6, 9, 0]);
+  expect(last('admin')).toMatchObject({ year: 1975, doubtful: false, yearSources: undefined });
   expect(last(roomCode)).toMatchObject({ year: 1975, results: [{ pseudo: 'Bruno' }, { pseudo: 'Aline' }, { pseudo: 'Chloé' }] });
 });
 
@@ -347,7 +354,8 @@ test('prefers the oldest of the Spotify and iTunes years, and flags a disagreeme
     mockSources(date, null, track);
     return releaseYear({ ...track, releaseYear: spotify });
   };
-  await expect(year('1984', 2010)).resolves.toEqual({ year: 1984, doubtful: true });
+  await expect(year('1984', 2010)).resolves.toEqual({ year: 1984, doubtful: true, yearSources: { spotify: 2010, itunes: 1984 } });
+  await expect(year('2000', 1984)).resolves.toEqual({ year: 1984, doubtful: true, yearSources: { spotify: 1984, itunes: 2000 } });
   await expect(year('1984', 1984)).resolves.toEqual({ year: 1984, doubtful: false });
   await expect(year(null, 1984)).resolves.toEqual({ year: 1984, doubtful: false });
   await expect(year(null)).resolves.toBeNull();

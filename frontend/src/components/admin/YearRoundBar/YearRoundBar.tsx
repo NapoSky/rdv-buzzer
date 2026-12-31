@@ -22,6 +22,7 @@ const YearRoundBar = ({ round, track, autoNext, onAutoNextChange, onYear, onReve
   const seconds = useRoundSeconds(round);
   const countingNext = autoNext && seconds !== null;
   const wiki = wikipediaLookup(track);
+  const sources = round?.yearSources;
   const status = {
     loading: '📅 Recherche de l’année…',
     unavailable: '📅 Année introuvable : manche Standard, ou saisissez-la',
@@ -52,9 +53,15 @@ const YearRoundBar = ({ round, track, autoNext, onAutoNextChange, onYear, onReve
 
   return (
     <div className="tw:mb-2 tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:rounded-xl tw:bg-brand/10 tw:px-3 tw:py-2 tw:text-[0.9rem]" role="status">
-      <span>
-        {status}
-        {round?.doubtful && <b className="tw:ml-2">⚠️ à vérifier</b>}
+      <span className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1">
+        <span>{status}</span>
+        {round?.doubtful && (sources ? (
+          <span className="tw:inline-flex tw:flex-wrap tw:items-center tw:gap-x-1.5 tw:rounded-md tw:bg-warning/20 tw:px-2 tw:py-1 tw:text-sm">
+            <span>Spotify <b>{sources.spotify}</b></span>
+            <span aria-hidden="true">·</span>
+            <span>iTunes <b>{sources.itunes}</b></span>
+          </span>
+        ) : <b>⚠️ à vérifier</b>)}
       </span>
       <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
         {/* La clé reprend l'année du serveur dès qu'elle change */}

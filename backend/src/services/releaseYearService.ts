@@ -4,8 +4,12 @@ import type { Track } from '../types/game';
 
 interface ItunesSong { artistName: string; trackName: string; releaseDate?: string }
 
-/** `doubtful` : Spotify et iTunes ne sont pas d'accord, l'admin doit vérifier. */
-export interface ReleaseYear { year: number; doubtful: boolean }
+export interface ReleaseYear {
+  year: number;
+  doubtful: boolean;
+  /** Années à comparer quand les deux sources sont en désaccord. */
+  yearSources?: { spotify: number; itunes: number };
+}
 
 const CACHE_SIZE = 50;
 const RETRY_DELAY_MS = 30_000;
@@ -42,5 +46,8 @@ function itunesYear(artist: string, title: string) {
 export async function releaseYear({ artist, title, releaseYear: spotify }: Track): Promise<ReleaseYear | null> {
   const itunes = artist && title ? await itunesYear(artist.split(',')[0], cleanTitle(title)) : undefined;
   const years = [spotify, itunes].filter(Boolean);
-  return years.length ? { year: Math.min(...years), doubtful: new Set(years).size > 1 } : null;
+  if (!years.length) return null;
+  const year = Math.min(...years);
+  if (spotify && itunes && spotify !== itunes) return { year, doubtful: true, yearSources: { spotify, itunes } };
+  return { year, doubtful: false };
 }

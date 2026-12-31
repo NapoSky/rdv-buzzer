@@ -32,6 +32,10 @@ function Changelog() {
         },
         {
           type: "improvement",
+          text: "Dans « Quelle année ? », l’animateur voit les années Spotify et iTunes quand les deux sources divergent."
+        },
+        {
+          type: "improvement",
           text: "« Finis les paroles » peut choisir un passage dans le couplet. En pause, la musique continue et les coupures sont suspendues. À la reprise, le jeu attend le prochain passage à deviner."
         },
         {

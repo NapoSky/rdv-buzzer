@@ -66,6 +66,7 @@ export interface YearRound {
   receivedAt?: number;
   year?: number;
   doubtful?: boolean;
+  yearSources?: { spotify: number; itunes: number };
   /** Du plus proche au plus éloigné. */
   results?: { pseudo: string; year: number; points: number }[];
   /** Réponse déjà donnée, rappelée à un joueur qui revient. */

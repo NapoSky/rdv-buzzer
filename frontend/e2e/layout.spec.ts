@@ -767,10 +767,12 @@ test.describe('Modes de jeu', () => {
   test('« Quelle année ? », admin : l’année et ses commandes tiennent sur téléphone', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 690 });
     await remember(page, { adminToken: token });
-    await simulate(page, { ...yearPlaying, year: 1984, doubtful: true }, 'year_round', yearOptions);
+    await simulate(page, { ...yearPlaying, year: 1984, doubtful: true, yearSources: { spotify: 2011, itunes: 1984 } }, 'year_round', yearOptions);
     await page.goto('/admin-room?roomCode=ABCDE');
     await expect(page.getByLabel('Année du morceau')).toHaveValue('1984');
-    await expect(page.getByText('à vérifier')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText('Spotify 2011')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText('iTunes 1984')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText('à vérifier')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Wikipédia' })).toHaveAttribute('href', 'https://en.wikipedia.org/w/index.php?search=Une+chanson+au+titre+assez+long+Les+Testeurs&fulltext=1');
     for (const name of ['Corriger', 'Révéler', 'Fermer la salle']) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
     expect((await overflow(page)).x).toBe(0);

@@ -5,19 +5,17 @@ import logger = require('../utils/logger');
 import { chorus, muteBeforeEnd } from './lyricsGameService';
 import { syncedLines, type LyricLine } from './lyricsService';
 import { announceTrack, currentPlayback, emitWithTrack } from './musicTrack';
-import { releaseYear } from './releaseYearService';
+import { releaseYear, type ReleaseYear } from './releaseYearService';
 import type { RoomState, Track } from '../types/game';
 
 /** « Quelle année ? » : chacun choisit une année sur son téléphone pendant le refrain, sans buzzer. */
-interface Round {
+interface Round extends Partial<ReleaseYear> {
   id: string;
   track: Track;
   startYear?: number;
   /** `unavailable` : année introuvable, le morceau se joue en manche Standard tant que l'admin ne la saisit pas. */
   phase: 'loading' | 'playing' | 'revealed' | 'unavailable';
   lines: LyricLine[];
-  year?: number;
-  doubtful?: boolean;
   /** Par pseudo : une reconnexion change l'identifiant du joueur. */
   answers: Map<string, number>;
   results: { pseudo: string; year: number; points: number }[];
@@ -70,6 +68,7 @@ function describe(room: RoomState, round: Round, forAdmin: boolean) {
     playing: forAdmin ? currentPlayback(room)?.playing : undefined,
     year: forAdmin || revealed ? round.year : undefined,
     doubtful: forAdmin ? round.doubtful : undefined,
+    yearSources: forAdmin ? round.yearSources : undefined,
     results: revealed ? round.results : undefined,
   };
 }
@@ -264,6 +263,7 @@ export function attachYearGameHandlers(socket: Socket, server: Server) {
     if (round.phase === 'unavailable' && (room.firstBuzz || room.trackIsFullyFound)) return reply({ error: 'La manche est déjà jouée' });
     round.year = data.year;
     round.doubtful = false;
+    delete round.yearSources;
     if (round.phase === 'unavailable') {
       // L'année est connue : ce n'est plus le morceau qu'on cherche
       round.track.given = true;
