@@ -13,6 +13,22 @@ function Changelog() {
   // Données du changelog - vous pouvez les externaliser dans un fichier JSON plus tard
   const changelogEntries = [
     {
+      version: "3.0.1",
+      date: "2026-12-31",
+      type: "patch",
+      title: "Affinez vos pronostics",
+      changes: [
+        {
+          type: "improvement",
+          text: "« Quelle année ? » : le curseur démarre sur une année tirée au hasard entre 1970 et 1990. Au gong, l’année affichée compte automatiquement."
+        },
+        {
+          type: "improvement",
+          text: "Spectateur : après la révélation de l’année, le grand écran affiche le nombre de réponses exactes ou l’écart de la meilleure estimation."
+        }
+      ]
+    },
+    {
       version: "3.0.0",
       date: "2026-12-30",
       type: "major",

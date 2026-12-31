@@ -376,7 +376,14 @@ test.describe('Modes de jeu', () => {
   const gap = { phase: 'cut', before: 'Une ligne plutôt longue chantée juste avant la coupure du morceau', words: 9, remainingMs: 7000, running: false };
   const revealed = { ...gap, phase: 'revealed', answer: 'Neuf mots que tout le monde peut maintenant lire', remainingMs: 15000 };
   const lines = [{ timeMs: 5000, text: 'Première ligne' }, { timeMs: 10000, text: 'Ligne en cours' }, { timeMs: 15000, text: '', masked: 9 }];
-  const simulate = (page: Page, round: object, event = 'lyrics_round', roomOptions: object = options, onConnect?: (send: (event: string, data: unknown) => void) => void) => page.routeWebSocket(/socket\.io/, (ws) => {
+  const simulate = (
+    page: Page,
+    round: object,
+    event = 'lyrics_round',
+    roomOptions: object = options,
+    onConnect?: (send: (event: string, data: unknown) => void) => void,
+    onYearAnswer?: (answer: { roundId: string; year: number }) => void,
+  ) => page.routeWebSocket(/socket\.io/, (ws) => {
     const send = (event: string, data: unknown) => ws.send('42' + JSON.stringify([event, data]));
     onConnect?.(send);
     const room = {
@@ -393,6 +400,9 @@ test.describe('Modes de jeu', () => {
       if (message.includes('"join_as_spectator"')) send('spectator_room_data', room);
       else if (message.includes('"spectator_lyrics"')) {
         return ws.send(`43${ack}` + JSON.stringify([{ lyrics: { synced: true, lines }, playback: { positionMs: 11000, durationMs: 200000, playing: false } }]));
+      } else if (message.includes('"year_answer"')) {
+        onYearAnswer?.(JSON.parse(message.slice(2 + (ack?.length ?? 0)))[1]);
+        return ws.send(`43${ack}` + JSON.stringify([{ success: true }]));
       } else if (message.includes('"join_room"')) ws.send(`43${ack}` + JSON.stringify([room]));
       else return;
       send(event, round);
@@ -473,9 +483,9 @@ test.describe('Modes de jeu', () => {
   });
 
   const yearOptions = { roomType: 'Standard', yearGame: true, musicProvider: 'youtube' };
-  const yearPlaying = { phase: 'playing', totalMs: 15000, remainingMs: 9000, running: false };
+  const yearPlaying = { id: 'round-1', startYear: 1972, phase: 'playing', totalMs: 15000, remainingMs: 9000, running: false };
   const yearRevealed = {
-    phase: 'revealed', totalMs: 15000, year: 1984,
+    ...yearPlaying, phase: 'revealed', year: 1984,
     results: [{ pseudo: 'Testeur', year: 1984, points: 10 }, { pseudo: 'Un pseudo de trente caractères', year: 1983, points: 9 }, { pseudo: 'Zoé', year: 1980, points: 6 }],
   };
 
@@ -489,10 +499,10 @@ test.describe('Modes de jeu', () => {
       await page.getByRole('slider').fill('1983');
       await page.getByRole('button', { name: 'Une année plus tard' }).click();
       await expect(page.getByText('1984', { exact: true })).toBeInViewport({ ratio: 1 });
-      const prompt = page.getByText('De quelle année est ce morceau ?');
-      await expect(prompt).toBeInViewport({ ratio: 1 });
+      const confirmation = page.getByText('Réponse enregistrée · 1984');
+      await expect(confirmation).toBeInViewport({ ratio: 1 });
       const bar = (await page.locator('.ranking-header').boundingBox())!;
-      const box = (await prompt.boundingBox())!;
+      const box = (await confirmation.boundingBox())!;
       expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
       // La carte du morceau tient elle aussi au-dessus du classement
       const title = (await page.getByText(track.title).boundingBox())!;
@@ -501,12 +511,48 @@ test.describe('Modes de jeu', () => {
     });
   }
 
+  test('« Quelle année ? » : le curseur joue directement l’année affichée', async ({ page }) => {
+    let send: (event: string, data: unknown) => void;
+    const answers: { roundId: string; year: number }[] = [];
+    await simulate(page, yearPlaying, 'year_round', yearOptions, emit => { send = emit; }, answer => answers.push(answer));
+    await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
+    const slider = page.getByRole('slider');
+    await expect(slider).toHaveValue('1972');
+    await expect(page.getByRole('button', { name: /Je choisis|Valider/ })).toHaveCount(0);
+    await slider.dispatchEvent('pointerup', { pointerType: 'touch' });
+    expect(answers).toEqual([]);
+    await slider.fill('1984');
+    await expect(page.getByText('Réponse enregistrée · 1984')).toBeVisible();
+    expect(answers).toMatchObject([{ roundId: 'round-1', year: 1984 }]);
+
+    send('year_round', { ...yearPlaying, id: 'round-2', startYear: 1984 });
+    await expect(slider).toHaveValue('1984');
+    await expect(page.getByText('L’année affichée compte au gong')).toBeVisible();
+    send('year_round', {
+      ...yearRevealed, id: 'round-2', startYear: 1984,
+      results: [{ pseudo: 'Testeur', year: 1984, points: 10 }],
+    });
+    await expect(page.getByText('Ta réponse : 1984 · +10 points')).toBeVisible();
+    expect(answers).toHaveLength(1);
+
+    send('year_round', { ...yearPlaying, id: 'round-3', mine: 1973 });
+    await expect(slider).toHaveValue('1973');
+    send('year_round', { ...yearPlaying, id: 'round-3', remainingMs: 8_000 });
+    await expect(page.getByRole('timer', { name: '8 secondes' })).toBeVisible();
+    await expect(slider).toHaveValue('1973');
+    expect(answers).toHaveLength(1);
+  });
+
   test('« Quelle année ? » : le choix est centré à l’écran, comme le buzzer', async ({ page }) => {
     await simulate(page, yearPlaying, 'year_round', yearOptions);
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
-    const card = (await page.getByRole('slider').locator('xpath=../..').boundingBox())!;
-    expect(Math.abs(card.y + card.height / 2 - 400)).toBeLessThanOrEqual(24);
+    await expect(page.getByRole('slider')).toHaveValue('1972');
+    const card = page.getByRole('slider').locator('xpath=../..');
+    await expect.poll(async () => {
+      const box = await card.boundingBox();
+      return box ? Math.abs(box.y + box.height / 2 - 400) : Infinity;
+    }).toBeLessThanOrEqual(24);
   });
 
   for (const [width, height] of [[1024, 768], [1920, 1080]]) {
@@ -551,6 +597,7 @@ test.describe('Modes de jeu', () => {
     send('year_round', yearRevealed);
     await expect(overlay.getByRole('status')).toHaveText('L’année du morceau est 1984.');
     await expect(overlay.getByRole('heading', { name: 'Quelle année ?' })).toBeInViewport({ ratio: 1 });
+    await expect(overlay.getByText('1 réponse exacte')).toHaveCSS('animation-delay', '3.36s');
     await expect(overlay.getByText('Zoé')).toHaveCount(0);
     await expectNoPageScroll(page);
 
@@ -582,6 +629,10 @@ test.describe('Modes de jeu', () => {
     const overlay = page.getByRole('region', { name: 'Résultat de la manche' });
     await expect(overlay.getByRole('heading', { name: 'Quelle année ?' })).toBeInViewport({ ratio: 1 });
     await expect(overlay).toHaveCSS('animation-name', 'none');
+    send('year_round', { ...yearRevealed, results: yearRevealed.results.slice(1) });
+    await expect(overlay.getByText('Meilleure estimation à 1 an')).toBeInViewport({ ratio: 1 });
+    send('year_round', { ...yearRevealed, results: [] });
+    await expect(overlay.getByText('Aucune réponse')).toBeInViewport({ ratio: 1 });
     send('music_track_changed', { track: { ...track, id: 't2' } });
     await expect(page.getByText('Préparez-vous !')).toBeVisible();
     await expect(overlay).toHaveCount(0);

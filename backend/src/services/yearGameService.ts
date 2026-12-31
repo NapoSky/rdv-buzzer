@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
 import roomModule = require('../models/Room');
 import logger = require('../utils/logger');
@@ -9,7 +10,9 @@ import type { RoomState, Track } from '../types/game';
 
 /** « Quelle année ? » : chacun choisit une année sur son téléphone pendant le refrain, sans buzzer. */
 interface Round {
+  id: string;
   track: Track;
+  startYear?: number;
   /** `unavailable` : année introuvable, le morceau se joue en manche Standard tant que l'admin ne la saisit pas. */
   phase: 'loading' | 'playing' | 'revealed' | 'unavailable';
   lines: LyricLine[];
@@ -27,8 +30,8 @@ interface Round {
 
 export const DEFAULT_ANSWER_S = 15;
 const FIRST_YEAR = 1940;
-// Le curseur l'affiche d'entrée (voir `YearPicker`) : qui n'y touche pas l'a choisie
-const START_YEAR = 1990;
+const START_YEAR_MIN = 1970;
+const START_YEAR_MAX = 1990;
 // À partir de cet écart, plus aucun point
 const MAX_GAP = 10;
 // Le début de la ligne, avant qu'elle soit chantée
@@ -54,7 +57,9 @@ const validYear = (year: unknown): year is number =>
 function describe(room: RoomState, round: Round, forAdmin: boolean) {
   const revealed = round.phase === 'revealed';
   return {
+    id: round.id,
     phase: round.phase,
+    startYear: round.startYear,
     totalMs: answerMs(room),
     remainingMs: round.remainingMs === undefined ? undefined : Math.max(0, Math.round(round.remainingMs)),
     running: round.running,
@@ -92,9 +97,10 @@ function reveal(server: Server, room: RoomState, round: Round) {
   clearInterval(round.timer);
   round.phase = 'revealed';
   round.remainingMs = round.running = undefined;
-  // Un joueur déconnecté n'a rien sous les yeux : il ne marque que ce qu'il a choisi
   for (const { pseudo, isAdmin, disconnected } of Object.values(room.players)) {
-    if (!isAdmin && !disconnected && !round.answers.has(pseudo)) round.answers.set(pseudo, START_YEAR);
+    if (!isAdmin && !disconnected && !round.answers.has(pseudo)) {
+      round.answers.set(pseudo, round.startYear);
+    }
   }
   score(server, room, round);
   publish(server, room, round);
@@ -122,6 +128,8 @@ function begin(server: Server, room: RoomState, round: Round, fallbackMs?: numbe
     if (round.seek && (Date.now() > round.seek.until || Math.abs(playback.positionMs - round.seek.positionMs) < SEEK_TOLERANCE_MS)) round.seek = undefined;
     return !!round.seek;
   };
+  // Le tirage est indépendant de l'année du morceau.
+  round.startYear = START_YEAR_MIN + Math.floor(Math.random() * (START_YEAR_MAX - START_YEAR_MIN + 1));
   round.phase = 'playing';
   round.remainingMs = answerMs(room);
   round.running = !held();
@@ -149,7 +157,9 @@ export async function followYearRound(server: Server, roomCode: string) {
   if (currentRound(room)) return;
 
   clearInterval(rounds.get(room)?.timer);
-  const round: Round = { track: room.currentTrack, phase: 'loading', lines: [], answers: new Map(), results: [] };
+  const round: Round = {
+    id: randomUUID(), track: room.currentTrack, phase: 'loading', lines: [], answers: new Map(), results: [],
+  };
   rounds.set(room, round);
   publish(server, room, round);
   // Une recherche en échec est déjà journalisée par les services
@@ -157,7 +167,7 @@ export async function followYearRound(server: Server, roomCode: string) {
   if (!isCurrent(room, round)) return;
   round.lines = lines;
   // L'admin a pu la saisir pendant la recherche
-  if (round.year === undefined && found) Object.assign(round, found);
+  if (round.year === undefined && validYear(found?.year)) Object.assign(round, found);
   round.track.given = round.year !== undefined;
   announceTrack(server, room.code);
   if (round.year !== undefined) return begin(server, room, round, 0);
@@ -194,7 +204,9 @@ export function attachYearGameHandlers(socket: Socket, server: Server) {
     const reply = typeof callback === 'function' ? callback : () => {};
     const { room, round } = find(data?.roomCode);
     const player = room?.players[socket.id];
-    if (!player || player.isAdmin || round?.phase !== 'playing' || !validYear(data.year)) return reply({ error: 'Trop tard !' });
+    if (!player || player.isAdmin || round?.phase !== 'playing' || round.id !== data.roundId || !validYear(data.year)) {
+      return reply({ error: 'Réponse non enregistrée' });
+    }
     // Ce que chacun a choisi reste secret jusqu'à la fin
     round.answers.set(player.pseudo, data.year);
     reply({ success: true });
