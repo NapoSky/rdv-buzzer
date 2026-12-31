@@ -6,6 +6,6 @@ export const whoFamilies = {
   chill: '😎 Chill',
   perso: '🙈 Perso',
   bureau: '🏢 Au bureau',
-  potes: '👀 Balance tes potes',
+  potes: '🍻 Entre potes',
   soiree: '🔞 Fin de soirée',
 };
