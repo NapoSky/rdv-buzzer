@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import type { LyricsRound, Track } from '../../types/game';
+import type { LyricsRound, Track, YearRound } from '../../types/game';
 import LyricsGap from '../../components/shared/LyricsGap';
-import LyricsClock from '../../components/shared/LyricsClock';
+import RoundClock from '../../components/shared/RoundClock';
 import { cn } from '../../components/ui/cn';
 import SpectatorLyrics, { useRoomLyrics } from './SpectatorLyrics';
 import Vinyl from './Vinyl';
@@ -64,18 +64,20 @@ type SpectatorMusicStageProps = {
   titleRevealed: boolean;
   spinning: boolean;
   waiting: boolean;
-  /** « Finis les paroles » : les cartes restent sur une ligne du début à la fin, pour que rien ne saute. */
+  /** Modes de jeu : les cartes restent sur une ligne du début à la fin, pour que rien ne saute. */
   oneLine: boolean;
   /** Musique coupée, en mode « Finis les paroles » : la ligne à deviner, puis la réponse. */
   gap: LyricsRound | null;
   /** La même manche, musique en cours : les paroles défilent avec la ligne à deviner masquée. */
-  singing: LyricsRound | null;
+  singing: LyricsRound | 'year' | null;
+  /** « Quelle année ? » : le compte à rebours sur les paroles, puis l'année. */
+  year: YearRound | null;
 };
 
 // Le temps de lire la réponse, avant de rendre la place aux paroles qui défilent
 const ANSWER_SHOWN_MS = 6000;
 
-function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artistRevealed, titleRevealed, spinning, waiting, oneLine, gap, singing }: SpectatorMusicStageProps) {
+function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artistRevealed, titleRevealed, spinning, waiting, oneLine, gap, singing, year }: SpectatorMusicStageProps) {
   const [artworkFailed, setArtworkFailed] = useState(false);
   const { playlistInfo } = track;
   const showArtwork = artistRevealed && titleRevealed && track.artworkUrl && !artworkFailed;
@@ -90,7 +92,9 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artist
     return () => clearTimeout(timeout);
   }, [revealed]);
   const showGap = gap && !(answerRead && lyrics);
-  const showLyrics = !showGap && (singing || (artistRevealed && titleRevealed)) && lyrics;
+  const countdown = gap?.phase === 'cut' ? gap : year?.phase === 'playing' ? year : null;
+  const yearResult = year?.phase === 'revealed' ? year : null;
+  const showLyrics = !showGap && !yearResult && (singing || (artistRevealed && titleRevealed)) && lyrics;
 
   const vinylClass = cn('tw:h-full', waiting && 'tw:[animation-play-state:paused]!');
   const coverClass = 'tw:aspect-square tw:h-full tw:min-w-0 tw:rounded-[20px] tw:object-cover tw:shadow-[0_16px_40px_rgba(0,0,0,0.4)]';
@@ -128,7 +132,7 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artist
             onError={(e) => { e.currentTarget.src = '/default-album-art.png'; }}
           />
         )}
-        {gap?.phase === 'cut' ? <LyricsClock round={gap} className={cn('tw:h-full', singleMax)} /> : showArtwork ? (
+        {countdown ? <RoundClock round={countdown} className={cn('tw:h-full', singleMax)} /> : showArtwork ? (
           // La jaquette est posée devant, le disque dépasse sur la droite
           <div className={cn('tw:relative tw:aspect-[1.55] tw:h-full', visualMax)}>
             {/* La musique continue : le disque sort de la pochette et tourne toujours */}
@@ -155,6 +159,23 @@ function SpectatorMusicStage({ roomCode, track, lyricsWanted, wordByWord, artist
           showArtwork && 'tw:text-white tw:[--lyrics-answer:#fbbf24] tw:[text-shadow:0_3px_12px_rgba(0,0,0,0.6)]',
         )}>
           <LyricsGap round={gap!} />
+        </div>
+      )}
+
+      {year?.phase === 'playing' && (
+        <div className={cn('tw:shrink-0 tw:text-center tw:text-[min(3.6vh,calc(4.5*var(--u)))] tw:font-extrabold', showArtwork && 'tw:text-white tw:[text-shadow:0_3px_12px_rgba(0,0,0,0.6)]')}>
+          📅 De quelle année ?
+        </div>
+      )}
+
+      {yearResult && (
+        <div className={cn('tw:w-full tw:shrink-0 tw:text-center tw:font-extrabold tw:leading-[1.2] tw:animate-lyrics-in', showArtwork && 'tw:text-white tw:[text-shadow:0_3px_12px_rgba(0,0,0,0.6)]')}>
+          <p className={cn('tw:m-0 tw:text-[min(14vh,calc(20*var(--u)))] tw:leading-none tw:font-black tw:tabular-nums tw:dark:text-[#fbbf24]', showArtwork ? 'tw:text-[#fbbf24]' : 'tw:text-[#d97706]')}>{yearResult.year}</p>
+          {yearResult.results?.slice(0, 3).map((result, rank) => (
+            <p key={result.pseudo} className="tw:m-0 tw:truncate tw:text-[min(3.2vh,calc(5*var(--u)))]">
+              {['🥇', '🥈', '🥉'][rank]} {result.pseudo} · {result.year} · +{result.points}
+            </p>
+          ))}
         </div>
       )}
 

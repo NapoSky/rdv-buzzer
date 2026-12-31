@@ -13,7 +13,8 @@ import YouTubePanel from '../YouTubePanel/YouTubePanel';
 import MusicMenu from '../MusicMenu/MusicMenu';
 import MusicControls from '../MusicControls/MusicControls';
 import LyricsRoundBar from '../LyricsRoundBar/LyricsRoundBar';
-import { useLyricsRound } from '../../../hooks/useLyricsRound';
+import { useLyricsRound, useYearRound } from '../../../hooks/useGameRound';
+import YearRoundBar from '../YearRoundBar/YearRoundBar';
 import { useSilentTransition } from '../../../hooks/useSilentTransition';
 import { useNotification } from '../../../contexts/NotificationContext';
 import { getSocket, createRoom, joinRoom, on, off, resetBuzzer, togglePause, kickPlayer, closeRoom, judgeResponse, adjustScore, forceShowTitle, forceShowArtist, forceHideTitle, forceHideArtist } from '../../../services/socket/socketService';
@@ -123,17 +124,21 @@ function AdminRoomView() {
     }
   };
   const { silence, restore } = useSilentTransition(provider, roomCode, runMusicCommand);
+  // « Finis les paroles » et « Quelle année ? » replacent le lecteur à chaque nouveau morceau
+  const placesTracks = !!(currentRoomOptions.lyricsGame || currentRoomOptions.yearGame);
   const nextTrack = async () => {
     if (!musicConnected) return;
-    if (currentRoomOptions.lyricsGame) await silence();
+    if (placesTracks) await silence();
     await runMusicCommand(provider.next);
   };
-  const initializationAttempted = useRef(false);  const joinedSocketId = useRef<string | undefined>(undefined);
+  const initializationAttempted = useRef(false);
+  const joinedSocketId = useRef<string | undefined>(undefined);
   const joiningRoom = useRef(false);
   const [foundArtist, setFoundArtist] = useState(false);
   const [foundTitle, setFoundTitle] = useState(false);
   const [currentTrackInfo, setCurrentTrackInfo] = useState<Track | null>(null);
   const lyricsRound = useLyricsRound(getSocket());
+  const yearRound = useYearRound(getSocket());
   // Coupée avant la ligne à deviner, la musique ne reprend qu'une fois celle-ci trouvée
   const lyricsCut = !!currentRoomOptions.lyricsGame && lyricsRound?.phase === 'cut' && !foundArtist && !foundTitle;
 
@@ -508,7 +513,7 @@ function AdminRoomView() {
     if (musicConnected) void runMusicCommand(provider.pause, false);
   });
 
-  const onLyricsRound = useEffectEvent(({ phase, playing }: { phase: string; playing?: boolean }) => {
+  const onRoundStart = useEffectEvent(({ phase, playing }: { phase: string; playing?: boolean }) => {
     if (phase === 'loading' && musicConnected) void silence(playing);
   });
 
@@ -547,7 +552,8 @@ function AdminRoomView() {
     on('room_options_updated', onRoomOptionsUpdated);
     on('spotify_status', onSpotifyStatus);
     on('lyrics_cut', onLyricsCut);
-    on('lyrics_round', onLyricsRound);
+    on('lyrics_round', onRoundStart);
+    on('year_round', onRoundStart);
     on('lyrics_mute', onLyricsMute);
     on('lyrics_seek', onLyricsSeek);
     on('lyrics_reveal', onLyricsReveal);
@@ -568,7 +574,8 @@ function AdminRoomView() {
       off('room_options_updated', onRoomOptionsUpdated); 
       off('spotify_status', onSpotifyStatus);
       off('lyrics_cut', onLyricsCut);
-      off('lyrics_round', onLyricsRound);
+      off('lyrics_round', onRoundStart);
+      off('year_round', onRoundStart);
       off('lyrics_mute', onLyricsMute);
       off('lyrics_seek', onLyricsSeek);
       off('lyrics_reveal', onLyricsReveal);
@@ -1148,6 +1155,15 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
               </Button>
             </div>
           </div>
+          {currentRoomOptions.yearGame && currentTrackInfo && (
+            <YearRoundBar
+              round={yearRound}
+              track={currentTrackInfo}
+              onYear={year => getSocket().emit('year_set', { roomCode, year }, ({ error }: { error?: string }) => error && notifyError(error))}
+              onReveal={() => getSocket().emit('year_reveal', { roomCode })}
+              onNext={() => void nextTrack()}
+            />
+          )}
           {currentRoomOptions.lyricsGame && currentTrackInfo && (lyricsRound?.phase === 'revealed' || (!foundArtist && !foundTitle)) && (
             <LyricsRoundBar
               round={lyricsRound}
@@ -1353,7 +1369,7 @@ const handleIncrementScore = (playerId, adjustment) => { // Renommer 'increment'
           onPlayingChange={setMusicPlaying}
           onNext={() => void nextTrack()}
           onNewVideo={() => {
-            if (currentRoomOptions.lyricsGame) void silence();
+            if (placesTracks) void silence();
           }}
         />
       )}

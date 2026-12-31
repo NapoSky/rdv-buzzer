@@ -17,8 +17,9 @@ import {
 
 import MusicTrackDisplay from '../MusicTrackDisplay/MusicTrackDisplay';
 import LyricsGap from '../../shared/LyricsGap';
-import LyricsClock from '../../shared/LyricsClock';
-import { useLyricsRound } from '../../../hooks/useLyricsRound';
+import RoundClock from '../../shared/RoundClock';
+import YearPicker from '../YearPicker/YearPicker';
+import { useLyricsRound, useYearRound } from '../../../hooks/useGameRound';
 import { roomMusicProviderId, subscribeToTrackChanges } from '../../../services/music/roomMusic';
 import { useNotification } from '../../../contexts/NotificationContext';
 import { useServerTimeContext } from '../../../contexts/ServerTimeContext';
@@ -318,16 +319,13 @@ function ClientView({ setActiveRoomCode }: { setActiveRoomCode: (code: string | 
 
   // La pénalité prime sur tout ce qui réactive le buzzer (reprise, jugement d'un autre) ; seul le serveur la lève
   const lyricsRound = useLyricsRound(socket);
+  const yearRound = useYearRound(socket);
+  const yearShown = !!roomOptions?.yearGame && !!musicTrackInfo && yearRound?.phase !== 'unavailable';
   const lyricsPending = !!roomOptions?.lyricsGame && !!musicTrackInfo && !foundArtist && !foundTitle;
   const waitingForCut = lyricsPending && lyricsRound?.phase !== 'cut' && lyricsRound?.phase !== 'unavailable';
   const lyricsShown = !!roomOptions?.lyricsGame && !!musicTrackInfo && (lyricsRound?.phase === 'revealed' || (lyricsPending && lyricsRound?.phase === 'cut'));
   const buzzerDisabled = isDisabled || penalty !== null || waitingForCut;
-  // Un morceau sans paroles se joue en manche Standard : titre et artiste y sont bien à trouver
-  const lyricsHint = !roomOptions?.lyricsGame || foundArtist || foundTitle || lyricsRound?.phase === 'unavailable' ? undefined
-    : !musicTrackInfo ? 'En attente de la prochaine piste...'
-    : lyricsRound?.phase === 'playing' ? 'Écoute bien, la musique va se couper'
-    : lyricsRound?.phase === 'skip' ? 'Pas de refrain, morceau suivant...'
-    : 'La manche se prépare...';
+  const gameMode = roomOptions?.lyricsGame ? 'Finis les paroles' : roomOptions?.yearGame ? 'Quelle année ?' : undefined;
 
   // Fonction pour buzzer (CORRIGÉE avec support touch optimisé)
 const handleBuzz = (e) => {
@@ -1387,6 +1385,14 @@ const handleBuzz = (e) => {
             !isRankingExpanded && (roomMusicProviderId(roomOptions) ? 'tw:basis-44' : 'tw:basis-20'))}
         />
 
+        {yearShown ? (
+          <YearPicker
+            key={musicTrackInfo?.id}
+            round={yearRound}
+            pseudo={pseudo}
+            onAnswer={year => socket?.emit('year_answer', { roomCode, year })}
+          />
+        ) : (
         <div className="tw:my-2 tw:flex tw:shrink-0 tw:items-center tw:justify-center tw:max-[351px]:my-[5px] tw:compact:my-1">
           <div className="tw:relative tw:flex tw:size-[calc(var(--buzzer)*1.12)] tw:items-center tw:justify-center">
             {/* Reste monté tant que la pénalité court, pour que l'anneau suive le temps réel */}
@@ -1486,17 +1492,16 @@ const handleBuzz = (e) => {
             </button>
           </div>
         </div>
+        )}
 
         {/* Zone MusicTrackDisplay, sous le buzzer */}
         <div className={cn(balanceClass, 'tw:shrink-0', !isRankingExpanded && 'tw:grow')}>
           {lyricsShown ? (
             <div className="tw:mx-auto tw:my-4 tw:box-border tw:flex tw:w-[90%] tw:max-w-[650px] tw:items-center tw:gap-3 tw:rounded-xl tw:bg-white/80 tw:px-3 tw:py-2 tw:font-semibold tw:leading-[1.25] tw:compact:my-1 tw:dark:bg-[#1b2740] tw:dark:text-ink-dark">
-              {lyricsRound?.phase === 'cut' && <LyricsClock round={lyricsRound} className="tw:w-14" />}
+              {lyricsRound?.phase === 'cut' && <RoundClock round={lyricsRound} className="tw:w-14" />}
               <div className="tw:min-w-0 tw:flex-1 tw:text-center">
                 <LyricsGap round={lyricsRound!} />
-                {lyricsRound?.phase === 'revealed' && (
-                  <p className="tw:m-0 tw:mt-1 tw:text-[0.8em] tw:font-normal tw:opacity-75">{musicTrackInfo?.artist} · {musicTrackInfo?.title}</p>
-                )}
+                <p className="tw:m-0 tw:mt-1 tw:text-[0.8em] tw:font-normal tw:opacity-75">{musicTrackInfo?.artist} · {musicTrackInfo?.title}</p>
               </div>
             </div>
           ) : roomMusicProviderId(roomOptions) && ( // Afficher seulement si Spotify est activé pour la salle
@@ -1506,7 +1511,7 @@ const handleBuzz = (e) => {
               roomType={roomOptions?.roomType || "Standard"}
               foundArtist={foundArtist}
               foundTitle={foundTitle}
-              lyricsHint={lyricsHint}
+              gameMode={gameMode}
             />
           )}
         </div>
@@ -1606,9 +1611,9 @@ const handleBuzz = (e) => {
         open={showBuzzedDialog && !!buzzedBy}
         onClose={() => setShowBuzzedDialog(false)}
         size="sm"
-        className={cn(messageModalClass, 'tw:border-[3px] tw:border-solid tw:text-center', selfBuzzed ? 'tw:border-success' : 'tw:border-[#ff8c1a]')}
+        className={cn(messageModalClass, 'tw:border-[3px] tw:border-solid tw:text-center tw:[&_h2]:flex-1', selfBuzzed ? 'tw:border-success' : 'tw:border-[#ff8c1a]')}
         title={
-          <span className="tw:flex tw:items-center tw:gap-3 tw:text-2xl">
+          <span className="tw:flex tw:items-center tw:justify-center tw:gap-3 tw:text-2xl">
             <BellIcon className={cn('tw:inline-block tw:size-14 tw:shrink-0 tw:align-middle tw:animate-[client-bell_2s_infinite_ease-in-out]', selfBuzzed ? 'tw:text-success!' : 'tw:text-[#ff8c1a]!')} />
             BUZZ!
           </span>

@@ -1,4 +1,5 @@
 import { buzzerClosed } from '../../services/lyricsGameService';
+import { buzzerReplaced } from '../../services/yearGameService';
 import { roomMusicProviderId } from '../../types/music';
 // src/socket/handlers/buzzHandlers.js
 import modelsRoomModule = require('../../models/Room');
@@ -322,6 +323,10 @@ function handleBuzz(socket, io, data, callback) {
           remainingMs 
         });
       }
+    }
+
+    if (buzzerReplaced(room)) {
+      return callback({ error: 'Pas de buzzer ici : choisis une année !' });
     }
 
     if (buzzerClosed(room)) {

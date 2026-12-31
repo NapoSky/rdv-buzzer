@@ -27,8 +27,6 @@ interface Round {
   /** Personne n'a trouvé : passage suivant du morceau, et position où le rouvrir. */
   next?: { index: number; fromMs: number };
   askedSkip?: boolean;
-  /** Coupe le son quand le morceau va s'enchaîner de lui-même. */
-  ending?: ReturnType<typeof setTimeout>;
 }
 
 const LATEST_CHORUS = 0.6;
@@ -267,22 +265,26 @@ export async function followPlayback(server: Server, roomCode: string) {
     // Une recherche en échec est déjà journalisée par le service
     round.lines = await syncedLines(room).catch(() => []);
     if (currentRound(room) !== round) return;
-    room.currentTrack.hasLyrics = passages(round.lines).length > 0;
+    room.currentTrack.given = passages(round.lines).length > 0;
     announceTrack(server, room.code);
     place(server, room, round);
   }
-  muteBeforeEnd(server, room, round);
+  muteBeforeEnd(server, room);
   schedule(server, room, round);
 }
 
-function muteBeforeEnd(server: Server, room: RoomState, round: Round) {
-  clearTimeout(round.ending);
+const endings = new WeakMap<RoomState, ReturnType<typeof setTimeout>>();
+
+/** Coupe le son quand le morceau va s'enchaîner de lui-même. À appeler à chaque relevé de position. */
+export function muteBeforeEnd(server: Server, room: RoomState) {
+  clearTimeout(endings.get(room));
   const playback = currentPlayback(room);
   const left = playback?.playing ? playback.durationMs - playback.positionMs : Infinity;
   if (left > END_WATCH_MS) return;
-  round.ending = setTimeout(() => {
-    if (isCurrent(room, round)) askAdmin(server, room, 'lyrics_mute');
-  }, Math.max(0, left - MUTE_BEFORE_END_MS));
+  const track = room.currentTrack;
+  endings.set(room, setTimeout(() => {
+    if (roomModule.Room.get(room.code)?.currentTrack === track) askAdmin(server, room, 'lyrics_mute');
+  }, Math.max(0, left - MUTE_BEFORE_END_MS)));
 }
 
 /**

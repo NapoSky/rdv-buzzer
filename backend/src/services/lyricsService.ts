@@ -50,7 +50,7 @@ let pausedUntil = 0;
 export const normalize = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
   .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
-function alike(a: string, b: string) {
+export function alike(a: string, b: string) {
   const [x, y] = [normalize(a), normalize(b)];
   return !!x && !!y && (` ${x} `.includes(` ${y} `) || ` ${y} `.includes(` ${x} `));
 }

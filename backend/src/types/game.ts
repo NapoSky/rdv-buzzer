@@ -21,6 +21,10 @@ export interface RoomOptions {
   lyricsAnswerDelay?: number;
   /** Secondes entre une bonne réponse et le morceau suivant ; absent : 15. */
   lyricsNextDelay?: number;
+  /** « Quelle année ? » : salle Standard où chacun choisit une année sur son téléphone. */
+  yearGame?: boolean;
+  /** Temps pour répondre ; absent : 15 secondes. */
+  yearAnswerSeconds?: number;
 }
 
 export interface Player {
@@ -48,9 +52,11 @@ export interface Track {
   artist?: string;
   title?: string;
   artworkUrl?: string;
+  /** Sortie de l'album joué, donnée par Spotify. Réservée à l'admin, comme le reste de la réponse. */
+  releaseYear?: number;
   playlistInfo?: PlaylistInfo | null;
-  /** « Finis les paroles » : une ligne peut être devinée, titre et artiste ne sont pas à trouver. */
-  hasLyrics?: boolean;
+  /** Titre et artiste donnés d'office : dans ce mode de jeu, on cherche autre chose. */
+  given?: boolean;
 }
 
 /** Position du lecteur, relevée à l'instant `at`. */

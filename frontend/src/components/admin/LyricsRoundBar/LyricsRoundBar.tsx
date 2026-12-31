@@ -1,6 +1,6 @@
 import React from 'react';
 import Button from '../../ui/Button';
-import { useLyricsSeconds } from '../../shared/LyricsClock';
+import { useRoundSeconds } from '../../shared/RoundClock';
 import type { LyricsRound } from '../../../types/game';
 
 const LEAD_STEP_MS = 100;
@@ -24,7 +24,7 @@ const LyricsRoundBar = ({ round, disabled, autoNext, onAutoNextChange, onReveal,
   const phase = round?.phase ?? 'loading';
   const leadMs = round?.leadMs ?? 0;
   const ready = phase === 'choose' || phase === 'playing' || phase === 'cut';
-  const seconds = useLyricsSeconds(round);
+  const seconds = useRoundSeconds(round);
   const left = seconds === null ? '' : `${Math.ceil(seconds)} s`;
 
   return (

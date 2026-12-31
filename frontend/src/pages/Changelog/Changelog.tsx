@@ -13,14 +13,22 @@ function Changelog() {
   // Données du changelog - vous pouvez les externaliser dans un fichier JSON plus tard
   const changelogEntries = [
     {
-      version: "2.10.0",
+      version: "3.0.0",
       date: "2026-12-30",
-      type: "minor",
-      title: "À vous de chanter",
+      type: "major",
+      title: "Version majeure - Deux nouveaux modes de jeu !",
       changes: [
         {
           type: "feature",
-          text: "Nouveau mode « Finis les paroles » : la musique se coupe avant le refrain, le premier qui buzze chante la suite."
+          text: "« Finis les paroles » : la musique se coupe avant le refrain, le premier qui buzze chante la suite."
+        },
+        {
+          type: "feature",
+          text: "« Quelle année ? » : chacun choisit une année sur son téléphone pendant le refrain, le plus proche marque le plus de points."
+        },
+        {
+          type: "improvement",
+          text: "Client : Amélioration générale de l'interface et de l'expérience utilisateur."
         }
       ]
     },

@@ -4,6 +4,7 @@ import logger = require('../utils/logger');
 import spotify = require('./spotifyService');
 import { publishMusicTrack } from './musicTrack';
 import { followPlayback } from './lyricsGameService';
+import { followYearRound } from './yearGameService';
 
 export const youtubeProviderId = 'youtube';
 
@@ -130,6 +131,7 @@ function reportPlayback(socket: Socket, server: Server, data, reply) {
   }
   room.playback = { trackId: videoId, positionMs, durationMs, playing: playing === true, at: Date.now() };
   void followPlayback(server, data.roomCode);
+  void followYearRound(server, data.roomCode);
   reply({ success: true });
 }
 

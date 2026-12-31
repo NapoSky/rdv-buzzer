@@ -14,8 +14,8 @@ export function publishMusicTrack(server: Server, roomCode: string, track: Track
   if (!Room.resetMusicTrack(roomCode, track)) return;
 
   const { adminId, options, players } = Room.get(roomCode);
-  // « Finis les paroles » : les écrans n'apprennent le morceau qu'avec `announceTrack`, une fois les paroles cherchées
-  if (options.lyricsGame && track) {
+  // Un mode de jeu : les écrans n'apprennent le morceau qu'avec `announceTrack`, une fois sa visibilité connue
+  if ((options.lyricsGame || options.yearGame) && track) {
     if (adminId) server.to(adminId).emit(event, { roomCode, track, newTrack: track });
   } else {
     emitWithTrack(server, roomCode, event, visible => ({ roomCode, track: visible, newTrack: visible }));

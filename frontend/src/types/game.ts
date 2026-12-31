@@ -18,6 +18,10 @@ export interface RoomOptions {
   lyricsAnswerDelay?: number;
   /** Secondes entre une bonne réponse et le morceau suivant ; absent : 15. */
   lyricsNextDelay?: number;
+  /** « Quelle année ? » : salle Standard où chacun choisit une année sur son téléphone. */
+  yearGame?: boolean;
+  /** Temps pour répondre ; absent : 15 secondes. */
+  yearAnswerSeconds?: number;
   pointsCorrect?: number;
   pointsWrong?: number;
   penaltyDelay?: number;
@@ -46,6 +50,22 @@ export interface LyricsRound {
   leadMs?: number;
   hasPrevious?: boolean;
   hasNext?: boolean;
+}
+
+/** `year` et `results` arrivent à la révélation ; l'admin a l'année dès le début. */
+export interface YearRound {
+  phase: 'loading' | 'playing' | 'revealed' | 'unavailable';
+  totalMs?: number;
+  remainingMs?: number;
+  running?: boolean;
+  /** Heure locale de réception. */
+  receivedAt?: number;
+  year?: number;
+  doubtful?: boolean;
+  /** Du plus proche au plus éloigné. */
+  results?: { pseudo: string; year: number; points: number }[];
+  /** Réponse déjà donnée, rappelée à un joueur qui revient. */
+  mine?: number;
 }
 
 export interface Player {

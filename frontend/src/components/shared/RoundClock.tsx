@@ -1,11 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { cn } from '../ui/cn';
-import type { LyricsRound } from '../../types/game';
 
+interface Countdown {
+  remainingMs?: number;
+  running?: boolean;
+  receivedAt?: number;
+  /** Durée de l'anneau plein ; absente : dix secondes. */
+  totalMs?: number;
+}
+
+const DEFAULT_TOTAL_MS = 10_000;
 const URGENT_S = 3;
 
 /** Secondes restantes, figées pendant un buzz ou une pause. */
-export function useLyricsSeconds(round: LyricsRound | null) {
+export function useRoundSeconds(round: Countdown | null) {
   const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
@@ -20,14 +28,14 @@ export function useLyricsSeconds(round: LyricsRound | null) {
   return Math.max(0, round.remainingMs - elapsed) / 1000;
 }
 
-/** Compte à rebours pour buzzer : l'anneau se vide, puis vire au rouge. La taille vient de `className`. */
-const LyricsClock = ({ round, className }: { round: LyricsRound; className?: string }) => {
-  const seconds = useLyricsSeconds(round) ?? 0;
+/** Compte à rebours pour répondre : l'anneau se vide, puis vire au rouge. La taille vient de `className`. */
+const RoundClock = ({ round, className }: { round: Countdown; className?: string }) => {
+  const seconds = useRoundSeconds(round) ?? 0;
   const shown = Math.ceil(seconds);
   const urgent = shown <= URGENT_S;
 
   return (
-    <div className={cn('tw:relative tw:aspect-square tw:shrink-0 tw:[container-type:size]', className)} role="timer" aria-label={`${shown} secondes pour buzzer`}>
+    <div className={cn('tw:relative tw:aspect-square tw:shrink-0 tw:[container-type:size]', className)} role="timer" aria-label={`${shown} secondes restantes`}>
       <svg className="tw:absolute tw:inset-0 tw:size-full tw:-rotate-90" viewBox="0 0 100 100" aria-hidden="true">
         <circle className="tw:fill-white tw:stroke-gray-500/25 tw:[stroke-width:9] tw:dark:fill-[#1b2740]" cx="50" cy="50" r="44" />
         <circle
@@ -37,7 +45,7 @@ const LyricsClock = ({ round, className }: { round: LyricsRound; className?: str
           r="44"
           pathLength="100"
           strokeDasharray="100"
-          strokeDashoffset={100 - Math.min(100, seconds * 1000 / (round.totalMs ?? 10_000) * 100)}
+          strokeDashoffset={100 - Math.min(100, seconds * 1000 / (round.totalMs ?? DEFAULT_TOTAL_MS) * 100)}
         />
       </svg>
       {/* La clé relance l'animation à chaque seconde */}
@@ -51,4 +59,4 @@ const LyricsClock = ({ round, className }: { round: LyricsRound; className?: str
   );
 };
 
-export default LyricsClock;
+export default RoundClock;

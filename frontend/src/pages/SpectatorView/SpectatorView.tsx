@@ -13,7 +13,7 @@ import { cn } from '../../components/ui/cn';
 import BuzzOverlay, { type BuzzVerdict } from './BuzzOverlay';
 import CountdownOverlay from './CountdownOverlay';
 import FadeOut from './FadeOut';
-import { useLyricsRound } from '../../hooks/useLyricsRound';
+import { useLyricsRound, useYearRound } from '../../hooks/useGameRound';
 
 // Transparences écrites en `rgba` : sans `color-mix` (Safari < 16.2), `bg-black/5` devient opaque.
 // `spectator-view` : crochet de la coque de hauteur (`styles/base.css`)
@@ -58,6 +58,7 @@ function SpectatorView() {
   const { roomCode } = useParams();
   const socketContext = useContext(SocketContext);
   const lyricsRound = useLyricsRound(socketContext?.socket);
+  const yearRound = useYearRound(socketContext?.socket);
   const [roomData, setRoomData] = useState(null);
   const [players, setPlayers] = useState<Players>({});
   const [buzzedBy, setBuzzedBy] = useState('');
@@ -278,6 +279,9 @@ function SpectatorView() {
       }
       return;
     }
+
+    // « Quelle année ? » : la scène montre déjà l'année et le morceau
+    if (roomOptions?.yearGame && yearRound?.phase !== 'unavailable') return;
 
     if (data.verdict) {
       // Clear le buzz après jugement
@@ -581,13 +585,17 @@ useEffect(() => {
   const lyricsPending = Boolean(roomOptions?.lyricsGame) && !foundArtist && !foundTitle;
   const lyricsGap = roomOptions?.lyricsGame && (lyricsRound?.phase === 'revealed' || (lyricsPending && lyricsRound?.phase === 'cut')) ? lyricsRound : null;
   const lyricsSinging = lyricsPending && lyricsRound?.phase === 'playing' ? lyricsRound : null;
+  const yearShown = roomOptions?.yearGame && yearRound?.phase !== 'unavailable' ? yearRound : null;
+  const yearPlaying = yearShown?.phase === 'playing';
   const hasTrack = Boolean(roomMusicProviderId(roomOptions) && musicTrackInfo);
   // Un masquage est immédiat (jamais de réponse qui fuit), une révélation attend `announced`
   const artistShown = foundArtist && announced.artist;
   const titleShown = foundTitle && announced.title;
   const isStandard = (roomOptions?.roomType || 'Standard') === 'Standard';
-  // « Finis les paroles » : le serveur donne titre et artiste d'office quand le morceau a des paroles
-  const given = Boolean(roomOptions?.lyricsGame && lyricsRound?.phase !== 'unavailable' && musicTrackInfo?.artist && musicTrackInfo.title);
+  // Dans un mode de jeu, le serveur donne titre et artiste d'office, sauf au morceau joué en manche Standard
+  const modeRound = roomOptions?.lyricsGame ? lyricsRound : yearRound;
+  const gameMode = Boolean(roomOptions?.lyricsGame || roomOptions?.yearGame) && modeRound?.phase !== 'unavailable';
+  const given = Boolean(gameMode && musicTrackInfo?.artist && musicTrackInfo.title);
   const artistRevealed = given || (isStandard ? artistShown || titleShown : artistShown);
   const titleRevealed = given || (isStandard ? artistShown || titleShown : titleShown);
 
@@ -663,15 +671,16 @@ useEffect(() => {
               key={musicTrackInfo.id || `${musicTrackInfo.artist}-${musicTrackInfo.title}`}
               roomCode={roomCode}
               track={musicTrackInfo}
-              oneLine={Boolean(roomOptions?.lyricsGame) && lyricsRound?.phase !== 'unavailable'}
-              lyricsWanted={roomOptions?.lyricsEnabled !== false && (lyricsSinging !== null || (isStandard ? foundArtist || foundTitle : foundArtist && foundTitle))}
+              oneLine={gameMode}
+              lyricsWanted={roomOptions?.lyricsEnabled !== false && (lyricsSinging !== null || yearPlaying || (isStandard ? foundArtist || foundTitle : foundArtist && foundTitle))}
               wordByWord={roomOptions?.lyricsWordByWord !== false}
               artistRevealed={artistRevealed}
               titleRevealed={titleRevealed}
               spinning={gameStatus !== 'paused' && !buzzedBy && lyricsGap?.phase !== 'cut'}
               waiting={trackChangeCountdown !== null}
               gap={lyricsGap}
-              singing={lyricsSinging}
+              singing={yearPlaying ? 'year' : lyricsSinging}
+              year={yearShown}
             />
           ) : (
             <div className="tw:flex tw:h-full tw:min-h-0 tw:w-full tw:flex-col tw:items-center tw:justify-center tw:gap-4">

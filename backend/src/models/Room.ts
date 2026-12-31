@@ -211,10 +211,10 @@ class Room {
   static getPublicTrack(roomCode): Track | null {
     const room = this.get(roomCode);
     if (!room?.currentTrack) return null;
-    const { artist, title, artworkUrl, playlistInfo, hasLyrics } = room.currentTrack;
+    const { artist, title, artworkUrl, playlistInfo } = room.currentTrack;
     const all = room.trackIsFullyFound;
-    // « Finis les paroles » : la réponse est une phrase, le morceau est donné d'office
-    const given = all || (room.options.lyricsGame && hasLyrics);
+    // Quand un mode de jeu fait chercher autre chose, le morceau est donné d'office
+    const given = all || !!room.currentTrack.given;
     return {
       id: String(room.trackChangedAt),
       artist: given || room.artistFound ? artist : undefined,
