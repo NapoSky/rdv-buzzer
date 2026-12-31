@@ -50,7 +50,7 @@ function as(id: string) {
   attachYearGameHandlers({ id, on: (name: string, handler: () => void) => { handlers[name] = handler; } } as unknown as Socket, server);
   return (name: string, data = {}) => {
     let answer: any;
-    handlers[name]({ roomCode, ...data }, (reply: unknown) => { answer = reply; });
+    handlers[name]({ roomCode, roundId: last(roomCode)?.id, ...data }, (reply: unknown) => { answer = reply; });
     return answer;
   };
 }
@@ -69,9 +69,11 @@ afterEach(() => {
 });
 
 test('counts down on the chorus, keeps the year secret, then scores by distance', async () => {
+  jest.spyOn(Math, 'random').mockReturnValue(0);
   const room = start('1984');
   expect(buzzerReplaced(room)).toBe(true);
   await report(1_000);
+  const { startYear } = last(roomCode);
   expect(named('lyrics_seek')).toEqual([{ target: 'admin', name: 'lyrics_seek', payload: { positionMs: 39_000 } }]);
   expect(last('admin')).toMatchObject({ phase: 'playing', year: 1984, doubtful: false, remainingMs: 15_000, running: false });
   expect(yearLines(room)).toHaveLength(7);
@@ -87,23 +89,26 @@ test('counts down on the chorus, keeps the year secret, then scores by distance'
   expect(as('Bruno')('year_answer', { year: 1981 })).toEqual({ success: true });
   for (const year of [1200, 2500, '1984', 1984.5, null]) expect(as('Chloé')('year_answer', { year })).toHaveProperty('error');
   expect(as('admin')('year_answer', { year: 1984 })).toHaveProperty('error');
-  expect(JSON.stringify(events.filter(event => event.target !== 'admin'))).not.toMatch(/19\d\d/);
+  for (const { payload } of named('year_round', roomCode)) {
+    expect(payload.year).toBeUndefined();
+    expect(payload.results).toBeUndefined();
+  }
 
   const back = { id: 'Aline', emit: jest.fn() };
   sendYearRound(back as unknown as Socket, roomCode);
   expect(back.emit).toHaveBeenCalledWith('year_round', expect.objectContaining({ mine: 1984, year: undefined }));
 
   jest.advanceTimersByTime(15_700);
-  // Chloé n'a rien touché : le 1990 affiché sur son téléphone compte
   expect(last(roomCode)).toMatchObject({ phase: 'revealed', year: 1984, results: [
-    { pseudo: 'Aline', year: 1984, points: 10 }, { pseudo: 'Bruno', year: 1981, points: 7 }, { pseudo: 'Chloé', year: 1990, points: 4 },
+    { pseudo: 'Aline', year: 1984, points: 10 }, { pseudo: 'Bruno', year: 1981, points: 7 },
+    { pseudo: 'Chloé', year: startYear, points: 0 },
   ] });
-  expect(scores()).toEqual([10, 7, 4]);
+  expect(scores()).toEqual([10, 7, 0]);
   expect(named('judge_answer', roomCode).at(-1)?.payload).toMatchObject({ artistFound: true, titleFound: true, trackInfo: { artist: 'Les Testeurs' } });
   expect(as('Chloé')('year_answer', { year: 1984 })).toHaveProperty('error');
   await report(80_000);
   jest.advanceTimersByTime(60_000);
-  expect(scores()).toEqual([10, 7, 4]);
+  expect(scores()).toEqual([10, 7, 0]);
 });
 
 test('freezes while the music is paused, and lets the admin reveal early', async () => {
@@ -122,27 +127,174 @@ test('freezes while the music is paused, and lets the admin reveal early', async
   expect(last(roomCode).phase).toBe('revealed');
 });
 
-test('lets only the admin correct the year, and recounts the points', async () => {
+test('advances once after fifteen seconds and freezes while the room or player is paused', async () => {
   const room = start('1984', { lyrics: null });
   await report(10_000);
+  room.paused = true;
+  as('admin')('year_reveal');
+  const { id } = last(roomCode);
+  expect(last('admin')).toMatchObject({ remainingMs: 15_000, running: false, phase: 'revealed' });
+  jest.advanceTimersByTime(20_000);
+  expect(named('year_next')).toHaveLength(0);
+
+  await report(12_000, false);
+  room.paused = false;
+  jest.advanceTimersByTime(20_000);
+  expect(named('year_next')).toHaveLength(0);
+
+  await report(12_000);
+  jest.advanceTimersByTime(100);
+  expect(last('admin')).toMatchObject({ remainingMs: 15_000, running: true });
+  jest.advanceTimersByTime(14_900);
+  expect(named('year_next')).toHaveLength(0);
+  jest.advanceTimersByTime(100);
+  as('admin')('year_next');
+  jest.advanceTimersByTime(20_000);
+  expect(named('year_next')).toEqual([{ target: 'admin', name: 'year_next', payload: { roundId: id } }]);
+});
+
+test('lets only the admin stay on this track or advance without skipping twice', async () => {
+  start('1984', { lyrics: null });
+  await report(10_000);
+  as('admin')('year_reveal');
+  as('Aline')('year_stay');
+  as('Aline')('year_next');
+  as('admin')('year_stay', { roundId: 'old-round' });
+  expect(last('admin').remainingMs).toBe(15_000);
+  expect(named('year_next')).toHaveLength(0);
+
+  as('admin')('year_stay');
+  expect(last('admin').remainingMs).toBeUndefined();
+  jest.advanceTimersByTime(20_000);
+  expect(named('year_next')).toHaveLength(0);
+  as('admin')('year_next');
+  as('admin')('year_next');
+  jest.advanceTimersByTime(20_000);
+  expect(named('year_next')).toHaveLength(1);
+});
+
+test('honors the room setting and stops the pending advance when the admin disables it', async () => {
+  const room = start('1984', { lyrics: null, options: { yearAutoNext: false } });
+  await report(10_000);
+  as('admin')('year_reveal');
+  jest.advanceTimersByTime(20_000);
+  expect(named('year_next')).toHaveLength(0);
+  expect(last('admin').remainingMs).toBeUndefined();
+
+  as('Aline')('set_year_auto_next', { enabled: true });
+  expect(room.options.yearAutoNext).toBe(false);
+  as('admin')('set_year_auto_next', { enabled: true });
+  expect(room.options.yearAutoNext).toBe(true);
+  Room.resetMusicTrack(roomCode, { ...room.currentTrack });
+  await report(10_000);
+  as('admin')('year_reveal');
+  expect(last('admin').remainingMs).toBe(15_000);
+  as('admin')('set_year_auto_next', { enabled: false });
+  jest.advanceTimersByTime(20_000);
+  expect(named('year_next')).toHaveLength(0);
+  expect(last('admin').remainingMs).toBeUndefined();
+});
+
+test('does not send an advance for a track the music player has already replaced', async () => {
+  const room = start('1984', { lyrics: null });
+  await report(10_000);
+  as('admin')('year_reveal');
+  Room.resetMusicTrack(roomCode, { ...room.currentTrack, id: 'next' });
+  jest.advanceTimersByTime(20_000);
+  expect(named('year_next')).toHaveLength(0);
+});
+
+test('lets only the admin correct the year, and recounts the points', async () => {
+  jest.spyOn(Math, 'random').mockReturnValue(0.99);
+  const room = start('1984', { lyrics: null, spotify: 2011 });
+  await report(10_000);
+  expect(last('admin')).toMatchObject({ year: 1984, doubtful: true, yearSources: { spotify: 2011, itunes: 1984 } });
+  expect(last(roomCode).yearSources).toBeUndefined();
+  const back = { id: 'Aline', emit: jest.fn() };
+  sendYearRound(back as unknown as Socket, roomCode);
+  expect(back.emit).toHaveBeenCalledWith('year_round', expect.objectContaining({ yearSources: undefined }));
   as('Aline')('year_answer', { year: 1984 });
   as('Bruno')('year_answer', { year: 1974 });
   as('admin')('year_reveal');
+  expect(last(roomCode).yearSources).toBeUndefined();
   expect(scores()).toEqual([10, 0, 4]);
   room.players.Aline.score += 5;
   expect(as('Aline')('year_set', { year: 1974 })).toHaveProperty('error');
   expect(as('admin')('year_set', { year: 12 })).toHaveProperty('error');
   expect(as('admin')('year_set', { year: 1975 })).toEqual({ success: true });
   expect(scores()).toEqual([6, 9, 0]);
+  expect(last('admin')).toMatchObject({ year: 1975, doubtful: false, yearSources: undefined });
   expect(last(roomCode)).toMatchObject({ year: 1975, results: [{ pseudo: 'Bruno' }, { pseudo: 'Aline' }, { pseudo: 'Chloé' }] });
 });
 
-test('does not answer for a player who is away', async () => {
-  const room = start('1990', { lyrics: null });
-  room.players.Chloé.disconnected = true;
+test('scores the shared starting year as a normal answer for an untouched slider', async () => {
+  jest.spyOn(Math, 'random').mockReturnValue(0.58);
+  const room = start('1982', { lyrics: null });
   await report(10_000);
+  const opening = last(roomCode);
+  expect(opening).toMatchObject({ id: expect.any(String), startYear: 1982 });
+  expect(opening.year).toBeUndefined();
+  const back = { id: 'Bruno', emit: jest.fn() };
+  sendYearRound(back as unknown as Socket, roomCode);
+  expect(back.emit).toHaveBeenCalledWith('year_round', expect.objectContaining({ id: opening.id, startYear: opening.startYear }));
+
+  expect(as('Aline')('year_answer', { year: 1982 })).toEqual({ success: true });
+  room.players.Chloé.disconnected = true;
   as('admin')('year_reveal');
   expect(scores()).toEqual([10, 10, 0]);
+  expect(last(roomCode).results).toEqual([
+    { pseudo: 'Aline', year: 1982, points: 10 },
+    { pseudo: 'Bruno', year: 1982, points: 10 },
+  ]);
+  as('admin')('year_set', { year: 1990 });
+  expect(scores()).toEqual([2, 2, 0]);
+  as('admin')('year_set', { year: 2000 });
+  expect(scores()).toEqual([0, 0, 0]);
+});
+
+test.each(['1940', '2000'])('draws the same starting position independently of a track from %s', async date => {
+  jest.spyOn(Math, 'random').mockReturnValue(0.5);
+  start(date, { lyrics: null });
+  await report(10_000);
+  expect(last(roomCode).startYear).toBe(1980);
+});
+
+test('keeps the starting year and choices if the admin corrects the year during the round', async () => {
+  jest.spyOn(Math, 'random').mockReturnValueOnce(0).mockReturnValue(0.99);
+  start('1956', { lyrics: null });
+  await report(10_000);
+  expect(last(roomCode).startYear).toBe(1970);
+  as('Aline')('year_answer', { year: 1970 });
+  as('admin')('year_set', { year: 1970 });
+  expect(last(roomCode).startYear).toBe(1970);
+  as('admin')('year_reveal');
+  expect(last(roomCode).results).toEqual([
+    { pseudo: 'Aline', year: 1970, points: 10 },
+    { pseudo: 'Bruno', year: 1970, points: 10 },
+    { pseudo: 'Chloé', year: 1970, points: 10 },
+  ]);
+});
+
+test('draws a new starting year and rejects a delayed answer from the previous round', async () => {
+  jest.spyOn(Math, 'random').mockReturnValueOnce(0).mockReturnValueOnce(0.99);
+  const room = start('2000', { lyrics: null });
+  await report(10_000);
+  const first = last(roomCode);
+  expect(first.startYear).toBe(1970);
+
+  Room.resetMusicTrack(roomCode, { ...room.currentTrack });
+  await report(10_000);
+  const second = last(roomCode);
+  expect(second.startYear).toBe(1990);
+  expect(second.id).not.toBe(first.id);
+  expect(as('Aline')('year_answer', { roundId: first.id, year: 2000 })).toHaveProperty('error');
+  as('admin')('year_reveal');
+  expect(last(roomCode).results).toMatchObject([
+    { pseudo: 'Aline', year: second.startYear, points: 0 },
+    { pseudo: 'Bruno', year: second.startYear, points: 0 },
+    { pseudo: 'Chloé', year: second.startYear, points: 0 },
+  ]);
+  expect(scores()).toEqual([0, 0, 0]);
 });
 
 test('plays a Standard round without a year, unless the admin types it', async () => {
@@ -202,7 +354,8 @@ test('prefers the oldest of the Spotify and iTunes years, and flags a disagreeme
     mockSources(date, null, track);
     return releaseYear({ ...track, releaseYear: spotify });
   };
-  await expect(year('1984', 2010)).resolves.toEqual({ year: 1984, doubtful: true });
+  await expect(year('1984', 2010)).resolves.toEqual({ year: 1984, doubtful: true, yearSources: { spotify: 2010, itunes: 1984 } });
+  await expect(year('2000', 1984)).resolves.toEqual({ year: 1984, doubtful: true, yearSources: { spotify: 1984, itunes: 2000 } });
   await expect(year('1984', 1984)).resolves.toEqual({ year: 1984, doubtful: false });
   await expect(year(null, 1984)).resolves.toEqual({ year: 1984, doubtful: false });
   await expect(year(null)).resolves.toBeNull();

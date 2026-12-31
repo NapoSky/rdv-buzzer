@@ -1,8 +1,9 @@
 import modelsRoomModule = require('../../models/Room');
 const { Room } = modelsRoomModule;
 import logger = require('../../utils/logger');
-import { currentPlayback, roomLyrics } from '../../services/lyricsService';
-import { maskedLines, sendRound } from '../../services/lyricsGameService';
+import { roomLyrics } from '../../services/lyricsService';
+import { currentPlayback } from '../../services/musicTrack';
+import { sendRound, visibleLyricsLines } from '../../services/lyricsGameService';
 import { sendWhoRound } from '../../services/whoGameService';
 import { sendYearRound, yearLines } from '../../services/yearGameService';
 
@@ -111,7 +112,8 @@ function attachEvents(socket, io) {
     if (typeof callback !== 'function') return;
     try {
       const room = Room.get(data?.roomCode);
-      const lines = room && !room.trackIsFullyFound && room.options.lyricsEnabled !== false && (maskedLines(room) ?? yearLines(room));
+      const lines = room && room.options.lyricsEnabled !== false
+        && (visibleLyricsLines(room) ?? (!room.trackIsFullyFound ? yearLines(room) : null));
       callback(lines ? { lyrics: { synced: true, lines }, playback: currentPlayback(room) } : await roomLyrics(data?.roomCode));
     } catch {
       // Déjà journalisé par le service : la vue reste simplement sans paroles

@@ -1,19 +1,20 @@
 import type { Server, Socket } from 'socket.io';
 import roomModule = require('../models/Room');
 import logger = require('../utils/logger');
-import { currentPlayback, normalize, syncedLines, type LyricLine } from './lyricsService';
-import { announceTrack, emitWithTrack } from './musicTrack';
+import { normalize, syncedLines, type LyricLine } from './lyricsService';
+import { announceTrack, currentPlayback, emitWithTrack } from './musicTrack';
 import type { RoomState, Track } from '../types/game';
 
 /** « Finis les paroles » : une manche Standard où la musique se coupe juste avant une ligne à deviner. */
 interface Round {
   track: Track;
   /**
-   * `skip` : pas de refrain reconnu, on passe au morceau suivant.
+   * `skip` : aucun passage automatique retenu, on passe au morceau suivant.
    * `choose` : l'admin choisit le passage.
+   * `listening` : la musique défile en attendant le prochain passage après une pause.
    * `unavailable` : pas de paroles synchronisées, le morceau se joue en manche Standard.
    */
-  phase: 'loading' | 'skip' | 'choose' | 'playing' | 'cut' | 'revealed' | 'unavailable';
+  phase: 'loading' | 'skip' | 'choose' | 'listening' | 'playing' | 'cut' | 'revealed' | 'unavailable';
   lines: LyricLine[];
   index: number;
   /** Le lecteur est attendu à cette position, juste avant le passage. */
@@ -30,6 +31,8 @@ interface Round {
 }
 
 const LATEST_CHORUS = 0.6;
+const LATEST_VERSE = 0.6;
+const MAX_VERSE_LINE_GAP_MS = 6_000;
 // Le temps d'entendre un peu le morceau avant une coupure
 const RUN_UP_MS = 15_000;
 // Un buzz de dernière seconde est encore en route ou en arbitrage
@@ -39,7 +42,9 @@ const MIN_ANSWER_MS = 3_000;
 // Personne n'a trouvé : la réponse reste affichée, puis il faut un peu d'élan avant le trou suivant
 const ANSWER_SHOWN_MS = 8_000;
 const MIN_AHEAD_MS = 4_000;
-// Une playlist sans aucun refrain ne doit pas défiler sans fin
+// Anticipe le prochain relevé du lecteur sans atteindre le prochain trou à la reprise.
+const LISTENING_LYRICS_LOOKAHEAD_MS = 2_000;
+// Une playlist sans passage jouable automatiquement ne doit pas défiler sans fin
 const MAX_SKIPPED_IN_A_ROW = 5;
 const TICK_MS = 100;
 // La fin du morceau est guettée entre deux relevés de position, puis le son coupé juste avant
@@ -95,10 +100,38 @@ export function chorus(lines: LyricLine[]) {
   return best;
 }
 
-/** Paroles pour la vue spectateur : la ligne à deviner n'est qu'un nombre de mots, et rien ne sort au-delà. */
-export function maskedLines(room: RoomState): LyricLine[] | null {
+function verse(lines: LyricLine[], choices: number[]) {
+  const isSung = (line?: LyricLine) => !!line && Number.isFinite(line.timeMs) && !!normalize(line.text);
+  const sung = lines.filter(isSung);
+  if (!sung.length) return undefined;
+
+  const firstMs = sung[0].timeMs;
+  const earliest = firstMs + RUN_UP_MS;
+  const latest = firstMs + (sung.at(-1).timeMs - firstMs) * LATEST_VERSE;
+
+  return choices.find(index => {
+    const { timeMs } = lines[index];
+    const previous = lines[index - 1];
+    const leadIn = lines[index - 2];
+    if (timeMs < earliest || timeMs > latest || !isSung(previous) || !isSung(leadIn)) return false;
+
+    const firstGap = previous.timeMs - leadIn.timeMs;
+    const secondGap = timeMs - previous.timeMs;
+    return firstGap > 0 && firstGap <= MAX_VERSE_LINE_GAP_MS && secondGap > 0 && secondGap <= MAX_VERSE_LINE_GAP_MS;
+  });
+}
+
+/** Paroles de la vue spectateur, limitées au passage audible ou au prochain trou. */
+export function visibleLyricsLines(room: RoomState): LyricLine[] | null {
   const round = currentRound(room);
-  if (!room.options.lyricsGame || (round?.phase !== 'playing' && round?.phase !== 'cut')) return null;
+  if (!room.options.lyricsGame || !round) return null;
+  if (room.paused || round.phase === 'listening') {
+    const playback = currentPlayback(room);
+    if (!playback || !round.lines.length) return null;
+    const visibleUntil = playback.positionMs + LISTENING_LYRICS_LOOKAHEAD_MS;
+    return round.lines.filter(line => line.timeMs <= visibleUntil);
+  }
+  if (room.trackIsFullyFound || (round.phase !== 'playing' && round.phase !== 'cut')) return null;
   const { timeMs, text } = round.lines[round.index];
   return [...round.lines.slice(0, round.index), { timeMs, text: '', masked: wordsOf(text).length }];
 }
@@ -130,6 +163,7 @@ function publish(server: Server, room: RoomState, round: Round) {
 
 function setPhase(server: Server, room: RoomState, round: Round, phase: Round['phase']) {
   clearTimeout(round.timer);
+  if (phase !== 'revealed') delete room.lastJudgment;
   round.phase = phase;
   round.remainingMs = round.running = undefined;
   publish(server, room, round);
@@ -153,14 +187,14 @@ const askAdmin = (server: Server, room: RoomState, event: string, data?: object)
 };
 
 /** Compte à rebours, figé tant qu'un joueur a la main ou que la partie est en pause. */
-function countDown(server: Server, room: RoomState, round: Round, phase: 'cut' | 'revealed') {
+function countDown(server: Server, room: RoomState, round: Round, phase: 'cut' | 'revealed', remainingMs?: number) {
   clearTimeout(round.timer);
   const held = () => room.paused || !!room.firstBuzz || room.judgmentInProgress;
   // Sans enchaînement automatique, l'admin lance lui-même le morceau suivant
   const manual = () => phase === 'revealed' && room.options.lyricsAutoNext === false;
   if (manual()) return setPhase(server, room, round, phase);
   round.phase = phase;
-  round.remainingMs = phase === 'cut' ? answerMs(room) : nextMs(room);
+  round.remainingMs = remainingMs ?? (phase === 'cut' ? answerMs(room) : nextMs(room));
   round.running = !held();
   publish(server, room, round);
 
@@ -202,7 +236,7 @@ function carryOn(server: Server, room: RoomState, round: Round) {
 }
 
 /** Masque à nouveau la réponse et rouvre les buzzers, pour un autre trou dans le même morceau. */
-function reopen(server: Server, room: RoomState, round: Round) {
+function reopen(server: Server, room: RoomState, round: Round, index: number) {
   const { Room } = roomModule;
   Room.updateTrackFoundStatus(room.code, false, false);
   Room.clearBuzz(room.code);
@@ -214,19 +248,28 @@ function reopen(server: Server, room: RoomState, round: Round) {
   server.to(room.code).emit('update_players', room.players);
   server.to(room.code).emit('reset_buzzer');
 
-  round.index = round.next.index;
+  round.index = index;
+  round.solved = false;
   round.next = round.seek = undefined;
   setPhase(server, room, round, 'playing');
 }
 
 function schedule(server: Server, room: RoomState, round: Round) {
-  if (round.phase === 'skip' && !round.askedSkip && !room.paused) {
+  if (room.paused) return;
+  if (round.phase === 'skip' && !round.askedSkip) {
     round.askedSkip = true;
     askAdmin(server, room, 'lyrics_next');
   }
   if (round.phase === 'revealed' && round.next) {
     const playback = currentPlayback(room);
-    if (playback?.playing && playback.positionMs >= round.next.fromMs) reopen(server, room, round);
+    if (playback?.playing && playback.positionMs >= round.next.fromMs) reopen(server, room, round, round.next.index);
+  }
+  if (round.phase === 'listening') {
+    const playback = currentPlayback(room);
+    if (!playback?.playing) return;
+    const earliest = playback.positionMs + MIN_AHEAD_MS + cutLead(room);
+    const index = passages(round.lines).find(choice => round.lines[choice].timeMs >= earliest);
+    if (index !== undefined) reopen(server, room, round, index);
   }
   if (round.phase !== 'playing') return;
   clearTimeout(round.timer);
@@ -245,10 +288,34 @@ function schedule(server: Server, room: RoomState, round: Round) {
   }
   round.timer = setTimeout(() => {
     // Morceau changé, salle fermée, ou réponse déjà dévoilée par l'admin
-    if (!isCurrent(room, round) || room.trackIsFullyFound) return;
+    if (!isCurrent(room, round) || room.paused || room.trackIsFullyFound) return;
     countDown(server, room, round, 'cut');
     askAdmin(server, room, 'lyrics_cut');
   }, Math.max(0, delay));
+}
+
+/** En pause, laisse défiler la musique. À la reprise, place la coupure depuis la position courante. */
+export function updateLyricsPause(server: Server, room: RoomState) {
+  if (!room.options.lyricsGame) return false;
+  if (room.paused) clearTimeout(endings.get(room));
+
+  const round = currentRound(room);
+  if (!round) {
+    if (room.paused) askAdmin(server, room, 'lyrics_continue', { resume: false });
+    return false;
+  }
+  if (!room.paused) {
+    schedule(server, room, round);
+    return false;
+  }
+  if (round.phase === 'listening' || round.phase === 'unavailable') return false;
+
+  const resume = round.phase === 'cut' && !room.trackIsFullyFound;
+  round.index = -1;
+  round.next = round.seek = undefined;
+  setPhase(server, room, round, 'listening');
+  askAdmin(server, room, 'lyrics_continue', { resume });
+  return resume;
 }
 
 /** À appeler à chaque relevé de la position du lecteur. */
@@ -258,18 +325,24 @@ export async function followPlayback(server: Server, roomCode: string) {
 
   let round = currentRound(room);
   if (!round) {
-    clearTimeout(rounds.get(room)?.timer);
-    round = { track: room.currentTrack, phase: 'loading', lines: [], index: -1 };
+    const previous = rounds.get(room);
+    clearTimeout(previous?.timer);
+    const listening = room.paused || previous?.phase === 'listening';
+    round = { track: room.currentTrack, phase: listening ? 'listening' : 'loading', lines: [], index: -1 };
     rounds.set(room, round);
-    publish(server, room, round);
+    if (!listening) publish(server, room, round);
     // Une recherche en échec est déjà journalisée par le service
     round.lines = await syncedLines(room).catch(() => []);
     if (currentRound(room) !== round) return;
     room.currentTrack.given = passages(round.lines).length > 0;
     announceTrack(server, room.code);
-    place(server, room, round);
+    if (room.paused || round.phase === 'listening') {
+      setPhase(server, room, round, room.currentTrack.given ? 'listening' : 'unavailable');
+    } else {
+      place(server, room, round);
+    }
   }
-  muteBeforeEnd(server, room);
+  if (!room.paused && round.phase !== 'listening') muteBeforeEnd(server, room);
   schedule(server, room, round);
 }
 
@@ -293,11 +366,12 @@ export function muteBeforeEnd(server: Server, room: RoomState) {
  */
 function place(server: Server, room: RoomState, round: Round) {
   const ready = (positionMs: number) => askAdmin(server, room, 'lyrics_seek', { positionMs });
-  if (!passages(round.lines).length) {
+  const choices = passages(round.lines);
+  if (!choices.length) {
     setPhase(server, room, round, 'unavailable');
     return ready(0);
   }
-  const start = chorus(round.lines);
+  const start = chorus(round.lines) ?? verse(round.lines, choices);
   if (start !== undefined) {
     skipped.delete(room);
     return ready(choose(server, room, round, start));
@@ -316,6 +390,19 @@ function place(server: Server, room: RoomState, round: Round) {
 export function markSolved(room: RoomState) {
   const round = currentRound(room);
   if (round) round.solved = true;
+}
+
+export function lyricsCutRemaining(room: RoomState) {
+  const round = currentRound(room);
+  return round?.phase === 'cut' ? Math.max(0, round.remainingMs ?? 0) : undefined;
+}
+
+export function restoreLyricsCut(server: Server, room: RoomState, remainingMs: number) {
+  const round = currentRound(room);
+  if (!round) return;
+  round.solved = false;
+  round.next = undefined;
+  countDown(server, room, round, 'cut', remainingMs);
 }
 
 /** Le buzzer n'est ouvert que pendant le compte à rebours qui suit la coupure. */
@@ -344,7 +431,7 @@ export function attachLyricsGameHandlers(socket: Socket, server: Server) {
     const reply = typeof callback === 'function' ? callback : () => {};
     const room = adminRoom(data?.roomCode);
     const round = currentRound(room);
-    if (!room || !['choose', 'playing', 'cut'].includes(round?.phase) || room.firstBuzz || room.trackIsFullyFound) {
+    if (!room || room.paused || !['choose', 'playing', 'cut'].includes(round?.phase) || room.firstBuzz || room.trackIsFullyFound) {
       return reply({ error: 'Impossible pour le moment' });
     }
     const choices = passages(round.lines);

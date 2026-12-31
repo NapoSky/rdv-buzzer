@@ -539,10 +539,61 @@ test('keeps room codes, player ids and pseudos sent by clients away from Object.
   await admin.timeout(3_000).emitWithAck('close_room', { roomCode });
 });
 
+test('only the admin can undo the latest verdict and reopen its buzz', async () => {
+  const admin = openClient();
+  const player = openClient();
+  const { roomCode } = await admin.timeout(3_000).emitWithAck('create_room', {
+    token, roomType: 'Titre/Artiste', saveRoom: false, penaltyDelay: 10,
+  });
+  const room = roomModule.Room.get(roomCode);
+  await admin.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Admin', token, isAdmin: true });
+  await player.timeout(3_000).emitWithAck('join_room', { roomCode, pseudo: 'Aline' });
+
+  const verdict = async (judgment: string) => {
+    const judged = event<{ undoJudgmentId: string }>(admin, 'judge_answer');
+    admin.emit('judge_response', { roomCode, playerId: player.id, judgment });
+    return (await judged).undoJudgmentId;
+  };
+
+  try {
+    // Attribuer une pénalité de neuf points à un joueur qui n'en a que trois.
+    room.players[player.id].score = 3;
+    const buzzed = event(admin, 'player_buzzed');
+    await player.timeout(3_000).emitWithAck('buzz', { roomCode, clientTimestamp: Date.now() });
+    await buzzed;
+    const judgmentId = await verdict('incorrect');
+    expect(judgmentId).toBeTruthy();
+    expect(room.players[player.id]).toMatchObject({ score: 0, penalty: { duration: 10_000 } });
+
+    await expect(player.timeout(3_000).emitWithAck('undo_judgment', { roomCode, judgmentId }))
+      .resolves.toMatchObject({ error: 'Non autorisé' });
+    const restored = event(admin, 'buzzed');
+    await expect(admin.timeout(3_000).emitWithAck('undo_judgment', { roomCode, judgmentId }))
+      .resolves.toEqual({ success: true });
+    expect(await restored).toMatchObject({ playerId: player.id, buzzedBy: 'Aline', restored: true });
+    expect(room.firstBuzz).toBe(player.id);
+    expect(room.players[player.id]).toMatchObject({ score: 3, buzzed: true });
+    expect(room.players[player.id].penalty).toBeUndefined();
+
+    const correctedId = await verdict('correct_artist');
+    expect(room).toMatchObject({ artistFound: true, titleFound: false });
+    await expect(admin.timeout(3_000).emitWithAck('undo_judgment', { roomCode, judgmentId }))
+      .resolves.toMatchObject({ error: expect.any(String) });
+    expect(room.players[player.id].score).toBe(13);
+    const next = event(admin, 'next_question');
+    admin.emit('next_question', { roomCode });
+    await next;
+    await expect(admin.timeout(3_000).emitWithAck('undo_judgment', { roomCode, judgmentId: correctedId }))
+      .resolves.toMatchObject({ error: expect.any(String) });
+  } finally {
+    await admin.timeout(3_000).emitWithAck('close_room', { roomCode });
+  }
+});
+
 test('survives events sent without payload or acknowledgement', async () => {
   const client = openClient();
   const events = ['join_room', 'buzz', 'join_as_spectator', 'close_room', 'kick_player',
-    'adjust_score', 'judge_response', 'pause_game'];
+    'adjust_score', 'judge_response', 'undo_judgment', 'pause_game'];
   for (const name of events) {
     client.emit(name);
     client.emit(name, null);

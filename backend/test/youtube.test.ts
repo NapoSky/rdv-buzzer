@@ -75,6 +75,30 @@ test('drops a slow lookup overtaken by a skip', async () => {
   expect(Room.get(roomCode).currentTrack.id).toBe('bbbbbbbbbbb');
 });
 
+test('publishes the player pause and resume even when the game is paused', async () => {
+  const admin = client('admin');
+  await admin('youtube_start');
+  const videoId = 'bbbbbbbbbbb';
+  await admin('youtube_track', track(videoId, 2));
+  const room = Room.get(roomCode);
+  room.currentTrack.given = true;
+  room.paused = true;
+  const publicId = Room.getPublicTrack(roomCode).id;
+  jest.spyOn(Date, 'now').mockReturnValue(10_000);
+  const position = { videoId, durationMs: 180_000, positionMs: 12_500 };
+
+  await admin('youtube_playback', { ...position, playing: true });
+  emit.mockClear();
+  await admin('youtube_playback', { ...position, playing: false });
+  await admin('youtube_playback', { ...position, playing: false });
+  await admin('youtube_playback', { ...position, playing: true });
+
+  expect(emit.mock.calls).toEqual([
+    ['music_playback', { trackId: publicId, durationMs: 180_000, positionMs: 12_500, playing: false }],
+    ['music_playback', { trackId: publicId, durationMs: 180_000, positionMs: 12_500, playing: true }],
+  ]);
+});
+
 test.each([
   ['Daft Punk - One More Time (Official Video)', 'Daft Punk', 'Daft Punk', 'One More Time'],
   ['Angèle – Balance ton quoi [CLIP OFFICIEL]', 'AngeleVEVO', 'Angèle', 'Balance ton quoi'],

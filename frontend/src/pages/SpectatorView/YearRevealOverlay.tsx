@@ -30,6 +30,12 @@ function YearRevealOverlay({ round }: { round: YearRound | null }) {
 
   const year = round?.year;
   const digits = year === undefined ? [] : Array.from(String(year), Number);
+  const results = round?.results ?? [];
+  const exact = results.filter(result => result.year === year).length;
+  const closest = results[0];
+  const gap = closest && year !== undefined ? Math.abs(closest.year - year) : undefined;
+  const summary = exact ? `${exact} réponse${exact === 1 ? ' exacte' : 's exactes'}`
+    : gap === undefined ? 'Aucune réponse' : `Meilleure estimation à ${gap} an${gap === 1 ? '' : 's'}`;
 
   return (
     <FadeOut>
@@ -55,6 +61,12 @@ function YearRevealOverlay({ round }: { round: YearRound | null }) {
                 </span>
               ))}
             </div>
+            <p
+              className="tw:m-0 tw:text-[clamp(1rem,min(4.5vh,5vw),2.75rem)] tw:leading-tight tw:font-bold tw:motion-safe:animate-lyrics-in"
+              style={{ animationDelay: `${ROLL_MS + (digits.length - 1) * ROLL_STAGGER_MS}ms` }}
+            >
+              {summary}
+            </p>
           </div>
         </section>
       ) : null}

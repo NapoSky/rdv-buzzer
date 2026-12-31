@@ -11,7 +11,8 @@ import { getRoomMusicProvider, musicProviders } from '../../services/musicProvid
 import analyticsService = require('../../services/analyticsService');
 import { lyricsDetail } from '../../services/lyricsService';
 import { verifyToken } from '../../services/authService';
-import { attachLyricsGameHandlers, sendRound } from '../../services/lyricsGameService';
+import { attachLyricsGameHandlers, sendRound, updateLyricsPause } from '../../services/lyricsGameService';
+import buzzHandlers = require('./buzzHandlers');
 import { attachWhoGameHandlers, sendWhoRound, validWhoSettings } from '../../services/whoGameService';
 import { attachYearGameHandlers, sendYearRound } from '../../services/yearGameService';
 
@@ -106,6 +107,7 @@ function handleCreateRoom(socket, { token, ...options }, callback) {
 
     if (options?.yearGame === true && !validatedOptions.lyricsGame) {
       validatedOptions.yearGame = true;
+      if (options.yearAutoNext === false) validatedOptions.yearAutoNext = false;
       validatedOptions.roomType = 'Standard';
       if (Number.isFinite(options.yearAnswerSeconds)) {
         validatedOptions.yearAnswerSeconds = Math.min(120, Math.max(5, Math.round(options.yearAnswerSeconds)));
@@ -373,6 +375,10 @@ function handlePauseGame(socket, io, data) {
     
     // Notifier tous les joueurs
     io.to(roomCode).emit('game_paused', { paused: pause });
+    if (updateLyricsPause(io, room)) {
+      Room.setJudgmentInProgress(roomCode, false);
+      buzzHandlers.handleResetBuzzer(socket, io, { roomCode, liftPenalties: true });
+    }
     
     if (!pause) {
       // Lors de la reprise, réafficher que l'admin est présent

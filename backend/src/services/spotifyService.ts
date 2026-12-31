@@ -1,8 +1,8 @@
 import { roomMusicProviderId } from '../types/music';
-import { publishMusicTrack } from './musicTrack';
+import { currentPlayback, publishMusicTrack, updateMusicPlayback } from './musicTrack';
 import { followPlayback } from './lyricsGameService';
 import { followYearRound } from './yearGameService';
-import type { FoundTrack, PlaylistInfo, TrackSearch } from '../types/game';
+import type { FoundTrack, PlaylistInfo, Track, TrackSearch } from '../types/game';
 import SpotifyWebApi = require('spotify-web-api-node');
 import spotifyConfig = require('../config/spotify');
 import logger = require('../utils/logger');
@@ -39,6 +39,22 @@ const initSpotifyApiForRoom = async (roomCode) => {
   return spotifyApi;
 };
 
+function syncPlaybackCommand(roomCode: string, track: Track | null, playing: boolean) {
+  const room = Room.get(roomCode);
+  if (!room || room.currentTrack !== track) return;
+  const playback = currentPlayback(room);
+  if (!playback || playback.playing === playing) return;
+
+  const io = (require('../socket/index') as typeof import('../socket/index')).getIO();
+  updateMusicPlayback(io, room, {
+    ...playback,
+    trackId: room.playback.trackId,
+    positionMs: Math.min(playback.positionMs, playback.durationMs),
+    playing,
+    at: Date.now(),
+  });
+}
+
 // Pause de la lecture
 const pausePlayback = async (roomCode) => {
   const spotifyApi = await initSpotifyApiForRoom(roomCode);
@@ -47,7 +63,9 @@ const pausePlayback = async (roomCode) => {
   }
   
   try {
+    const track = Room.get(roomCode)?.currentTrack;
     await spotifyApi.pause();
+    syncPlaybackCommand(roomCode, track, false);
     return { success: true };
   } catch (error) {
     logger.error('SPOTIFY', 'Erreur lors de la mise en pause Spotify', error);
@@ -73,7 +91,9 @@ const resumePlayback = async (roomCode) => {
     // Petit délai pour éviter les problèmes de timing
     await new Promise(resolve => setTimeout(resolve, 300));
     
+    const track = Room.get(roomCode)?.currentTrack;
     await spotifyApi.play();
+    syncPlaybackCommand(roomCode, track, true);
     return { success: true };
   } catch (error) {
     logger.error('SPOTIFY', 'Erreur lors de la reprise de lecture Spotify', error);
@@ -89,7 +109,11 @@ const resumePlayback = async (roomCode) => {
 };
 
 // Changement de piste ou de position : le polling détecte ensuite le résultat et le publie
-const sendCommand = async (roomCode, command: (api: SpotifyWebApi) => Promise<unknown>) => {
+const sendCommand = async (
+  roomCode,
+  command: (api: SpotifyWebApi) => Promise<unknown>,
+  { reportRateLimit = false } = {},
+) => {
   const spotifyApi = await initSpotifyApiForRoom(roomCode);
   if (!spotifyApi) {
     return { success: false, error: 'NOT_AUTHENTICATED' };
@@ -103,7 +127,7 @@ const sendCommand = async (roomCode, command: (api: SpotifyWebApi) => Promise<un
 
     if (error.statusCode === 403) {
       return { success: false, error: 'FORBIDDEN', message: 'Spotify refuse cette commande.' };
-    } else if (error.statusCode === 429) {
+    } else if (reportRateLimit && error.statusCode === 429) {
       return { success: false, error: 'RATE_LIMITED', message: 'Spotify est débordé, réessaie dans quelques secondes.', retryAfterMs: Number(error.headers?.['retry-after']) * 1000 || undefined };
     } else if (error.statusCode === 404) {
       return { success: false, error: 'NO_ACTIVE_DEVICE', message: 'Aucun appareil actif trouvé.' };
@@ -138,7 +162,7 @@ const unmute = async (roomCode) => {
 const skipToNext = (roomCode) => sendCommand(roomCode, api => api.skipToNext());
 const skipToPrevious = (roomCode) => sendCommand(roomCode, api => api.skipToPrevious());
 const playTrack = (roomCode, trackId: string, positionMs: number) =>
-  sendCommand(roomCode, api => api.play({ uris: [`spotify:track:${trackId}`], position_ms: positionMs }));
+  sendCommand(roomCode, api => api.play({ uris: [`spotify:track:${trackId}`], position_ms: positionMs }), { reportRateLimit: true });
 
 // Le maximum accepté par Spotify pour une application personnelle
 const SEARCH_LIMIT = 10;
@@ -167,7 +191,7 @@ const searchTracks = async (roomCode: string, query: string, offset = 0): Promis
     if (!playlist) return;
     found.playlist = { id: playlist.id, name: playlist.name };
     found.playlistFirst = (body as { best_match?: { items?: { type?: string }[] } }).best_match?.items?.[0]?.type === 'playlist';
-  });
+  }, { reportRateLimit: true });
   return result.success ? found : failure(result);
 };
 
@@ -186,7 +210,7 @@ const playlistTracks = async (roomCode: string, playlistId: string): Promise<{ t
     tracks = items.map(entry => entry?.item ?? entry?.track)
       .filter(track => track?.id && track.type === 'track' && !track.is_local && track.is_playable !== false)
       .slice(0, PLAYLIST_TRACKS).map(foundTrack);
-  });
+  }, { reportRateLimit: true });
   return result.success ? { tracks } : failure(result);
 };
 const seekPlayback = (roomCode, positionMs: number) => sendCommand(roomCode, api => api.seek(positionMs));
@@ -653,6 +677,8 @@ async function checkAndNotifyTrackChange(roomCode) {
 
         // --- Logique principale ---
         const currentPlayback = await getCurrentPlayback(roomCode); // Maintenant enrichi !
+        // Une réponse en vol peut précéder une pause ou reprise déjà confirmée.
+        if (room.playback && currentPlayback?.item?.id === room.playback.trackId && currentPlayback.measuredAt < room.playback.at) return;
         // Synchronise le bouton lecture/pause de la console admin
         if (room.adminId) {
             io.to(room.adminId).emit('spotify_status', { action: currentPlayback?.is_playing ? 'playing' : 'paused' });
@@ -668,13 +694,13 @@ async function checkAndNotifyTrackChange(roomCode) {
         } : null;
 
         if (newTrack) {
-            room.playback = {
+            updateMusicPlayback(io, room, {
                 trackId: newTrack.id,
                 positionMs: currentPlayback.progress_ms ?? 0,
                 durationMs: currentPlayback.item.duration_ms,
                 playing: currentPlayback.is_playing,
                 at: currentPlayback.measuredAt
-            };
+            });
         }
 
         const trackIdChanged = newTrack?.id !== room.currentTrack?.id;

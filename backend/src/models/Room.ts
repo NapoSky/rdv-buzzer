@@ -113,6 +113,7 @@ class Room {
   // Garder setFirstBuzz et setLastBuzz tels quels car utilisés dans buzzHandlers
   static setFirstBuzz(roomCode, socketId) {
     if (!rooms[roomCode]) return false;
+    delete rooms[roomCode].lastJudgment;
     rooms[roomCode].firstBuzz = socketId;
     return true;
   }
@@ -135,6 +136,7 @@ class Room {
     const room = this.get(roomCode);
     if (!room) return false;
 
+    if (room.artistFound !== artistFound || room.titleFound !== titleFound) delete room.lastJudgment;
     room.artistFound = artistFound;
     room.titleFound = titleFound;
 
@@ -153,6 +155,7 @@ class Room {
     const room = this.get(roomCode);
     if (!room) return false;
 
+    delete room.lastJudgment;
     room.currentTrack = newQuestionInfo;
     room.artistFound = false;
     room.titleFound = false;
@@ -179,6 +182,7 @@ class Room {
     if (!room) return false;
     
     // Mettre à jour la piste actuelle
+    delete room.lastJudgment;
     room.currentTrack = newTrack;
     
     // ✅ Stocker le timestamp du changement pour le délai de 3 secondes
@@ -255,6 +259,7 @@ class Room {
       // lastBuzz: room.lastBuzz, // Envoyer si le client en a besoin
       // --- Champs Spotify ---
       currentTrack: forAdmin ? room.currentTrack : this.getPublicTrack(roomCode),
+      ...(forAdmin && { undoJudgmentId: room.lastJudgment?.id }),
       artistFound: room.artistFound,
       titleFound: room.titleFound,
       trackChangeDelayRemaining, // ✅ Délai restant pour les nouveaux arrivants

@@ -32,7 +32,7 @@ const WhoRoundBar = ({ round, options, onNext, onThemes, onSettings }: Props) =>
   const heading = `🕵️ Manche ${round.round}/${round.rounds}`;
   const status = {
     lobby: '🕵️ Démarre quand tout le monde est là',
-    picking: `${heading}${left} · ${ready.length}/${expected ?? '?'} prêts${ready.length ? ` : ${ready.join(', ')}` : ''}`,
+    picking: `${heading}${left} · ${ready.length}/${expected ?? '?'} prêts`,
     guessing: `${heading} · Morceau ${number}/${total}${left} · ${answered} réponse${answered > 1 ? 's' : ''}`,
     revealed: `${heading} · Morceau ${number}/${total} · ${answer?.who}, « ${answer?.theme} »${left && `${left} avant la suite`}`,
     finished: '🕵️ Partie terminée',
@@ -47,7 +47,18 @@ const WhoRoundBar = ({ round, options, onNext, onThemes, onSettings }: Props) =>
 
   return (
     <div className="tw:mb-2 tw:flex tw:shrink-0 tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:rounded-xl tw:bg-brand/10 tw:px-3 tw:py-2 tw:text-[0.9rem]" role="status">
-      <span className="tw:min-w-0 tw:wrap-anywhere">{status}{notice && <b className="tw:block">⚠️ {notice}</b>}</span>
+      <span className="tw:min-w-0 tw:wrap-anywhere">
+        {status}
+        {phase === 'picking' && ready.length > 0 && (
+          <>
+            <span className="tw:max-[481px]:hidden"> : </span>
+            <span className="tw:max-[481px]:block tw:max-[481px]:max-h-[2.8em] tw:max-[481px]:overflow-y-auto tw:max-[481px]:leading-snug" tabIndex={0}>
+              {ready.join(', ')}
+            </span>
+          </>
+        )}
+        {notice && <b className="tw:block">⚠️ {notice}</b>}
+      </span>
       <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
         {(Object.keys(SETTINGS) as Setting[]).filter(name => SETTINGS[name].phases.includes(phase)).map((name) => {
           const { label, initial, step, unit } = SETTINGS[name];

@@ -23,6 +23,8 @@ export interface RoomOptions {
   lyricsNextDelay?: number;
   /** « Quelle année ? » : salle Standard où chacun choisit une année sur son téléphone. */
   yearGame?: boolean;
+  /** Absent : le morceau suivant démarre après la révélation. */
+  yearAutoNext?: boolean;
   /** Temps pour répondre ; absent : 15 secondes. */
   yearAnswerSeconds?: number;
   /** « Qui a mis ça ? » : salle Standard où chacun propose un morceau en secret depuis son téléphone. */
@@ -103,6 +105,16 @@ export interface RoomState {
   paused: boolean;
   firstBuzz: string | null;
   lastBuzz: object | null;
+  lastJudgment?: {
+    id: string;
+    playerId: string;
+    points: number;
+    penalty?: Player['penalty'];
+    artistFound: boolean;
+    titleFound: boolean;
+    trackChangedAt?: number;
+    lyricsRemainingMs?: number;
+  };
   judgmentInProgress: boolean;
   options: RoomOptions;
   currentTrack: Track | null;

@@ -369,6 +369,26 @@ test('admin : un jeton refusé par le serveur ramène à l’accueil', async ({ 
   await expect(page).toHaveURL(/5199\/$/);
 });
 
+test('admin : annuler le verdict rouvre le jugement du même joueur', async ({ page }) => {
+  const owner = await connect();
+  const { roomCode } = await emit(owner, 'create_room', { token, roomType: 'Standard', saveRoom: false });
+  const player = await connect();
+  await emit(player, 'join_room', { roomCode, pseudo: 'Aline' });
+  await remember(page, { adminToken: token });
+  await page.goto(`/admin-room?roomCode=${roomCode}`);
+  const row = page.getByRole('row', { name: /Aline/ });
+  await expect(row).toBeVisible();
+
+  await emit(player, 'buzz', { roomCode, clientTimestamp: Date.now() });
+  const dialog = page.getByRole('dialog', { name: 'Buzz reçu' });
+  await expect(dialog.getByText('Aline', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Mauvaise réponse' }).click();
+  await page.getByRole('button', { name: 'Annuler le verdict' }).click();
+  await expect(dialog.getByText('Aline', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Bonne réponse' }).click();
+  await expect(row.getByRole('cell', { name: '10', exact: true })).toBeVisible();
+});
+
 test.describe('Modes de jeu', () => {
   // Serveur simulé : une vraie manche demanderait un lecteur de musique et les paroles en ligne
   const options = { roomType: 'Standard', lyricsGame: true, musicProvider: 'youtube' };
@@ -376,7 +396,15 @@ test.describe('Modes de jeu', () => {
   const gap = { phase: 'cut', before: 'Une ligne plutôt longue chantée juste avant la coupure du morceau', words: 9, remainingMs: 7000, running: false };
   const revealed = { ...gap, phase: 'revealed', answer: 'Neuf mots que tout le monde peut maintenant lire', remainingMs: 15000 };
   const lines = [{ timeMs: 5000, text: 'Première ligne' }, { timeMs: 10000, text: 'Ligne en cours' }, { timeMs: 15000, text: '', masked: 9 }];
-  const simulate = (page: Page, round: object, event = 'lyrics_round', roomOptions: object = options, onConnect?: (send: (event: string, data: unknown) => void) => void) => page.routeWebSocket(/socket\.io/, (ws) => {
+  const simulate = (
+    page: Page,
+    round: object,
+    event = 'lyrics_round',
+    roomOptions: object = options,
+    onConnect?: (send: (event: string, data: unknown) => void) => void,
+    onSocketEvent?: (event: string, data: unknown) => void,
+    readLyrics?: () => { lines: typeof lines; positionMs: number; playing?: boolean },
+  ) => page.routeWebSocket(/socket\.io/, (ws) => {
     const send = (event: string, data: unknown) => ws.send('42' + JSON.stringify([event, data]));
     onConnect?.(send);
     const room = {
@@ -390,9 +418,19 @@ test.describe('Modes de jeu', () => {
       const message = String(raw);
       if (message === '40') return ws.send('40{"sid":"sio"}');
       const ack = /^42(\d+)/.exec(message)?.[1];
+      if (onSocketEvent && message.startsWith('42')) {
+        const [name, data] = JSON.parse(message.slice(2 + (ack?.length ?? 0)));
+        onSocketEvent(name, data);
+      }
       if (message.includes('"join_as_spectator"')) send('spectator_room_data', room);
       else if (message.includes('"spectator_lyrics"')) {
-        return ws.send(`43${ack}` + JSON.stringify([{ lyrics: { synced: true, lines }, playback: { positionMs: 11000, durationMs: 200000, playing: false } }]));
+        const snapshot = readLyrics?.() ?? { lines, positionMs: 11000 };
+        return ws.send(`43${ack}` + JSON.stringify([{
+          lyrics: { synced: true, lines: snapshot.lines },
+          playback: { positionMs: snapshot.positionMs, durationMs: 200000, playing: snapshot.playing ?? false },
+        }]));
+      } else if (message.includes('"year_answer"')) {
+        return ws.send(`43${ack}` + JSON.stringify([{ success: true }]));
       } else if (message.includes('"join_room"')) ws.send(`43${ack}` + JSON.stringify([room]));
       else return;
       send(event, round);
@@ -459,6 +497,56 @@ test.describe('Modes de jeu', () => {
     await expectNoPageScroll(page);
   });
 
+  test('spectateur : le karaoké continue en pause, puis masque le passage suivant', async ({ page }) => {
+    let send: (event: string, data: unknown) => void;
+    let snapshot = { lines, positionMs: 11_000 };
+    await simulate(page, { phase: 'playing' }, 'lyrics_round', options, emit => { send = emit; }, undefined, () => snapshot);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/spectator/ABCDE');
+    await expect(page.getByRole('img', { name: '9 mots à trouver' })).toBeVisible();
+
+    snapshot = {
+      lines: [...lines.slice(0, 2), { timeMs: 15_000, text: 'Une ligne chantée pendant la pause' }],
+      positionMs: 15_500,
+    };
+    send('game_paused', { paused: true });
+    send('lyrics_round', { phase: 'listening' });
+    await expect(page.getByText('Une ligne chantée pendant la pause')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('img', { name: '9 mots à trouver' })).toHaveCount(0);
+
+    snapshot = { lines: [...snapshot.lines, { timeMs: 21_000, text: '', masked: 8 }], positionMs: 20_750 };
+    send('game_paused', { paused: false });
+    send('lyrics_round', { phase: 'playing' });
+    await expect(page.getByRole('img', { name: '8 mots à trouver' })).toBeInViewport({ ratio: 1 });
+  });
+
+  test('spectateur : le mot en cours se fige dès la pause du lecteur', async ({ page }) => {
+    let send: (event: string, data: unknown) => void;
+    let requests = 0;
+    const word = { timeMs: 10_000, endMs: 14_000, text: 'Chant' };
+    let snapshot = { lines: [{ timeMs: word.timeMs, text: word.text, words: [word] }], positionMs: 10_500, playing: true };
+    await page.clock.install();
+    await simulate(page, { phase: 'playing' }, 'lyrics_round', options, emit => { send = emit; },
+      event => { if (event === 'spectator_lyrics') requests++; }, () => snapshot);
+    await page.goto('/spectator/ABCDE');
+    const sung = page.getByText('Chant', { exact: true });
+    await expect(sung).toBeVisible();
+    const beforePause = requests;
+    const playback = { trackId: 't1', positionMs: 11_000, durationMs: 200_000 };
+    send('music_playback', { ...playback, playing: false });
+    await expect(sung).toHaveAttribute('style', '--sung: 25%;');
+    expect(requests).toBe(beforePause);
+
+    snapshot = { ...snapshot, positionMs: playback.positionMs, playing: false };
+    await page.clock.fastForward(2_500);
+    await expect(sung).toHaveAttribute('style', '--sung: 25%;');
+
+    const beforeResume = requests;
+    send('music_playback', { ...playback, playing: true });
+    await expect(sung).not.toHaveAttribute('style', '--sung: 25%;');
+    expect(requests).toBe(beforeResume);
+  });
+
   test('admin : la réponse et ses commandes tiennent sur téléphone', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 690 });
     await remember(page, { adminToken: token });
@@ -472,10 +560,45 @@ test.describe('Modes de jeu', () => {
     expect((await overflow(page)).x).toBe(0);
   });
 
+  test('Finis les paroles, admin : Pause rend le son et Reprendre attend la prochaine coupure', async ({ page }) => {
+    let send: (event: string, data: unknown) => void;
+    const pauses: unknown[] = [];
+    await remember(page, { adminToken: token });
+    await page.route(/\/api\/spotify\/(status|pause|play)\/ABCDE$/, route => route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,content-type' },
+      json: { success: true, connected: true },
+    }));
+    await simulate(page, gap, 'lyrics_round', { ...options, musicProvider: 'spotify' },
+      emit => { send = emit; },
+      (name, data) => { if (name === 'pause_game') pauses.push(data); });
+    await page.goto('/admin-room?roomCode=ABCDE');
+    await expect(page.getByRole('button', { name: 'Piste suivante' })).toBeEnabled();
+
+    const cut = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/spotify/pause/ABCDE'));
+    send('lyrics_cut', {});
+    await cut;
+    await page.getByRole('button', { name: 'Pause', exact: true }).click();
+    await expect.poll(() => pauses).toEqual([{ roomCode: 'ABCDE', pause: true }]);
+
+    const play = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/spotify/play/ABCDE'));
+    send('game_paused', { paused: true });
+    send('lyrics_round', { phase: 'listening' });
+    send('lyrics_continue', { resume: true });
+    await play;
+    await expect(page.getByText('Jeu en pause. La musique continue.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Révéler', exact: true })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Reprendre', exact: true }).click();
+    await expect.poll(() => pauses.at(-1)).toEqual({ roomCode: 'ABCDE', pause: false });
+    send('game_paused', { paused: false });
+    send('lyrics_round', { phase: 'playing', cutAtMs: 55_000 });
+    await expect(page.getByText('Coupure à 0:55')).toBeVisible();
+  });
+
   const yearOptions = { roomType: 'Standard', yearGame: true, musicProvider: 'youtube' };
-  const yearPlaying = { phase: 'playing', totalMs: 15000, remainingMs: 9000, running: false };
+  const yearPlaying = { id: 'round-1', startYear: 1972, phase: 'playing', totalMs: 15000, remainingMs: 9000, running: false };
   const yearRevealed = {
-    phase: 'revealed', totalMs: 15000, year: 1984,
+    ...yearPlaying, phase: 'revealed', year: 1984,
     results: [{ pseudo: 'Testeur', year: 1984, points: 10 }, { pseudo: 'Un pseudo de trente caractères', year: 1983, points: 9 }, { pseudo: 'Zoé', year: 1980, points: 6 }],
   };
 
@@ -489,10 +612,10 @@ test.describe('Modes de jeu', () => {
       await page.getByRole('slider').fill('1983');
       await page.getByRole('button', { name: 'Une année plus tard' }).click();
       await expect(page.getByText('1984', { exact: true })).toBeInViewport({ ratio: 1 });
-      const prompt = page.getByText('De quelle année est ce morceau ?');
-      await expect(prompt).toBeInViewport({ ratio: 1 });
+      const confirmation = page.getByText('Réponse enregistrée · 1984');
+      await expect(confirmation).toBeInViewport({ ratio: 1 });
       const bar = (await page.locator('.ranking-header').boundingBox())!;
-      const box = (await prompt.boundingBox())!;
+      const box = (await confirmation.boundingBox())!;
       expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
       // La carte du morceau tient elle aussi au-dessus du classement
       const title = (await page.getByText(track.title).boundingBox())!;
@@ -501,12 +624,50 @@ test.describe('Modes de jeu', () => {
     });
   }
 
+  test('« Quelle année ? » : le curseur joue directement l’année affichée', async ({ page }) => {
+    let send: (event: string, data: unknown) => void;
+    const answers: { roundId: string; year: number }[] = [];
+    await simulate(page, yearPlaying, 'year_round', yearOptions, emit => { send = emit; }, (name, data) => {
+      if (name === 'year_answer') answers.push(data as { roundId: string; year: number });
+    });
+    await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
+    const slider = page.getByRole('slider');
+    await expect(slider).toHaveValue('1972');
+    await expect(page.getByRole('button', { name: /Je choisis|Valider/ })).toHaveCount(0);
+    await slider.dispatchEvent('pointerup', { pointerType: 'touch' });
+    expect(answers).toEqual([]);
+    await slider.fill('1984');
+    await expect(page.getByText('Réponse enregistrée · 1984')).toBeVisible();
+    expect(answers).toMatchObject([{ roundId: 'round-1', year: 1984 }]);
+
+    send('year_round', { ...yearPlaying, id: 'round-2', startYear: 1984 });
+    await expect(slider).toHaveValue('1984');
+    await expect(page.getByText('L’année affichée compte au gong')).toBeVisible();
+    send('year_round', {
+      ...yearRevealed, id: 'round-2', startYear: 1984,
+      results: [{ pseudo: 'Testeur', year: 1984, points: 10 }],
+    });
+    await expect(page.getByText('Ta réponse : 1984 · +10 points')).toBeVisible();
+    expect(answers).toHaveLength(1);
+
+    send('year_round', { ...yearPlaying, id: 'round-3', mine: 1973 });
+    await expect(slider).toHaveValue('1973');
+    send('year_round', { ...yearPlaying, id: 'round-3', remainingMs: 8_000 });
+    await expect(page.getByRole('timer', { name: '8 secondes' })).toBeVisible();
+    await expect(slider).toHaveValue('1973');
+    expect(answers).toHaveLength(1);
+  });
+
   test('« Quelle année ? » : le choix est centré à l’écran, comme le buzzer', async ({ page }) => {
     await simulate(page, yearPlaying, 'year_round', yearOptions);
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto('/client?roomCode=ABCDE&pseudo=Testeur');
-    const card = (await page.getByRole('slider').locator('xpath=../..').boundingBox())!;
-    expect(Math.abs(card.y + card.height / 2 - 400)).toBeLessThanOrEqual(24);
+    await expect(page.getByRole('slider')).toHaveValue('1972');
+    const card = page.getByRole('slider').locator('xpath=../..');
+    await expect.poll(async () => {
+      const box = await card.boundingBox();
+      return box ? Math.abs(box.y + box.height / 2 - 400) : Infinity;
+    }).toBeLessThanOrEqual(24);
   });
 
   for (const [width, height] of [[1024, 768], [1920, 1080]]) {
@@ -551,6 +712,7 @@ test.describe('Modes de jeu', () => {
     send('year_round', yearRevealed);
     await expect(overlay.getByRole('status')).toHaveText('L’année du morceau est 1984.');
     await expect(overlay.getByRole('heading', { name: 'Quelle année ?' })).toBeInViewport({ ratio: 1 });
+    await expect(overlay.getByText('1 réponse exacte')).toHaveCSS('animation-delay', '3.36s');
     await expect(overlay.getByText('Zoé')).toHaveCount(0);
     await expectNoPageScroll(page);
 
@@ -582,6 +744,10 @@ test.describe('Modes de jeu', () => {
     const overlay = page.getByRole('region', { name: 'Résultat de la manche' });
     await expect(overlay.getByRole('heading', { name: 'Quelle année ?' })).toBeInViewport({ ratio: 1 });
     await expect(overlay).toHaveCSS('animation-name', 'none');
+    send('year_round', { ...yearRevealed, results: yearRevealed.results.slice(1) });
+    await expect(overlay.getByText('Meilleure estimation à 1 an')).toBeInViewport({ ratio: 1 });
+    send('year_round', { ...yearRevealed, results: [] });
+    await expect(overlay.getByText('Aucune réponse')).toBeInViewport({ ratio: 1 });
     send('music_track_changed', { track: { ...track, id: 't2' } });
     await expect(page.getByText('Préparez-vous !')).toBeVisible();
     await expect(overlay).toHaveCount(0);
@@ -601,10 +767,12 @@ test.describe('Modes de jeu', () => {
   test('« Quelle année ? », admin : l’année et ses commandes tiennent sur téléphone', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 690 });
     await remember(page, { adminToken: token });
-    await simulate(page, { ...yearPlaying, year: 1984, doubtful: true }, 'year_round', yearOptions);
+    await simulate(page, { ...yearPlaying, year: 1984, doubtful: true, yearSources: { spotify: 2011, itunes: 1984 } }, 'year_round', yearOptions);
     await page.goto('/admin-room?roomCode=ABCDE');
     await expect(page.getByLabel('Année du morceau')).toHaveValue('1984');
-    await expect(page.getByText('à vérifier')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText('Spotify 2011')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText('iTunes 1984')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText('à vérifier')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Wikipédia' })).toHaveAttribute('href', 'https://en.wikipedia.org/w/index.php?search=Une+chanson+au+titre+assez+long+Les+Testeurs&fulltext=1');
     for (const name of ['Corriger', 'Révéler', 'Fermer la salle']) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
     expect((await overflow(page)).x).toBe(0);
@@ -647,6 +815,69 @@ test.describe('Modes de jeu', () => {
 
     send('music_track_changed', { track: { ...track, id: 't3', title: undefined } });
     await expect(wiki).toHaveCount(0);
+  });
+
+  test('« Quelle année ? », admin : peut rester sur le morceau ou avancer après la révélation', async ({ page }) => {
+    let send: (event: string, data: unknown) => void;
+    const commands: [string, unknown][] = [];
+    await remember(page, { adminToken: token });
+    await page.route(/\/api\/spotify\/(status|mute|next)\/ABCDE$/, route => route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,content-type' },
+      json: { success: true, connected: true },
+    }));
+    await simulate(page, yearPlaying, 'year_round', { ...yearOptions, musicProvider: 'spotify' },
+      emit => { send = emit; },
+      (name, data) => { if (name === 'year_next' || name === 'year_stay') commands.push([name, data]); });
+    await page.goto('/admin-room?roomCode=ABCDE');
+    await expect(page.getByRole('button', { name: 'Piste suivante' })).toBeEnabled();
+
+    send('year_round', { ...yearRevealed, remainingMs: 15_000, running: false });
+    await expect(page.getByText('Suivant dans 15 s · en pause')).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: 'Enchaîner automatiquement' })).toBeChecked();
+    await page.getByRole('button', { name: 'Rester', exact: true }).click();
+    await expect.poll(() => commands).toEqual([['year_stay', { roomCode: 'ABCDE', roundId: yearPlaying.id }]]);
+    send('year_round', { ...yearRevealed, remainingMs: undefined });
+    await expect(page.getByRole('button', { name: 'Rester', exact: true })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Suivant', exact: true }).click();
+    await expect.poll(() => commands.at(-1)).toEqual(['year_next', { roomCode: 'ABCDE', roundId: yearPlaying.id }]);
+    const advance = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/spotify/next/ABCDE'));
+    send('year_next', { roundId: yearPlaying.id });
+    await advance;
+  });
+
+  test('« Quelle année ? », admin : peut relancer un changement de piste bloqué', async ({ page }) => {
+    let send: (event: string, data: unknown) => void;
+    let attempts = 0;
+    await page.clock.install();
+    await remember(page, { adminToken: token });
+    await page.route(/\/api\/spotify\/(status|mute|unmute|next)\/ABCDE$/, route => {
+      const next = new URL(route.request().url()).pathname.includes('/next/');
+      const refused = next && ++attempts === 1;
+      return route.fulfill({
+        headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,content-type' },
+        json: refused ? { success: false, message: 'Aucun appareil actif.' } : { success: true, connected: true },
+      });
+    });
+    await simulate(page, yearRevealed, 'year_round', { ...yearOptions, musicProvider: 'spotify' }, emit => { send = emit; });
+    await page.goto('/admin-room?roomCode=ABCDE');
+    await expect(page.getByRole('button', { name: 'Piste suivante' })).toBeEnabled();
+
+    send('year_next', { roundId: yearRevealed.id });
+    await expect(page.getByText('Aucun appareil actif.')).toBeVisible();
+    const retry = page.getByRole('button', { name: 'Réessayer' });
+    await retry.click();
+    await expect.poll(() => attempts).toBe(2);
+    await page.clock.runFor(100);
+    await page.clock.fastForward(9_000);
+    await expect(page.getByText('La piste suivante n’a pas démarré.')).toBeVisible();
+    await retry.click();
+    await expect.poll(() => attempts).toBe(3);
+
+    send('spotify_track_changed', { track: { ...track, id: 'suivante' } });
+    await expect(page.getByText('Changement de piste…')).toHaveCount(0);
+    await page.clock.fastForward(9_000);
+    await expect(retry).toHaveCount(0);
   });
 
   const whoOptions = { roomType: 'Standard', whoGame: true, musicProvider: 'spotify' };
@@ -842,7 +1073,14 @@ test.describe('Modes de jeu', () => {
     await page.setViewportSize({ width: 360, height: 690 });
     await remember(page, { adminToken: token });
     let send: (event: string, data: unknown) => void;
-    await simulate(page, whoPicking, 'who_round', whoOptions, emit => { send = emit; });
+    const commands: unknown[] = [];
+    await page.route(/\/api\/spotify\/status\/ABCDE$/, route => route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,content-type' },
+      json: { success: true, connected: true },
+    }));
+    await simulate(page, whoPicking, 'who_round', whoOptions,
+      emit => { send = emit; },
+      (name, data) => { if (name === 'who_next') commands.push(data); });
     await page.goto('/admin-room?roomCode=ABCDE');
     await expect(page.getByRole('button', { name: 'Lancer', exact: true })).toBeVisible();
     for (const [round, ...buttons] of [[whoLobby, 'Démarrer', 'Manches : plus', 'Choix : plus', 'Réponse : plus'], [{ ...whoPicking, notice: 'Aucun appareil actif : lance un morceau dans Spotify, puis réessaie.' }, 'Autres thèmes', 'Lancer', 'Choix : plus'], [whoGuessing, 'Révéler'], [whoRevealed, 'Suivant', 'Réponse : plus', 'Manches : plus'], [whoFinished, 'Nouvelle partie']] as const) {
@@ -853,5 +1091,16 @@ test.describe('Modes de jeu', () => {
       else await expect(family).toBeInViewport({ ratio: 1 });
       expect((await overflow(page)).x).toBe(0);
     }
+
+    send('who_round', whoRevealed);
+    await expect(page.getByRole('button', { name: 'Suivant', exact: true })).toBeVisible();
+    const next = page.getByRole('button', { name: 'Piste suivante' });
+    await expect(next).toBeEnabled();
+    send('spotify_track_changed', { track: { ...track, id: 'suivante' } });
+    send('update_players', { p1: { pseudo: 'Aline', score: 2, isAdmin: false, buzzed: false, disconnected: false } });
+    await expect(page.getByText('Aline', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Suivant', exact: true })).toBeVisible();
+    await next.click();
+    await expect.poll(() => commands).toEqual([{ roomCode: 'ABCDE', phase: 'revealed', number: whoRevealed.number }]);
   });
 });
