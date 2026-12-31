@@ -48,7 +48,7 @@ interface Game {
 }
 
 // Quatre thèmes du même ton se confondraient ; les personnels aident à démasquer les joueurs
-const DRAW = { wtf: 2, chill: 1, perso: 1 };
+const STANDARD_DRAW = { wtf: 2, chill: 1, perso: 1 };
 const THEME_COUNT = 4;
 const MIN_PICKS = 2;
 /** Réglages de la salle : valeur par défaut, minimum, maximum. */
@@ -91,9 +91,12 @@ function drawThemes(room: RoomState) {
   const used = usedThemes.get(room) ?? new Set<string>();
   usedThemes.set(room, used);
   const { whoFamily = 'standard' } = room.options;
-  const draw = whoFamily === 'standard' ? DRAW : { [whoFamily]: THEME_COUNT };
+  const draw = whoFamily === 'standard' ? STANDARD_DRAW
+    // Une famille différente par thème
+    : whoFamily === 'tout' ? Object.fromEntries(shuffle(Object.keys(whoThemes)).slice(0, THEME_COUNT).map(family => [family, 1]))
+    : { [whoFamily]: THEME_COUNT };
   return shuffle(Object.entries(draw).flatMap(([family, count]) => {
-    const all = whoThemes[family as keyof typeof DRAW];
+    const all = whoThemes[family as keyof typeof whoThemes];
     if (all.filter(theme => !used.has(theme)).length < count) all.forEach(theme => used.delete(theme));
     const drawn = shuffle(all.filter(theme => !used.has(theme))).slice(0, count);
     drawn.forEach(theme => used.add(theme));
@@ -125,7 +128,7 @@ const nextMs = (room: RoomState) => settingOf(room, 'whoNextSeconds') * 1000;
 export function validWhoSettings(values: Partial<Record<keyof WhoSettings, unknown>>) {
   const valid: WhoSettings = {};
   const family = values.whoFamily;
-  if (family === 'standard' || (typeof family === 'string' && Object.hasOwn(whoThemes, family))) valid.whoFamily = family as WhoSettings['whoFamily'];
+  if (family === 'standard' || family === 'tout' || (typeof family === 'string' && Object.hasOwn(whoThemes, family))) valid.whoFamily = family as WhoSettings['whoFamily'];
   for (const [name, [, min, max]] of Object.entries(SETTINGS) as [Setting, readonly [number, number, number]][]) {
     const value = values[name];
     if (typeof value === 'number' && Number.isFinite(value)) valid[name] = Math.min(max, Math.max(min, Math.round(value)));

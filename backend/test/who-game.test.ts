@@ -64,9 +64,9 @@ async function twoPicks() {
   return themes;
 }
 
-test('draws a mix of 70 short themes, without repeats until they run out', async () => {
+test('has 130 short themes, and draws a standard mix, without repeats until they run out', async () => {
   const all = Object.values(whoThemes).flat();
-  expect(new Set(all).size).toBe(70);
+  expect(new Set(all).size).toBe(130);
   expect(all.filter(theme => theme.length > 45)).toEqual([]);
 
   const seen: string[] = [];
@@ -127,6 +127,19 @@ test('draws from the chosen family only', async () => {
   expect(drawn.every(theme => whoThemes.chill.includes(theme))).toBe(true);
   expect(await admin('who_settings', { settings: { whoFamily: 'toString' } })).toHaveProperty('error');
   expect(Room.get(roomCode).options.whoFamily).toBe('chill');
+});
+
+test('draws four different families with « tout »', async () => {
+  await admin('who_settings', { settings: { whoFamily: 'tout' } });
+  await start();
+  const seen = new Set<string>();
+  for (let i = 0; i < 40; i++) {
+    const families = last().themes.map(theme => Object.entries(whoThemes).find(([, themes]) => themes.includes(theme))[0]);
+    expect(new Set(families).size).toBe(4);
+    families.forEach(family => seen.add(family));
+    await admin('who_themes');
+  }
+  expect(seen.size).toBe(6);
 });
 
 test('chains tracks and rounds by itself, then announces the ranking', async () => {

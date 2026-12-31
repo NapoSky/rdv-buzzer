@@ -33,8 +33,8 @@ export interface RoomOptions {
   whoRounds?: number;
   /** Temps entre une réponse et la suite ; absent : 15 secondes. */
   whoNextSeconds?: number;
-  /** Famille de thèmes ; `standard` ou absent : un mélange des trois. */
-  whoFamily?: 'standard' | 'wtf' | 'chill' | 'perso';
+  /** Famille de thèmes ; `standard` ou absent : wtf, chill et perso mélangés ; `tout` : toutes. */
+  whoFamily?: 'standard' | 'tout' | 'wtf' | 'chill' | 'perso' | 'bureau' | 'potes' | 'soiree';
 }
 
 export interface Player {
