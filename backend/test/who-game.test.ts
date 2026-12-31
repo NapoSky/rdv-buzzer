@@ -158,9 +158,39 @@ test('shares searches between players, pages them, and slows down a flood', asyn
   expect(await aline('who_search', { query: 'titre' })).toHaveProperty('tracks');
   expect(await bruno('who_search', { query: 'encore' })).toHaveProperty('tracks');
   await jest.advanceTimersByTimeAsync(10_000);
-  search.mockResolvedValueOnce({ error: 'RATE_LIMITED' });
+  // Pendant l'attente demandée par Spotify, plus personne ne l'interroge ; le déjà trouvé reste servi
+  search.mockResolvedValueOnce({ error: 'RATE_LIMITED', retryAfterMs: 20_000 });
   expect((await aline('who_search', { query: 'plus tard' })).error).toContain('débordé');
+  const calls = search.mock.calls.length;
+  await jest.advanceTimersByTimeAsync(19_000);
+  expect((await bruno('who_search', { query: 'plus tard' })).error).toContain('débordé');
+  expect(await bruno('who_search', { query: 'titre' })).toHaveProperty('tracks');
+  expect(search).toHaveBeenCalledTimes(calls);
+  await jest.advanceTimersByTimeAsync(1_000);
+  const together = await Promise.all([aline, bruno].map(ask => ask('who_search', { query: 'ensemble' })));
+  expect(together.map(({ tracks }) => tracks.length)).toEqual([3, 3]);
+  expect(search).toHaveBeenCalledTimes(calls + 1);
   expect(await aline('who_search', { query: 'plus tard' })).toHaveProperty('tracks');
+});
+
+test('opens only a playlist found by a search, and lets players pick from it', async () => {
+  await start();
+  const [theme] = themesOf();
+  const read = jest.spyOn(spotify, 'playlistTracks').mockResolvedValue({ tracks: [{ ...catalogue[0], id: 'dans-la-playlist' }] });
+  expect(await aline('who_playlist', { playlistId: 'p1' })).toHaveProperty('error');
+  expect(await aline('who_playlist', {})).toHaveProperty('error');
+  jest.mocked(spotify.searchTracks).mockResolvedValueOnce({ tracks: [], more: false, playlist: { id: 'p1', name: 'Désigné coupable' }, playlistFirst: true });
+  expect(await aline('who_search', { query: 'coupable' })).toMatchObject({ playlist: { id: 'p1' }, playlistFirst: true });
+  expect(await aline('who_playlist', { playlistId: 'p1' })).toMatchObject({ tracks: [{ id: 'dans-la-playlist' }] });
+  await bruno('who_playlist', { playlistId: 'p1' });
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(await aline('who_pick', { theme, trackId: 'dans-la-playlist' })).toEqual({ success: true });
+
+  jest.mocked(spotify.searchTracks).mockResolvedValueOnce({ tracks: [], more: false, playlist: { id: 'privée', name: 'Privée' } });
+  await aline('who_search', { query: 'privée' });
+  read.mockResolvedValue({ error: 'NO_ACTIVE_DEVICE' });
+  for (const ask of [aline, bruno]) expect(await ask('who_playlist', { playlistId: 'privée' })).toMatchObject({ tracks: [] });
+  expect(read).toHaveBeenCalledTimes(2);
 });
 
 test('chains tracks and rounds by itself, then announces the ranking', async () => {

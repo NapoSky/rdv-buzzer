@@ -78,6 +78,15 @@ export interface FoundTrack {
   durationMs: number;
 }
 
+export interface TrackSearch {
+  tracks: FoundTrack[];
+  more: boolean;
+  /** Première playlist publique trouvée, lisible par `playlistTracks`. */
+  playlist?: { id: string; name: string };
+  /** Pour Spotify, la recherche vise une playlist plutôt qu'un titre. */
+  playlistFirst?: boolean;
+}
+
 /** Position du lecteur, relevée à l'instant `at`. */
 export interface Playback {
   trackId: string;

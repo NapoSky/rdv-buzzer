@@ -9,7 +9,8 @@ import { whoIdeas } from '../../../utils/whoIdeas';
 import type { FoundTrack, WhoRound } from '../../../types/game';
 import TrackLine from './TrackLine';
 
-export type Ask = (event: string, data: object) => Promise<{ error?: string; tracks?: FoundTrack[]; more?: boolean }>;
+interface Playlist { id: string; name: string }
+export type Ask = (event: string, data: object) => Promise<{ error?: string; tracks?: FoundTrack[]; more?: boolean; playlist?: Playlist; playlistFirst?: boolean }>;
 interface Props {
   open: boolean;
   theme?: string;
@@ -40,7 +41,9 @@ function withoutDuplicates(tracks: FoundTrack[]) {
 /** Recherche en plein écran. Reste montée une fois fermée : la frappe et les résultats sont retrouvés à la réouverture. */
 const TrackSearch = ({ open, theme, round, ask, onClose, onChoose }: Props) => {
   const [query, setQuery] = useState('');
-  const [found, setFound] = useState<{ query: string; tracks: FoundTrack[]; loaded: number; more: boolean } | null>(null);
+  const [found, setFound] = useState<{ query: string; tracks: FoundTrack[]; loaded: number; more: boolean; playlist?: Playlist } | null>(null);
+  /** Titres de la playlist ouverte ; absent : on montre les titres trouvés. */
+  const [opened, setOpened] = useState<{ id: string; tracks?: FoundTrack[] } | null>(null);
   const [pending, setPending] = useState(false);
   const [choosing, setChoosing] = useState<string>();
   const [error, setError] = useState('');
@@ -51,20 +54,37 @@ const TrackSearch = ({ open, theme, round, ask, onClose, onChoose }: Props) => {
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  const openPlaylist = async ({ id }: Playlist, asked = true) => {
+    const search = latest.current;
+    setOpened({ id });
+    setError('');
+    const { tracks, error } = await ask('who_playlist', { playlistId: id });
+    if (search !== latest.current) return;
+    if (tracks?.length) return setOpened(current => (current?.id === id ? { id, tracks: withoutDuplicates(tracks) } : current));
+    // Playlist illisible : l'onglet disparaît, les titres trouvés restent
+    setOpened(null);
+    setFound(current => current && { ...current, playlist: undefined });
+    if (asked) setError(error ?? 'Cette playlist est vide.');
+  };
+
   const search = async (text: string, offset = 0) => {
     clearTimeout(timer.current);
     const id = ++latest.current;
     setPending(true);
     setError('');
-    const { tracks, more = false, error } = await ask('who_search', { query: text, offset });
+    const { tracks, more = false, playlist, playlistFirst, error } = await ask('who_search', { query: text, offset });
     // Une réponse lente ne remplace pas une recherche plus récente
     if (id !== latest.current) return;
     setPending(false);
     if (!tracks) return setError(error ?? 'La recherche a échoué, réessaie.');
     setFound(previous => ({
       query: text, more, loaded: offset + PAGE,
+      playlist: offset ? previous?.playlist : playlist,
       tracks: withoutDuplicates(offset && previous ? [...previous.tracks, ...tracks] : tracks),
     }));
+    if (offset) return;
+    if (playlist && (playlistFirst || !tracks.length)) void openPlaylist(playlist, false);
+    else setOpened(null);
   };
 
   const type = (value: string) => {
@@ -74,6 +94,7 @@ const TrackSearch = ({ open, theme, round, ask, onClose, onChoose }: Props) => {
     if (!text) {
       latest.current++;
       setFound(null);
+      setOpened(null);
       setPending(false);
       setError('');
     } else if (text.length >= LIVE_LENGTH && text !== found?.query) {
@@ -91,7 +112,9 @@ const TrackSearch = ({ open, theme, round, ask, onClose, onChoose }: Props) => {
     setChoosing(undefined);
   };
 
-  const empty = found?.tracks.length === 0;
+  const empty = found?.tracks.length === 0 && !found.playlist;
+  const shown = opened ? opened.tracks : found?.tracks;
+  const loading = opened ? !opened.tracks : pending;
 
   return (
     // Champ tout en haut : le clavier couvre la moitié basse
@@ -140,6 +163,8 @@ const TrackSearch = ({ open, theme, round, ask, onClose, onChoose }: Props) => {
         )}
       </form>
 
+      {/* Pour les lecteurs d'écran : les résultats changent sans que le focus bouge */}
+      <p className="tw:sr-only" role="status">{!loading && shown?.length ? `${shown.length} résultats${opened ? `, playlist ${found?.playlist?.name}` : ''}` : ''}</p>
       {error && <p className="tw:m-0 tw:font-semibold tw:text-danger" role="alert">{error}</p>}
       {empty && !pending && <p className="tw:m-0" role="status">Rien trouvé pour « {found.query} ». Essaie avec l’artiste seul.</p>}
 
@@ -162,22 +187,43 @@ const TrackSearch = ({ open, theme, round, ask, onClose, onChoose }: Props) => {
         </div>
       )}
 
-      {pending && !found?.tracks.length && (
+      {found?.playlist && (
+        <div className="tw:flex tw:shrink-0 tw:gap-2" role="group" aria-label="Où chercher">
+          {[{ label: '🎵 Titres', active: !opened, open: () => setOpened(null) },
+            { label: `🎧 ${found.playlist.name}`, active: Boolean(opened), open: () => void openPlaylist(found.playlist!) }].map(({ label, active, open }, index) => (
+            <button
+              key={index}
+              type="button"
+              aria-pressed={active}
+              className={cn(
+                'tw:min-h-11 tw:cursor-pointer tw:touch-manipulation tw:truncate tw:rounded-full tw:border-0 tw:px-4 tw:text-[0.9rem] tw:font-semibold',
+                index ? 'tw:min-w-0 tw:flex-1' : 'tw:shrink-0',
+                active ? 'tw:bg-brand tw:text-white' : 'tw:bg-brand/10 tw:text-inherit',
+              )}
+              onClick={() => { if (!active) open(); }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {loading && !shown?.length && (
         <div className="tw:flex tw:flex-col tw:gap-1" role="status" aria-label="Recherche en cours">
           {Array.from({ length: 5 }, (_, index) => <span key={index} className="tw:h-14 tw:rounded-lg tw:bg-black/5 tw:motion-safe:animate-pulse tw:dark:bg-white/10" />)}
         </div>
       )}
 
-      {!!found?.tracks.length && (
+      {found && !!shown?.length && (
         // La clé ramène en haut de la liste à chaque nouvelle recherche
         <ul
-          key={found.query}
+          key={`${found.query} ${opened?.id}`}
           aria-label="Résultats"
           aria-busy={pending}
           className={cn('tw:m-0 tw:flex tw:min-h-0 tw:flex-1 tw:list-none tw:flex-col tw:gap-1 tw:overflow-y-auto tw:overscroll-contain tw:p-0 tw:pb-4 tw:transition-opacity', pending && 'tw:opacity-50')}
           onTouchMove={hideKeyboard}
         >
-          {found.tracks.map(track => (
+          {shown.map(track => (
             <li key={track.id}>
               <button
                 type="button"
@@ -192,7 +238,7 @@ const TrackSearch = ({ open, theme, round, ask, onClose, onChoose }: Props) => {
               </button>
             </li>
           ))}
-          {found.more && (
+          {!opened && found.more && (
             <li><Button variant="ghost" className="tw:w-full" disabled={pending} onClick={() => void search(found.query, found.loaded)}>Voir plus de résultats</Button></li>
           )}
         </ul>

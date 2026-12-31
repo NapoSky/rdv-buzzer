@@ -2,7 +2,7 @@ import { roomMusicProviderId } from '../types/music';
 import { publishMusicTrack } from './musicTrack';
 import { followPlayback } from './lyricsGameService';
 import { followYearRound } from './yearGameService';
-import type { FoundTrack, PlaylistInfo } from '../types/game';
+import type { FoundTrack, PlaylistInfo, TrackSearch } from '../types/game';
 import SpotifyWebApi = require('spotify-web-api-node');
 import spotifyConfig = require('../config/spotify');
 import logger = require('../utils/logger');
@@ -104,7 +104,7 @@ const sendCommand = async (roomCode, command: (api: SpotifyWebApi) => Promise<un
     if (error.statusCode === 403) {
       return { success: false, error: 'FORBIDDEN', message: 'Spotify refuse cette commande.' };
     } else if (error.statusCode === 429) {
-      return { success: false, error: 'RATE_LIMITED', message: 'Spotify est débordé, réessaie dans quelques secondes.' };
+      return { success: false, error: 'RATE_LIMITED', message: 'Spotify est débordé, réessaie dans quelques secondes.', retryAfterMs: Number(error.headers?.['retry-after']) * 1000 || undefined };
     } else if (error.statusCode === 404) {
       return { success: false, error: 'NO_ACTIVE_DEVICE', message: 'Aucun appareil actif trouvé.' };
     }
@@ -143,20 +143,51 @@ const playTrack = (roomCode, trackId: string, positionMs: number) =>
 // Le maximum accepté par Spotify pour une application personnelle
 const SEARCH_LIMIT = 10;
 
+const foundTrack = ({ id, name, artists, album, duration_ms }: SpotifyApi.TrackObjectFull): FoundTrack => ({
+  id, title: name, artist: artists.map(({ name }) => name).join(', '), durationMs: duration_ms,
+  // Les images vont de la plus grande à la plus petite
+  artworkUrl: album.images?.[1]?.url ?? album.images?.[0]?.url,
+});
+
+interface SearchFailure { error: string; retryAfterMs?: number }
+const failure = ({ error, retryAfterMs }: { error?: string; retryAfterMs?: number }): SearchFailure => ({ error, ...(retryAfterMs && { retryAfterMs }) });
+
 /** Recherche dans le catalogue avec le compte de l'admin : les joueurs n'ont besoin d'aucun compte. */
-const searchTracks = async (roomCode: string, query: string, offset = 0): Promise<{ tracks: FoundTrack[]; more: boolean } | { error: string }> => {
-  let tracks: FoundTrack[] = [];
-  let more = false;
+const searchTracks = async (roomCode: string, query: string, offset = 0): Promise<TrackSearch | SearchFailure> => {
+  const found: TrackSearch = { tracks: [], more: false };
   const result = await sendCommand(roomCode, async api => {
-    const { body } = await api.searchTracks(query, { limit: SEARCH_LIMIT, offset });
-    more = body.tracks.items.length === SEARCH_LIMIT;
-    tracks = body.tracks.items.filter(track => track.is_playable !== false).map(({ id, name, artists, album, duration_ms }) => ({
-      id, title: name, artist: artists.map(({ name }) => name).join(', '), durationMs: duration_ms,
-      // Les images vont de la plus grande à la plus petite
-      artworkUrl: album.images?.[1]?.url ?? album.images?.[0]?.url,
-    }));
+    // Les playlists viennent dans la même requête ; `best_match` est absent des types de la bibliothèque
+    const options = { limit: SEARCH_LIMIT, offset, ...(offset === 0 && { best_match: true }) };
+    const { body } = await api.search(query, offset === 0 ? ['track', 'playlist'] : ['track'], options);
+    const items = body.tracks?.items ?? [];
+    found.more = items.length === SEARCH_LIMIT;
+    found.tracks = items.filter(track => track && track.is_playable !== false).map(foundTrack);
+    // Spotify refuse de donner le contenu de ses propres playlists
+    const playlist = body.playlists?.items.find(item => item && item.owner?.id !== 'spotify');
+    if (!playlist) return;
+    found.playlist = { id: playlist.id, name: playlist.name };
+    found.playlistFirst = (body as { best_match?: { items?: { type?: string }[] } }).best_match?.items?.[0]?.type === 'playlist';
   });
-  return result.success ? { tracks, more } : { error: result.error };
+  return result.success ? found : failure(result);
+};
+
+const PLAYLIST_TRACKS = 8;
+/** Les premiers titres d'une playlist publique. */
+const playlistTracks = async (roomCode: string, playlistId: string): Promise<{ tracks: FoundTrack[] } | SearchFailure> => {
+  let tracks: FoundTrack[] = [];
+  const result = await sendCommand(roomCode, async api => {
+    // La bibliothèque appelle encore `/tracks`, que Spotify a supprimé. Un peu de marge : podcasts et titres retirés sont écartés
+    const response = await fetch(`https://api.spotify.com/v1/playlists/${encodeURIComponent(playlistId)}/items?limit=20`, {
+      headers: { Authorization: `Bearer ${api.getAccessToken()}` },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) throw Object.assign(new Error(`Playlist illisible (${response.status})`), { statusCode: response.status, headers: { 'retry-after': response.headers.get('retry-after') } });
+    const { items = [] } = await response.json() as { items?: { item?: SpotifyApi.TrackObjectFull; track?: SpotifyApi.TrackObjectFull }[] };
+    tracks = items.map(entry => entry?.item ?? entry?.track)
+      .filter(track => track?.id && track.type === 'track' && !track.is_local && track.is_playable !== false)
+      .slice(0, PLAYLIST_TRACKS).map(foundTrack);
+  });
+  return result.success ? { tracks } : failure(result);
 };
 const seekPlayback = (roomCode, positionMs: number) => sendCommand(roomCode, api => api.seek(positionMs));
 
@@ -760,6 +791,7 @@ export = {
   seekPlayback,
   playTrack,
   searchTracks,
+  playlistTracks,
   mute,
   unmute,
   skipToPrevious,

@@ -5,7 +5,7 @@ import spotify = require('./spotifyService');
 import { chorus } from './lyricsGameService';
 import { trackLines } from './lyricsService';
 import { whoThemes } from './whoThemes';
-import type { FoundTrack, RoomOptions, RoomState } from '../types/game';
+import type { FoundTrack, RoomOptions, RoomState, TrackSearch } from '../types/game';
 
 interface Choice {
   pseudo: string;
@@ -75,13 +75,20 @@ const SEARCH_WINDOW_MS = 10_000;
 const SEARCHES_PER_WINDOW = 15;
 const MAX_SEARCH_OFFSET = 90;
 const MAX_CACHED_SEARCHES = 500;
+const DEFAULT_BACKOFF_MS = 10_000;
 const TICK_MS = 100;
 
 const games = new WeakMap<RoomState, Game>();
 /** Thèmes déjà tirés dans la salle, oubliés quand une famille est épuisée. */
 const usedThemes = new WeakMap<RoomState, Set<string>>();
 /** Recherches déjà faites dans la salle : les joueurs tapent souvent les mêmes débuts de mots. */
-const searches = new WeakMap<RoomState, Map<string, { tracks: FoundTrack[]; more: boolean }>>();
+const searches = new WeakMap<RoomState, Map<string, TrackSearch>>();
+type SearchAnswer = Awaited<ReturnType<typeof spotify.searchTracks>>;
+/** Demandes en route : deux joueurs qui cherchent la même chose n'en font qu'une. */
+const pendingSearches = new WeakMap<RoomState, Map<string, Promise<SearchAnswer>>>();
+/** Spotify a demandé d'attendre : insister bloquerait aussi la lecture. */
+const blockedUntil = new WeakMap<RoomState, number>();
+const BUSY = 'Spotify est débordé, réessaie dans quelques secondes.';
 let lastId = 0;
 
 function shuffle<T>(items: T[]) {
@@ -352,32 +359,57 @@ export function attachWhoGameHandlers(socket: Socket, server: Server) {
     });
   };
 
-  listen('who_search', false, async ({ room, game }, { query, offset }) => {
-    if (game.phase !== 'picking') return { error: 'Trop tard, la partie a commencé !' };
-    const text = typeof query === 'string' ? query.trim().slice(0, 100) : '';
-    if (text.length < 2) return { error: 'Tape au moins deux lettres.' };
-    const from = Number.isInteger(offset) ? Math.min(MAX_SEARCH_OFFSET, Math.max(0, offset)) : 0;
-
-    const cache = searches.get(room) ?? new Map<string, { tracks: FoundTrack[]; more: boolean }>();
+  /** Passe par la mémoire de la salle, et freine un joueur qui en demande trop. */
+  const find = async (room: RoomState, game: Game, key: string, request: () => Promise<SearchAnswer>) => {
+    const cache = searches.get(room) ?? new Map<string, TrackSearch>();
     searches.set(room, cache);
-    const key = `${from} ${text.toLowerCase()}`;
     let result = cache.get(key);
     if (!result) {
-      const now = Date.now();
-      recentSearches = recentSearches.filter(at => now - at < SEARCH_WINDOW_MS);
-      if (recentSearches.length >= SEARCHES_PER_WINDOW) return { error: 'Doucement, réessaie dans quelques secondes.' };
-      recentSearches.push(now);
-      const answer = await spotify.searchTracks(room.code, text, from);
-      if ('error' in answer) {
-        return { error: answer.error === 'NOT_AUTHENTICATED' ? 'L’admin doit d’abord connecter Spotify.'
-          : answer.error === 'RATE_LIMITED' ? 'Spotify est débordé, réessaie dans quelques secondes.' : 'La recherche Spotify a échoué, réessaie.' };
+      const pending = pendingSearches.get(room) ?? new Map<string, Promise<SearchAnswer>>();
+      pendingSearches.set(room, pending);
+      let asked = pending.get(key);
+      if (!asked) {
+        const now = Date.now();
+        if (now < (blockedUntil.get(room) ?? 0)) return { error: BUSY };
+        recentSearches = recentSearches.filter(at => now - at < SEARCH_WINDOW_MS);
+        if (recentSearches.length >= SEARCHES_PER_WINDOW) return { error: 'Doucement, réessaie dans quelques secondes.' };
+        recentSearches.push(now);
+        asked = request().finally(() => pending.delete(key));
+        pending.set(key, asked);
       }
-      result = { tracks: answer.tracks, more: answer.more && from < MAX_SEARCH_OFFSET };
+      const answer = await asked;
+      if ('error' in answer) {
+        if (answer.error === 'RATE_LIMITED') blockedUntil.set(room, Date.now() + (answer.retryAfterMs ?? DEFAULT_BACKOFF_MS));
+        return { error: answer.error === 'NOT_AUTHENTICATED' ? 'L’admin doit d’abord connecter Spotify.'
+          : answer.error === 'RATE_LIMITED' ? BUSY : 'La recherche Spotify a échoué, réessaie.' };
+      }
+      result = answer;
       if (cache.size >= MAX_CACHED_SEARCHES) cache.clear();
       cache.set(key, result);
     }
     for (const track of result.tracks) game.found.set(track.id, track);
     return result;
+  };
+
+  listen('who_search', false, async ({ room, game }, { query, offset }) => {
+    if (game.phase !== 'picking') return { error: 'Trop tard, la partie a commencé !' };
+    const text = typeof query === 'string' ? query.trim().slice(0, 100) : '';
+    if (text.length < 2) return { error: 'Tape au moins deux lettres.' };
+    const from = Number.isInteger(offset) ? Math.min(MAX_SEARCH_OFFSET, Math.max(0, offset)) : 0;
+    const result = await find(room, game, `${from} ${text.toLowerCase()}`, () => spotify.searchTracks(room.code, text, from));
+    return 'error' in result ? result : { ...result, more: result.more && from < MAX_SEARCH_OFFSET };
+  });
+
+  // Seulement une playlist trouvée par une recherche de la salle
+  listen('who_playlist', false, async ({ room, game }, { playlistId }) => {
+    if (game.phase !== 'picking') return { error: 'Trop tard, la partie a commencé !' };
+    if (!Array.from(searches.get(room)?.values() ?? []).some(({ playlist }) => playlist && playlist.id === playlistId)) return { error: 'Playlist inconnue.' };
+    return find(room, game, `playlist ${playlistId}`, async () => {
+      const answer = await spotify.playlistTracks(room.code, playlistId);
+      if (!('error' in answer)) return { ...answer, more: false };
+      // Privée ou retirée : retenue comme vide, pour ne pas la redemander
+      return answer.error === 'FORBIDDEN' || answer.error === 'NO_ACTIVE_DEVICE' ? { tracks: [], more: false } : answer;
+    });
   });
 
   listen('who_pick', false, ({ room, game, pseudo }, { theme, trackId }) => {

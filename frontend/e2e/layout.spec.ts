@@ -709,6 +709,12 @@ test.describe('Modes de jeu', () => {
 
   test('« Qui a mis ça ? » : chercher, choisir, puis changer d’avis', async ({ page }) => {
     const searches: string[] = [];
+    const playlist = { id: 'p1', name: 'Désigné coupable, et autres chansons au nom très long' };
+    const playlists: Record<string, object> = {
+      coupable: { playlist, playlistFirst: true },
+      testeurs: { playlist },
+      cassée: { playlist: { id: 'illisible', name: 'Cassée' }, playlistFirst: true },
+    };
     await page.routeWebSocket(/socket\.io/, (ws) => {
       ws.send('0{"sid":"eio","upgrades":[],"pingInterval":100000,"pingTimeout":100000,"maxPayload":1000000}');
       ws.onMessage((raw) => {
@@ -718,13 +724,15 @@ test.describe('Modes de jeu', () => {
         if (message.includes('"join_room"')) {
           answer({ roomCode: 'ABCDE', options: whoOptions, paused: false, adminPresent: true, currentTrack: null, players: { p1: { pseudo: 'Testeur', score: 0, isAdmin: false } } });
           ws.send('42' + JSON.stringify(['who_round', { ...whoPicking, ready: [] }]));
+        } else if (message.includes('"who_playlist"')) {
+          answer(message.includes('"illisible"') ? { error: 'illisible' } : { tracks: Array.from({ length: 8 }, (_, i) => ({ ...found, id: `p${i}`, title: `De la playlist ${i}` })) });
         } else if (message.includes('"who_search"')) {
           const { query, offset } = JSON.parse(message.replace(/^42\d+/, ''))[1];
           searches.push(`${query} ${offset}`);
           const tracks = Array.from({ length: 10 }, (_, i) => ({ ...found, id: `${query}${offset + i}`, title: `Résultat ${offset + i}` }));
           // Le même titre sur un autre album
           if (!offset) tracks[1] = { ...tracks[1], title: 'Résultat 0 - Remastered 2011' };
-          const reply = () => answer(query === 'rien' ? { tracks: [], more: false } : { tracks: tracks.map(track => ({ ...track, artist: query })), more: offset === 0 });
+          const reply = () => answer(query === 'rien' ? { tracks: [], more: false } : { tracks: tracks.map(track => ({ ...track, artist: query })), more: offset === 0, ...playlists[query] });
           // Une réponse en retard, dépassée par la recherche suivante
           if (query === 'lente') setTimeout(reply, 1200); else reply();
         }
@@ -750,6 +758,23 @@ test.describe('Modes de jeu', () => {
     await expect(page.getByText('Résultat 19')).toBeAttached();
     await expect(page.getByText('Résultat 9', { exact: true })).toBeAttached();
     await expect(page.getByRole('button', { name: 'Voir plus' })).toHaveCount(0);
+
+    // La playlist reste à un appui, et s'ouvre seule quand elle est le meilleur résultat
+    const tab = page.getByRole('button', { name: /Désigné coupable/ });
+    await expect(tab).toHaveAttribute('aria-pressed', 'false');
+    await box.fill('coupable');
+    await expect(results).toHaveCount(8);
+    await expect(page.getByRole('status').filter({ hasText: '8 résultats, playlist Désigné' })).toHaveCount(1);
+    await expect(results.first()).toContainText('De la playlist 0');
+    await expect(tab).toBeInViewport({ ratio: 1 });
+    expect((await overflow(page)).x).toBe(0);
+    await page.getByRole('button', { name: 'Titres', exact: false }).first().click();
+    await expect(results.first()).toContainText('coupable');
+    await tab.click();
+    await expect(results.first()).toContainText('De la playlist 0');
+    await box.fill('cassée');
+    await expect(results.first()).toContainText('cassée');
+    await expect(page.getByRole('button', { name: '🎧 Cassée' })).toHaveCount(0);
 
     await box.fill('lente');
     await expect.poll(() => searches.at(-1)).toBe('lente 0');
