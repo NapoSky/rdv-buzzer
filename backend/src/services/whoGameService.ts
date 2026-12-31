@@ -12,7 +12,7 @@ interface Choice {
   theme: string;
   track: FoundTrack;
   /** Début du refrain, cherché dès le choix du morceau. */
-  startMs: number;
+  chorusStartMs: number;
 }
 interface Guess { who?: string; theme?: string }
 
@@ -54,6 +54,7 @@ const MIN_PICKS = 2;
 /** Réglages de la salle : valeur par défaut, minimum, maximum. */
 const SETTINGS = {
   whoPickSeconds: [60, 15, 300],
+  whoAnswerSeconds: [30, 5, 120],
   whoRounds: [3, 1, 20],
   whoNextSeconds: [15, 5, 120],
 } as const;
@@ -61,13 +62,12 @@ type Setting = keyof typeof SETTINGS;
 type WhoSettings = Pick<RoomOptions, Setting | 'whoFamily'>;
 // Tout le monde est prêt : le temps de lever les yeux vers l'écran
 const ALL_READY_MS = 3_000;
-const GUESS_MS = 30_000;
 // Une réponse de dernière seconde est encore en route
 const LATE_ANSWER_MS = 600;
 // Le début de la ligne, avant qu'elle soit chantée
 const RUN_UP_MS = 1_000;
 // Un refrain trop tardif laisserait le morceau finir avant les réponses
-const MIN_LEFT_MS = GUESS_MS + 15_000;
+const PLAYBACK_MARGIN_MS = 15_000;
 // Spotify met un moment à annoncer le nouveau morceau, parfois sous un autre identifiant
 const START_TIMEOUT_MS = 5_000;
 // La recherche se fait pendant la frappe : large pour un joueur, trop peu pour épuiser le quota Spotify
@@ -135,7 +135,10 @@ const isCurrent = (room: RoomState, game: Game) => roomModule.Room.get(room.code
 
 const settingOf = ({ options }: RoomState, name: Setting) => options[name] ?? SETTINGS[name][0];
 const pickMs = (room: RoomState) => settingOf(room, 'whoPickSeconds') * 1000;
+const answerMs = (room: RoomState) => settingOf(room, 'whoAnswerSeconds') * 1000;
 const nextMs = (room: RoomState) => settingOf(room, 'whoNextSeconds') * 1000;
+const roundDuration = (room: RoomState, phase: Game['phase']) =>
+  phase === 'guessing' ? answerMs(room) : phase === 'revealed' ? nextMs(room) : pickMs(room);
 
 /** Garde les réglages présents, ramenés dans leurs limites. */
 export function validWhoSettings(values: Partial<Record<keyof WhoSettings, unknown>>) {
@@ -168,7 +171,7 @@ function describe(room: RoomState, game: Game) {
     answered: guesses.size,
     expected: game.expected,
     notice: game.notice,
-    totalMs: phase === 'guessing' ? GUESS_MS : phase === 'revealed' ? nextMs(room) : pickMs(room),
+    totalMs: roundDuration(room, phase),
     remainingMs: game.remainingMs === undefined ? undefined : Math.max(0, Math.round(game.remainingMs)),
     running,
     answer: phase === 'revealed' ? { who: current.pseudo, theme: current.theme } : undefined,
@@ -291,7 +294,8 @@ function reveal(server: Server, room: RoomState, game: Game) {
 /** Lance le morceau suivant, puis le compte à rebours, figé tant que la musique ne joue pas. */
 async function playNext(server: Server, room: RoomState, game: Game): Promise<{ success: true } | { error: string }> {
   const order = game.phase === 'picking' ? shuffle(Array.from(game.picks.values())) : game.order;
-  const { track, startMs } = order[game.index + 1];
+  const { track, chorusStartMs } = order[game.index + 1];
+  const startMs = Math.max(0, Math.min(chorusStartMs, track.durationMs - answerMs(room) - PLAYBACK_MARGIN_MS));
   const played = await spotify.playTrack(room.code, track.id, startMs);
   if (!isCurrent(room, game)) return { success: true };
   if (!played.success) {
@@ -315,7 +319,7 @@ async function playNext(server: Server, room: RoomState, game: Game): Promise<{ 
     if (Date.now() - startedAt > START_TIMEOUT_MS) started = true;
     return room.paused || !started || playback?.playing === false;
   };
-  countDown(server, room, game, { ms: GUESS_MS, held, onEnd: () => reveal(server, room, game) });
+  countDown(server, room, game, { ms: answerMs(room), held, onEnd: () => reveal(server, room, game) });
   return { success: true };
 }
 
@@ -324,7 +328,7 @@ async function findChorus(pick: Choice) {
   const lines = await trackLines(pick.track, pick.track.durationMs).catch(() => []);
   const start = chorus(lines);
   if (start === undefined) return;
-  pick.startMs = Math.max(0, Math.min(lines[start - 1].timeMs - RUN_UP_MS, pick.track.durationMs - MIN_LEFT_MS));
+  pick.chorusStartMs = Math.max(0, lines[start - 1].timeMs - RUN_UP_MS);
 }
 
 /** Pour un écran qui arrive ou revient en cours de partie. */
@@ -420,7 +424,7 @@ export function attachWhoGameHandlers(socket: Socket, server: Server) {
     if (Array.from(game.picks.values()).some(pick => pick.pseudo !== pseudo && pick.track.id === trackId)) {
       return { error: 'Quelqu’un a déjà pris ce morceau, trouves-en un autre !' };
     }
-    const pick: Choice = { pseudo, theme, track, startMs: 0 };
+    const pick: Choice = { pseudo, theme, track, chorusStartMs: 0 };
     game.picks.set(pseudo, pick);
     void findChorus(pick);
     publish(server, room, game);
@@ -454,11 +458,12 @@ export function attachWhoGameHandlers(socket: Socket, server: Server) {
   listen('who_settings', true, ({ room, game }, { settings }) => {
     const valid = validWhoSettings(settings ?? {});
     if (!Object.keys(valid).length) return { error: 'Réglage invalide' };
-    const running = game.phase === 'picking' ? pickMs : game.phase === 'revealed' ? nextMs : undefined;
-    const before = running?.(room);
+    const before = roundDuration(room, game.phase);
     Object.assign(room.options, valid);
-    if (running && running(room) !== before && game.remainingMs !== undefined) {
-      game.remainingMs = Math.max(ALL_READY_MS, game.remainingMs + running(room) - before);
+    const change = roundDuration(room, game.phase) - before;
+    if (change && game.remainingMs !== undefined) {
+      const minimum = game.phase === 'guessing' ? Math.min(game.remainingMs, ALL_READY_MS) : ALL_READY_MS;
+      game.remainingMs = Math.max(minimum, game.remainingMs + change);
     }
     server.to(room.code).emit('room_options_updated', room.options);
     publish(server, room, game);

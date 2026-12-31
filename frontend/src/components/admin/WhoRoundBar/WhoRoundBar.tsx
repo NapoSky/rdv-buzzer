@@ -6,7 +6,7 @@ import { whoFamilies } from '../../../utils/whoFamilies';
 import { useRoundSeconds } from '../../shared/RoundClock';
 import type { RoomOptions, WhoRound } from '../../../types/game';
 
-type Setting = 'whoRounds' | 'whoPickSeconds' | 'whoNextSeconds';
+type Setting = 'whoRounds' | 'whoPickSeconds' | 'whoAnswerSeconds' | 'whoNextSeconds';
 interface Props {
   round: WhoRound;
   options: RoomOptions;
@@ -20,7 +20,8 @@ const MIN_PICKS = 2;
 const SETTINGS: Record<Setting, { label: string; initial: number; step: number; unit: string; phases: WhoRound['phase'][] }> = {
   whoRounds: { label: 'Manches', initial: 3, step: 1, unit: '', phases: ['lobby', 'revealed', 'finished'] },
   whoPickSeconds: { label: 'Choix', initial: 60, step: 15, unit: ' s', phases: ['lobby', 'picking'] },
-  whoNextSeconds: { label: 'Réponse', initial: 15, step: 5, unit: ' s', phases: ['lobby', 'revealed'] },
+  whoAnswerSeconds: { label: 'Réponse', initial: 30, step: 5, unit: ' s', phases: ['lobby', 'guessing'] },
+  whoNextSeconds: { label: 'Suite', initial: 15, step: 5, unit: ' s', phases: ['lobby', 'revealed'] },
 };
 
 /** Conduite de « Qui a mis ça ? ». L'admin n'en sait pas plus que les autres, pour pouvoir jouer lui aussi. */

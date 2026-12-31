@@ -115,6 +115,30 @@ test('lets the admin change the time to pick, even while it runs', async () => {
   expect(await aline('who_settings', { settings: { whoPickSeconds: 90 } })).toHaveProperty('error');
 });
 
+test('updates the live answer countdown without restarting it or changing the reveal delay', async () => {
+  await admin('who_settings', { settings: { whoAnswerSeconds: 40 } });
+  await twoPicks();
+  expect(last()).toMatchObject({ phase: 'picking', totalMs: 60_000 });
+  await admin('who_next', { phase: 'picking', number: 0 });
+  expect(last()).toMatchObject({ phase: 'guessing', totalMs: 40_000, remainingMs: 40_000 });
+
+  playback(play.mock.calls[0][1]);
+  await jest.advanceTimersByTimeAsync(10_100);
+  expect(await aline('who_settings', { settings: { whoAnswerSeconds: 90 } })).toHaveProperty('error');
+  await admin('who_settings', { settings: { whoAnswerSeconds: 45 } });
+  expect(last()).toMatchObject({ totalMs: 45_000, remainingMs: 35_000 });
+  expect(events.filter(({ name }) => name === 'room_options_updated').at(-1).payload.whoAnswerSeconds).toBe(45);
+
+  await admin('who_settings', { settings: { whoAnswerSeconds: 1 } });
+  expect(last()).toMatchObject({ phase: 'guessing', totalMs: 5_000, remainingMs: 3_000 });
+  await jest.advanceTimersByTimeAsync(3_700);
+  expect(last()).toMatchObject({ phase: 'revealed', totalMs: 15_000, remainingMs: 15_000 });
+  await admin('who_next', { phase: 'revealed', number: 1 });
+  expect(last()).toMatchObject({ phase: 'guessing', totalMs: 5_000, remainingMs: 5_000 });
+  await admin('who_settings', { settings: { whoAnswerSeconds: 999 } });
+  expect(last()).toMatchObject({ totalMs: 120_000, remainingMs: 120_000 });
+});
+
 test('draws from the chosen family only', async () => {
   const drawn: string[] = [];
   await admin('who_settings', { settings: { whoFamily: 'chill' } });
