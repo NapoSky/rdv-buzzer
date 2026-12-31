@@ -32,31 +32,19 @@ function Changelog() {
       changes: [
         {
           type: "improvement",
-          text: "« Quelle année ? » : le curseur démarre sur une année tirée au hasard entre 1970 et 1990. Au gong, l’année affichée compte automatiquement."
+          text: "Dans « Quelle année ? », le curseur démarre sur une année aléatoire. L’année affichée au gong est validée."
         },
         {
           type: "improvement",
-          text: "Spectateur : après la révélation de l’année, le grand écran affiche le nombre de réponses exactes ou l’écart de la meilleure estimation."
+          text: "Sur le grand écran, la révélation affiche le nombre de bonnes réponses ou le meilleur écart. Les paroles restent visibles quand le lecteur est en pause."
         },
         {
           type: "improvement",
-          text: "« Quelle année ? » enchaîne 15 secondes après la révélation. L’animateur peut rester sur le morceau ou désactiver l’enchaînement automatique."
+          text: "Dans « Finis les paroles », les coupures peuvent tomber dans un couplet. La musique continue sans coupure quand le jeu est en pause."
         },
         {
           type: "improvement",
-          text: "Dans « Quelle année ? », l’animateur voit les années Spotify et iTunes quand les deux sources divergent."
-        },
-        {
-          type: "improvement",
-          text: "« Finis les paroles » peut choisir un passage dans le couplet. En pause, la musique continue et les coupures sont suspendues. À la reprise, le jeu attend le prochain passage à deviner."
-        },
-        {
-          type: "fix",
-          text: "Dans tous les modes, les paroles restent à l’écran et se figent quand le lecteur est en pause. Elles reprennent avec la musique."
-        },
-        {
-          type: "improvement",
-          text: "L’animateur peut relancer un changement de piste bloqué ou annuler le dernier verdict pour rouvrir le jugement."
+          text: "L’animateur peut suspendre l’enchaînement, relancer une piste bloquée ou annuler un verdict. Les écarts entre Spotify et iTunes sont signalés dans « Quelle année ? »."
         }
       ]
     },
