@@ -515,7 +515,7 @@ const handleBuzz = (e) => {
       setIsDisabled(true);
       setIsBuzzing(false); // ✅ Libérer isBuzzing : un gagnant a été désigné
       
-      if (data.buzzedBy !== pseudo) {
+      if (!data.restored && data.buzzedBy !== pseudo) {
         onWarning(`${data.buzzedBy} a buzzé en premier`);
       }
     };
@@ -663,6 +663,7 @@ const handleBuzz = (e) => {
       // Mettre à jour l'état trouvé EXACTEMENT comme reçu du serveur
       setFoundArtist(serverArtistFound);
       setFoundTitle(serverTitleFound);
+      if (data.undone) return;
        
       // Calculer si piste/question trouvée selon le serveur
       const trackFullyFoundServer = 
@@ -1387,10 +1388,14 @@ const handleBuzz = (e) => {
 
         {yearShown ? (
           <YearPicker
-            key={musicTrackInfo?.id}
+            key={`${yearRound?.id}:${socket?.id}`}
             round={yearRound}
             pseudo={pseudo}
-            onAnswer={year => socket?.emit('year_answer', { roomCode, year })}
+            onAnswer={(year, done) => {
+              if (!socket?.connected || !yearRound) return done(false);
+              socket.timeout(2_000).emit('year_answer', { roomCode, roundId: yearRound.id, year },
+                (error: Error | null, reply?: { success?: boolean }) => done(!error && reply?.success === true));
+            }}
           />
         ) : (
         <div className="tw:my-2 tw:flex tw:shrink-0 tw:items-center tw:justify-center tw:max-[351px]:my-[5px] tw:compact:my-1">

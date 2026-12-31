@@ -13,6 +13,42 @@ function Changelog() {
   // Données du changelog - vous pouvez les externaliser dans un fichier JSON plus tard
   const changelogEntries = [
     {
+      version: "3.0.1",
+      date: "2026-12-31",
+      type: "patch",
+      title: "Affinez vos pronostics",
+      changes: [
+        {
+          type: "improvement",
+          text: "« Quelle année ? » : le curseur démarre sur une année tirée au hasard entre 1970 et 1990. Au gong, l’année affichée compte automatiquement."
+        },
+        {
+          type: "improvement",
+          text: "Spectateur : après la révélation de l’année, le grand écran affiche le nombre de réponses exactes ou l’écart de la meilleure estimation."
+        },
+        {
+          type: "improvement",
+          text: "« Quelle année ? » enchaîne 15 secondes après la révélation. L’animateur peut rester sur le morceau ou désactiver l’enchaînement automatique."
+        },
+        {
+          type: "improvement",
+          text: "Dans « Quelle année ? », l’animateur voit les années Spotify et iTunes quand les deux sources divergent."
+        },
+        {
+          type: "improvement",
+          text: "« Finis les paroles » peut choisir un passage dans le couplet. En pause, la musique continue et les coupures sont suspendues. À la reprise, le jeu attend le prochain passage à deviner."
+        },
+        {
+          type: "fix",
+          text: "Dans tous les modes, les paroles restent à l’écran et se figent quand le lecteur est en pause. Elles reprennent avec la musique."
+        },
+        {
+          type: "improvement",
+          text: "L’animateur peut relancer un changement de piste bloqué ou annuler le dernier verdict pour rouvrir le jugement."
+        }
+      ]
+    },
+    {
       version: "3.0.0",
       date: "2026-12-30",
       type: "major",

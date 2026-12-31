@@ -1,10 +1,12 @@
 import type { Server, Socket } from 'socket.io';
 import roomModule = require('../src/models/Room');
 import logger = require('../src/utils/logger');
-import { attachLyricsGameHandlers, buzzerClosed, chorus, followPlayback, markSolved, maskedLines, passages, sendRound } from '../src/services/lyricsGameService';
+import { buzzerClosed, chorus, followPlayback, markSolved, passages, sendRound, visibleLyricsLines } from '../src/services/lyricsGameService';
 import { cleanTitle } from '../src/services/lyricsService';
 import { publishMusicTrack } from '../src/services/musicTrack';
 import playerHandlers = require('../src/socket/handlers/playerHandlers');
+import roomHandlers = require('../src/socket/handlers/roomHandlers');
+import spectatorHandlers = require('../src/socket/handlers/spectatorHandlers');
 
 const { Room, defaultRoomOptions } = roomModule;
 const roomCode = 'CHANTE';
@@ -51,18 +53,24 @@ function solve() {
 }
 // Comme « Révéler » : personne n'a trouvé
 const reveal = () => Room.updateTrackFoundStatus(roomCode, false, true);
-const noChorus = lrc.split('\n').slice(0, 6).join('\n');
+const noAutomaticPassage = lrc.split('\n').slice(0, 6).join('\n');
 function report(positionMs: number, playing = true) {
   Room.get(roomCode).playback = { trackId: 'video', positionMs, durationMs: 200_000, playing, at: Date.now() };
   return followPlayback(server, roomCode);
 }
 function admin(id = 'admin') {
   const handlers: Record<string, (...args: any[]) => void> = {};
-  attachLyricsGameHandlers({ id, on: (name: string, handler: () => void) => { handlers[name] = handler; } } as unknown as Socket, server);
+  roomHandlers.attachEvents({ id, on: (name: string, handler: () => void) => { handlers[name] = handler; } } as unknown as Socket, server);
   return (name: string, data = {}) => new Promise<any>(resolve => {
     handlers[name]({ roomCode, ...data }, resolve);
-    if (name === 'lyrics_cut_lead') resolve(undefined);
+    if (name === 'lyrics_cut_lead' || name === 'pause_game') resolve(undefined);
   });
+}
+
+function spectatorLyrics() {
+  const handlers: Record<string, (data: { roomCode: string }, callback: (response: unknown) => void) => void> = {};
+  spectatorHandlers.attachEvents({ on: (name: string, handler: typeof handlers[string]) => { handlers[name] = handler; } }, server);
+  return new Promise(resolve => handlers.spectator_lyrics({ roomCode }, resolve));
 }
 
 beforeEach(() => {
@@ -108,6 +116,93 @@ test('follows pauses and jumps of the player', async () => {
   expect(last('admin')).toMatchObject({ phase: 'playing', cutAtMs: 50_000 });
   jest.advanceTimersByTime(13_800);
   expect(cuts()).toHaveLength(1);
+});
+
+test('plays through skipped passages during a game pause and catches the next one in place', async () => {
+  const room = start(lrc);
+  await report(17_000);
+  await admin('player')('pause_game', { pause: true });
+  expect(room.paused).toBe(false);
+  await admin()('pause_game', { pause: true });
+  expect(last(roomCode)).toEqual({ phase: 'listening' });
+  expect(named('lyrics_continue')).toEqual([{ target: 'admin', name: 'lyrics_continue', payload: { resume: false } }]);
+  await expect(spectatorLyrics()).resolves.toMatchObject({
+    lyrics: { synced: true, lines: [{ timeMs: 5_000, text: 'Voici le premier couplet chanté' }] },
+    playback: { playing: true },
+  });
+  jest.advanceTimersByTime(33_800);
+  await report(50_800);
+  expect(cuts()).toHaveLength(0);
+  expect(visibleLyricsLines(room).at(-1)).toEqual({ timeMs: 50_000, text: 'Un autre passage du même morceau' });
+  room.options.lyricsEnabled = false;
+  await expect(spectatorLyrics()).resolves.toEqual({ lyrics: null, playback: null });
+  room.options.lyricsEnabled = true;
+
+  await admin()('pause_game', { pause: false });
+  expect(last('admin')).toMatchObject({ phase: 'playing', cutAtMs: 55_000 });
+  expect(visibleLyricsLines(room).at(-1)).toEqual({ timeMs: 55_000, text: '', masked: 6 });
+  expect(named('lyrics_seek')).toHaveLength(1);
+  expect(buzzerClosed(room)).toBe(true);
+  jest.advanceTimersByTime(3_999);
+  expect(cuts()).toHaveLength(0);
+  jest.advanceTimersByTime(1);
+  expect(cuts()).toHaveLength(1);
+  expect(buzzerClosed(room)).toBe(false);
+});
+
+test('abandons a current cut on pause and resumes the audio without revealing the answer', async () => {
+  const room = start(lrc);
+  await report(17_000);
+  jest.advanceTimersByTime(14_800);
+  await report(31_800, false);
+  expect(last(roomCode).phase).toBe('cut');
+  room.players.p = { pseudo: 'Testeur', score: 15, isAdmin: false, disconnected: false, buzzed: true };
+  room.firstBuzz = 'p';
+  room.judgmentInProgress = true;
+
+  await admin()('pause_game', { pause: true });
+  expect(last(roomCode)).toEqual({ phase: 'listening' });
+  expect(room.firstBuzz).toBeNull();
+  expect(room.judgmentInProgress).toBe(false);
+  expect(room.players.p).toMatchObject({ buzzed: false, score: 15 });
+  expect(named('lyrics_continue')).toEqual([{ target: 'admin', name: 'lyrics_continue', payload: { resume: true } }]);
+  jest.advanceTimersByTime(20_000);
+  expect(named('lyrics_reveal')).toHaveLength(0);
+
+  await report(45_000);
+  await admin()('pause_game', { pause: false });
+  expect(last('admin')).toMatchObject({ phase: 'playing', cutAtMs: 50_000 });
+  expect(named('lyrics_seek')).toHaveLength(1);
+});
+
+test('keeps listening across track changes after a pause when the current title has no passage left', async () => {
+  const room = start(lrc);
+  await report(17_000);
+  await admin()('pause_game', { pause: true });
+  await report(197_000);
+  await admin()('pause_game', { pause: false });
+  jest.advanceTimersByTime(2_900);
+  expect(last(roomCode)).toEqual({ phase: 'listening' });
+  expect(named('lyrics_next')).toHaveLength(0);
+  expect(named('lyrics_mute')).toHaveLength(0);
+
+  Room.resetMusicTrack(roomCode, song(lrc));
+  await report(26_000);
+  expect(last('admin')).toMatchObject({ phase: 'playing', cutAtMs: 32_000 });
+  expect(named('lyrics_seek')).toHaveLength(1);
+});
+
+test('lets a title that starts during a pause play without muting or seeking', async () => {
+  start(lrc);
+  await admin()('pause_game', { pause: true });
+  await report(26_000);
+  expect(last(roomCode)).toEqual({ phase: 'listening' });
+  expect(named('lyrics_round').some(event => event.payload.phase === 'loading')).toBe(false);
+  expect(named('lyrics_seek')).toHaveLength(0);
+
+  await admin()('pause_game', { pause: false });
+  expect(last('admin')).toMatchObject({ phase: 'playing', cutAtMs: 32_000 });
+  expect(named('lyrics_seek')).toHaveLength(0);
 });
 
 test('plays a track without synced lyrics as a Standard round', async () => {
@@ -166,9 +261,9 @@ test('lets the admin, and nobody else, move the cut', async () => {
 
 test('shows the spectators the lyrics up to a masked line, and nothing after it', async () => {
   const room = start(lrc);
-  expect(maskedLines(room)).toBeNull();
+  expect(visibleLyricsLines(room)).toBeNull();
   await report(10_000);
-  expect(maskedLines(room)).toEqual([
+  expect(visibleLyricsLines(room)).toEqual([
     { timeMs: 5_000, text: 'Voici le premier couplet chanté' },
     { timeMs: 28_000, text: 'La ligne juste avant la coupure' },
     { timeMs: 32_000, text: '', masked: 6 },
@@ -193,6 +288,7 @@ test('skips lines that are too short, repetitive, already heard or right after a
 test('starts on the first chorus, wherever the player already is', async () => {
   const song = [
     [5, 'Premier couplet que personne ne connaît'], [9, 'Il raconte une histoire assez longue'],
+    [14, 'Le silence gagne les rues désertes'],
     [20, 'Voici le refrain que tout le monde attend'], [24, 'Et tout le monde le chante ensemble'],
     [40, 'Deuxième couplet encore moins connu'], [44, 'Il continue la même histoire ici'],
     [60, 'Voici le refrain que tout le monde attend'], [64, 'Et tout le monde le chante, ensemble !'],
@@ -212,21 +308,58 @@ test('starts on the first chorus, wherever the player already is', async () => {
   expect(chorus([{ timeMs: 0, text: 'Aucune ligne ne revient ici' }, { timeMs: 1000, text: 'Donc pas de refrain ici' }])).toBeUndefined();
 });
 
-test('skips a track without chorus at once, but not a whole playlist of them', async () => {
-  const room = start(noChorus);
-  room.paused = true;
+test('uses the first eligible verse after the opening and after two close sung lines', async () => {
+  const room = start([
+    '[00:10.00] La lumière traverse les nuages',
+    '[00:14.00] Nos ombres avancent sur le sable',
+    '[00:18.00] Une étoile veille sur la plage',
+    '[00:29.00] Le vent revient par les collines',
+    '[00:33.00] On voit les barques au loin',
+    '[00:39.00] Le phare éclaire les rochers',
+    '[00:43.00] On ferme les yeux un instant',
+    '[01:05.00] Les voiles disparaissent à l’aube',
+  ].join('\n'));
+  await report(0);
+  expect(last('admin')).toMatchObject({ phase: 'playing', answer: 'Le phare éclaire les rochers', cutAtMs: 39_000 });
+  expect(named('lyrics_seek')[0].payload).toEqual({ positionMs: 24_000 });
+  expect(named('lyrics_next')).toHaveLength(0);
+  expect(visibleLyricsLines(room).at(-1)).toEqual({ timeMs: 39_000, text: '', masked: 5 });
+
+  await report(24_000);
+  jest.advanceTimersByTime(14_799);
+  expect(cuts()).toHaveLength(0);
+  jest.advanceTimersByTime(1);
+  expect(last(roomCode)).toMatchObject({ phase: 'cut', before: 'On voit les barques au loin', words: 5 });
+});
+
+test('keeps the skip fallback for a verse past the first sixty percent of the sung section', async () => {
+  start([
+    '[00:20.00] La barque dort sous les arbres',
+    '[00:34.00] Les feuilles tournent sur l’eau',
+    '[00:38.00] Un oiseau traverse le ciel',
+    '[00:44.00] La brume découvre les collines',
+    '[00:50.00] Les passants reprennent leur chemin',
+    '[00:54.00] Un rayon éclaire les fenêtres',
+    '[02:30.00]',
+  ].join('\n'));
+  await report(0);
+  expect(last(roomCode)).toEqual({ phase: 'skip' });
+  expect(named('lyrics_next')).toHaveLength(1);
+  expect(named('lyrics_seek')).toHaveLength(0);
+});
+
+test('skips a track without an automatic passage, but not a whole playlist of them', async () => {
+  const room = start(noAutomaticPassage);
   await report(10_000);
   expect(last(roomCode)).toEqual({ phase: 'skip' });
   expect(buzzerClosed(room)).toBe(true);
-  expect(named('lyrics_next')).toHaveLength(0);
-  room.paused = false;
   await report(12_000);
   await report(14_000);
   expect(named('lyrics_next')).toHaveLength(1);
   expect(named('lyrics_seek')).toHaveLength(0);
 
   const nextTrack = async () => {
-    Room.resetMusicTrack(roomCode, song(noChorus));
+    Room.resetMusicTrack(roomCode, song(noAutomaticPassage));
     await report(1_000);
   };
   for (let skip = 2; skip <= 5; skip++) await nextTrack();
@@ -361,6 +494,30 @@ test('lets the admin stay on the track after the reveal', async () => {
   jest.advanceTimersByTime(1_000);
   void admin()('lyrics_stay');
   jest.advanceTimersByTime(60_000);
+  expect(named('lyrics_next')).toHaveLength(0);
+});
+
+test('undoing a correct verdict restores the same cut and cancels the next track', async () => {
+  const room = start(lrc);
+  room.players.p = { pseudo: 'Testeur', score: 0, isAdmin: false, disconnected: false, buzzed: true };
+  await report(17_000);
+  jest.advanceTimersByTime(15_000);
+  Room.setFirstBuzz(roomCode, 'p');
+  const handlers: Record<string, (data: object, callback?: (response: object) => void) => void> = {};
+  playerHandlers.attachEvents({ id: 'admin', on: (name: string, handler: typeof handlers[string]) => { handlers[name] = handler; } }, server);
+  handlers.judge_response({ roomCode, playerId: 'p', judgment: 'correct' });
+  const judgmentId = room.lastJudgment?.id;
+  jest.advanceTimersByTime(1_000);
+  expect(last(roomCode)).toMatchObject({ phase: 'revealed' });
+
+  const reply = jest.fn();
+  handlers.undo_judgment({ roomCode, judgmentId }, reply);
+  expect(reply).toHaveBeenCalledWith({ success: true });
+  expect(last(roomCode)).toMatchObject({ phase: 'cut', words: 6, running: false });
+  expect(last(roomCode).answer).toBeUndefined();
+  expect(room.firstBuzz).toBe('p');
+  expect(room.players.p.score).toBe(0);
+  jest.advanceTimersByTime(20_000);
   expect(named('lyrics_next')).toHaveLength(0);
 });
 

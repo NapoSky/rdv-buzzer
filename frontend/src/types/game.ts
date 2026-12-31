@@ -20,6 +20,8 @@ export interface RoomOptions {
   lyricsNextDelay?: number;
   /** « Quelle année ? » : salle Standard où chacun choisit une année sur son téléphone. */
   yearGame?: boolean;
+  /** Absent : le morceau suivant démarre après la révélation. */
+  yearAutoNext?: boolean;
   /** Temps pour répondre ; absent : 15 secondes. */
   yearAnswerSeconds?: number;
   pointsCorrect?: number;
@@ -31,7 +33,7 @@ export interface RoomOptions {
 
 /** `before` et `words` arrivent à la coupure, `answer` à la révélation ; l'admin a tout dès le début. */
 export interface LyricsRound {
-  phase: 'loading' | 'skip' | 'choose' | 'playing' | 'cut' | 'revealed' | 'unavailable';
+  phase: 'loading' | 'skip' | 'choose' | 'listening' | 'playing' | 'cut' | 'revealed' | 'unavailable';
   before?: string;
   words?: number;
   answer?: string;
@@ -54,7 +56,9 @@ export interface LyricsRound {
 
 /** `year` et `results` arrivent à la révélation ; l'admin a l'année dès le début. */
 export interface YearRound {
+  id: string;
   phase: 'loading' | 'playing' | 'revealed' | 'unavailable';
+  startYear?: number;
   totalMs?: number;
   remainingMs?: number;
   running?: boolean;
@@ -62,6 +66,7 @@ export interface YearRound {
   receivedAt?: number;
   year?: number;
   doubtful?: boolean;
+  yearSources?: { spotify: number; itunes: number };
   /** Du plus proche au plus éloigné. */
   results?: { pseudo: string; year: number; points: number }[];
   /** Réponse déjà donnée, rappelée à un joueur qui revient. */
@@ -124,6 +129,7 @@ export interface CreateRoomResponse extends RoomAcknowledgement {
 export interface JoinRoomResponse extends RoomSnapshot, RoomAcknowledgement {
   roomCode?: string;
   closed?: boolean;
+  undoJudgmentId?: string;
   buzzedBy?: string;
   playerToken?: string;
   penalty?: { remainingMs: number; duration: number; isPenalty: boolean; frozen: boolean };

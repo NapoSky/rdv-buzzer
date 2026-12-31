@@ -111,10 +111,11 @@ const YouTubePanel = ({
     };
 
     // La vue spectateur cale les paroles sur cette position
-    const reportPosition = () => {
+    const reportPosition = (stateChanged = false) => {
       const videoId = player.current?.getPlaylist()?.[player.current.getPlaylistIndex()];
       if (!videoId) return;
-      getSocket().volatile.emit('youtube_playback', {
+      const socket = getSocket();
+      (stateChanged ? socket : socket.volatile).emit('youtube_playback', {
         roomCode,
         videoId,
         positionMs: Math.round(player.current!.getCurrentTime() * 1000),
@@ -142,7 +143,7 @@ const YouTubePanel = ({
             if (video && lastVideo && video !== lastVideo) newVideo();
             lastVideo = video ?? lastVideo;
             onPlayingChange(data === PLAYING || data === BUFFERING);
-            reportPosition();
+            reportPosition(true);
             if (data !== PLAYING) return;
             skipped = 0;
             void report();

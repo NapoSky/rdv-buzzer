@@ -266,6 +266,10 @@ function SpectatorView() {
     const track = data.trackInfo;
     // La réponse n'arrive qu'une fois trouvée ou dévoilée
     if (track) setMusicTrackInfo(track);
+    if (data.undone) {
+      setVerdict(null);
+      return;
+    }
     const answer = right && track ? {
       artist: complete || data.artistFound ? track.artist : undefined,
       title: complete || data.titleFound ? track.title : undefined,
@@ -584,8 +588,10 @@ useEffect(() => {
   };
 
   const lyricsPending = Boolean(roomOptions?.lyricsGame) && !foundArtist && !foundTitle;
-  const lyricsGap = roomOptions?.lyricsGame && (lyricsRound?.phase === 'revealed' || (lyricsPending && lyricsRound?.phase === 'cut')) ? lyricsRound : null;
-  const lyricsSinging = lyricsPending && lyricsRound?.phase === 'playing' ? lyricsRound : null;
+  const lyricsListening = roomOptions?.lyricsGame && (gameStatus === 'paused' || lyricsRound?.phase === 'listening');
+  const lyricsGap = roomOptions?.lyricsGame && !lyricsListening
+    && (lyricsRound?.phase === 'revealed' || (lyricsPending && lyricsRound?.phase === 'cut')) ? lyricsRound : null;
+  const lyricsSinging = lyricsListening ? 'listening' : lyricsPending && lyricsRound?.phase === 'playing' ? lyricsRound : null;
   const yearShown = roomOptions?.yearGame && yearRound?.phase !== 'unavailable' ? yearRound : null;
   const yearActive = yearShown?.phase === 'playing' || yearShown?.phase === 'revealed';
   const hasTrack = Boolean(roomMusicProviderId(roomOptions) && musicTrackInfo);

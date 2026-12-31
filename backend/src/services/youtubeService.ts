@@ -2,7 +2,7 @@ import type { Server, Socket } from 'socket.io';
 import roomModule = require('../models/Room');
 import logger = require('../utils/logger');
 import spotify = require('./spotifyService');
-import { publishMusicTrack } from './musicTrack';
+import { publishMusicTrack, updateMusicPlayback } from './musicTrack';
 import { followPlayback } from './lyricsGameService';
 import { followYearRound } from './yearGameService';
 
@@ -129,7 +129,7 @@ function reportPlayback(socket: Socket, server: Server, data, reply) {
   if (!videoIdPattern.test(videoId) || !(positionMs >= 0) || !(durationMs >= 0)) {
     return reply({ error: 'Position invalide' });
   }
-  room.playback = { trackId: videoId, positionMs, durationMs, playing: playing === true, at: Date.now() };
+  updateMusicPlayback(server, room, { trackId: videoId, positionMs, durationMs, playing: playing === true, at: Date.now() });
   void followPlayback(server, data.roomCode);
   void followYearRound(server, data.roomCode);
   reply({ success: true });

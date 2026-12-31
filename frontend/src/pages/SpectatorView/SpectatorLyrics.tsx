@@ -8,12 +8,14 @@ const REFRESH_MS = 2000;
 // La ligne s'allume un peu avant d'être chantée, le temps de la lire
 const LEAD_MS = 300;
 
+type Playback = { positionMs: number; durationMs: number; playing: boolean };
+
 type LyricsState = {
   lyrics: {
     synced: boolean;
     lines: { timeMs?: number; text: string; words?: { timeMs: number; endMs: number; text: string }[]; masked?: number }[];
   } | null;
-  playback: { positionMs: number; durationMs: number; playing: boolean } | null;
+  playback: Playback | null;
   receivedAt: number;
 };
 
@@ -27,7 +29,7 @@ function smooth(previous: LyricsState | null, next: LyricsState): LyricsState {
 }
 
 /** `round` : une autre manche ou ligne à deviner change ce que le serveur laisse voir. */
-export function useRoomLyrics(roomCode: string, wanted: boolean, round: LyricsRound | 'year' | null) {
+export function useRoomLyrics(roomCode: string, trackId: string | undefined, wanted: boolean, round: LyricsRound | 'listening' | 'year' | null) {
   const socket = useContext(SocketContext)?.socket;
   const [state, setState] = useState<LyricsState | null>(null);
 
@@ -35,6 +37,11 @@ export function useRoomLyrics(roomCode: string, wanted: boolean, round: LyricsRo
     if (!socket || !wanted) return;
     let disposed = false;
     let timeout: ReturnType<typeof setTimeout>;
+    const updatePlayback = ({ trackId: reportedTrackId, ...playback }: Playback & { trackId: string }) => {
+      if (reportedTrackId !== trackId) return;
+      const receivedAt = Date.now();
+      setState(previous => previous && { ...previous, playback, receivedAt });
+    };
     const request = () => {
       socket.timeout(20000).emit('spectator_lyrics', { roomCode }, (error: Error | null, response) => {
         if (disposed) return;
@@ -45,13 +52,15 @@ export function useRoomLyrics(roomCode: string, wanted: boolean, round: LyricsRo
         timeout = setTimeout(request, REFRESH_MS);
       });
     };
+    socket.on('music_playback', updatePlayback);
     request();
     return () => {
       disposed = true;
       clearTimeout(timeout);
+      socket.off('music_playback', updatePlayback);
       setState(null);
     };
-  }, [socket, roomCode, wanted, round]);
+  }, [socket, roomCode, trackId, wanted, round]);
 
   return wanted && state?.lyrics?.lines.length ? state : null;
 }
@@ -75,12 +84,13 @@ function SpectatorLyrics({ lyrics, playback, receivedAt, wordByWord, complete }:
   const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
+    if (!playback?.playing) return;
     let frame = requestAnimationFrame(function tick() {
       setNow(Date.now());
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [playback?.playing]);
 
   const scroll = useRef<HTMLDivElement>(null);
   const { synced } = lyrics!;
